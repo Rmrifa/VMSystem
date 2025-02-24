@@ -61,6 +61,12 @@ namespace VMSystem.TrafficControl.Solvers
                         await TryAddOrderToDatabase();
                         _Log($"Order add to {Vehicle.Name} Success! Order info: \r\n{JsonConvert.SerializeObject(this.Order, Formatting.Indented)}");
                     }
+                    catch (VMSException ex)
+                    {
+                        _Log($"Order add to {Vehicle.Name} Failure! VMSException occur. Alarm Code : {ex.Alarm_Code}");
+                        return ex.Alarm_Code;
+
+                    }
                     catch (Exception ex)
                     {
                         _Log($"Order add to {Vehicle.Name} Failure! Return ALARMS.TrafficDriveVehicleAwaybutAppendOrderToDatabaseFail. {ex.Message},{ex.StackTrace}");
@@ -153,7 +159,7 @@ namespace VMSystem.TrafficControl.Solvers
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
             finally
             {
