@@ -113,6 +113,11 @@ namespace VMSystem.TrafficControl
             public bool ChangeChargeStationWhenWaitTrafficControlTooLong { get; set; } = false;
 
             /// <summary>
+            /// 在工作站內閒置的車輛不列為佔據區域的車輛數目計算
+            /// </summary>
+            public bool IgnoreIdleVehilceAtWorkStationWhenCalculateNumberOfCarInRegion { get; set; } = true;
+
+            /// <summary>
             /// 訂單轉移參數配置
             /// </summary>
             public OrderTransferConfiguration OrderTransfer { get; set; } = new OrderTransferConfiguration();
