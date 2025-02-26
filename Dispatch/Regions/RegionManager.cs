@@ -109,7 +109,8 @@ namespace VMSystem.Dispatch.Regions
                     {
                         agv.OnTaskCancel -= HandleTaskCanceled;
                     }
-                };
+                }
+                ;
                 agv.OnTaskCancel += HandleTaskCanceled;
                 try
                 {
@@ -266,9 +267,12 @@ namespace VMSystem.Dispatch.Regions
                 {
                     bool _IsEnterable()
                     {
+                        bool ignoreIdleVehicleInNonMainPath = TrafficControlCenter.TrafficControlParameters.Experimental.IgnoreIdleVehilceAtWorkStationWhenCalculateNumberOfCarInRegion;
 
-                        BookingRegionVehicles = VMSManager.AllAGV.Where(agv => (agv.currentMapPoint.GetRegion().Name == Region.Name && !_IsAGVIDLEAtWorkStation(agv))||_IsAGVExecuteOrderAndNavigationPathInRegion(agv, Region))
-                                                                 .ToList();
+                        if (ignoreIdleVehicleInNonMainPath)
+                            BookingRegionVehicles = VMSManager.AllAGV.Where(agv => (agv.currentMapPoint.GetRegion().Name == Region.Name && !_IsAGVIDLEAtWorkStation(agv)) || _IsAGVExecuteOrderAndNavigationPathInRegion(agv, Region)).ToList();
+                        else
+                            BookingRegionVehicles = VMSManager.AllAGV.Where(agv => agv.currentMapPoint.GetRegion().Name == Region.Name || _IsAGVExecuteOrderAndNavigationPathInRegion(agv, Region)).ToList();
                         return BookingRegionVehicles.Count() < Region.MaxVehicleCapacity;
                     }
 
@@ -302,12 +306,12 @@ namespace VMSystem.Dispatch.Regions
 
             bool _IsAGVIDLEAtWorkStation(IAGV agv)
             {
-                if (agv.currentMapPoint.StationType== MapPoint.STATION_TYPE.Normal)
+                if (agv.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal)
                     return false;
-                return agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING ;
+                return agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
             }
 
-            bool _IsAGVExecuteOrderAndNavigationPathInRegion(IAGV agv,MapRegion region)
+            bool _IsAGVExecuteOrderAndNavigationPathInRegion(IAGV agv, MapRegion region)
             {
                 if (agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
                     return false;

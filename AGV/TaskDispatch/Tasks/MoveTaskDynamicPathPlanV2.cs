@@ -1076,9 +1076,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             IAGV inRegionVehicle = inRegionVehicles.FirstOrDefault();
             if (inRegionVehicle == null)
                 return false;
-            int NumberOfIdlingVehicleNotOnMainPath = inRegionVehicles.Count(v => v.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING && v.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal);
 
-            bool IsUpToLimit = inRegionVehicles.Count() - NumberOfIdlingVehicleNotOnMainPath >= region.MaxVehicleCapacity;
+            bool IsUpToLimit = !RegionManager.RegionsStates[region].IsEnterable;
             if (IsUpToLimit)
             {
                 Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT;

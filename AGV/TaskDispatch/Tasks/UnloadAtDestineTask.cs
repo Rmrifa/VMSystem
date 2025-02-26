@@ -59,5 +59,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             alarmCode = ALARMS.CANNOT_DISPATCH_UNLOAD_TASK_WHEN_AGV_HAS_CARGO;
             return !Agv.IsAGVHasCargoOrHasCargoID();
         }
+
+        protected override (int tag, int slot) GetTagSlotUsedToUnloadFromPortDoneReport()
+        {
+            int tag = OrderData.To_Station_Tag;
+            int slot = OrderData.GetToSlotInt();
+            return (tag, slot);
+        }
     }
 }

@@ -547,7 +547,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 clsMapPoint[] trajectory = this.TaskDonwloadToAGV.ExecutingTrajecory.Take(1).Select(pt => pt).ToArray();
                 int currentTag = trajectory.First().Point_ID;
                 return StaMap.GetPointByTagNumber(currentTag).Direction_Avoid;
-            };
+            }
+            ;
         }
 
         private bool IsConflicWhenAGVRotating(out List<string> conficVehiclesNames)
@@ -646,15 +647,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 if (!IsCargoOnAGV())
                     return;
-                int tag = OrderData.From_Station_Tag;
-                int slot = OrderData.GetFromSlotInt();
+                (int tag, int slot) = GetTagSlotUsedToUnloadFromPortDoneReport();
                 await AGVSSerivces.CargoUnloadFromPortDoneReport(OrderData.TaskName, Agv.Name, tag, slot);
             }
             catch (Exception ex)
             {
-                LogErrorAsync("[ReportUnloadCargoFromPortDone]"+ex.Message, ex);
+                LogErrorAsync("[ReportUnloadCargoFromPortDone]" + ex.Message, ex);
             }
         }
+
 
         protected async Task ReportLoadCargoToPortDone()
         {
@@ -663,14 +664,25 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 if (IsCargoOnAGV())
                     return;
-                int tag = OrderData.To_Station_Tag;
-                int slot = OrderData.GetToSlotInt();
+                (int tag, int slot) = GetTagSlotUsedToLoadToPortDoneReport();
                 await AGVSSerivces.CargoLoadToPortDoneReport(OrderData.TaskName, Agv.Name, tag, slot, cargoIDMounted);
             }
             catch (Exception ex)
             {
-                LogErrorAsync("[ReportLoadCargoToPortDone]"+ex.Message, ex);
+                LogErrorAsync("[ReportLoadCargoToPortDone]" + ex.Message, ex);
             }
+        }
+        protected virtual (int tag, int slot) GetTagSlotUsedToUnloadFromPortDoneReport()
+        {
+            int tag = OrderData.From_Station_Tag;
+            int slot = OrderData.GetFromSlotInt();
+            return (tag, slot);
+        }
+        protected virtual (int tag, int slot) GetTagSlotUsedToLoadToPortDoneReport()
+        {
+            int tag = OrderData.To_Station_Tag;
+            int slot = OrderData.GetToSlotInt();
+            return (tag, slot);
         }
     }
 }
