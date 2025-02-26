@@ -19,6 +19,8 @@ using NLog;
 using AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM;
 using static AGVSystemCommonNet6.clsEnums;
 using static AGVSystemCommonNet6.MAP.MapPoint;
+using AGVSystemCommonNet6.HttpTools;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 
 namespace VMSystem.AGV
 {
@@ -27,6 +29,7 @@ namespace VMSystem.AGV
     /// </summary>
     public partial class clsAGVSimulation : IDisposable
     {
+        HttpHelper httpHelper = new HttpHelper("http://127.0.0.1:5036");
         Logger logger = LogManager.GetLogger("AGVSimulationLog");
         private IAGV agv => dispatcherModule.agv;
         private double[] batteryLevelSim = new double[] { 100.0 };
@@ -75,7 +78,14 @@ namespace VMSystem.AGV
                 runningSTatus.Odometry = Mileage;
                 runningSTatus.AppVersion = "Simulation_1.0";
                 var clone = runningSTatus.Clone();
-                agv.states = clone;
+                try
+                {
+                    //實際打API模擬車載上報狀態
+                    var response = await httpHelper.PostAsync<Dictionary<string, object>, clsRunningStatus>($"api/AGV/AGVStatus?AGVName={this.agv.Name}&Model={this.agv.model}", clone);
+                }
+                catch (Exception ex)
+                {
+                }
             }
         }
 
