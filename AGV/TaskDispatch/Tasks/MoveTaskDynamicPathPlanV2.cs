@@ -18,6 +18,7 @@ using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.Dispatch;
 using VMSystem.Dispatch.Regions;
 using VMSystem.Dispatch.YieldActions;
+using VMSystem.Extensions;
 using VMSystem.TrafficControl;
 using VMSystem.TrafficControl.ConflicDetection;
 using VMSystem.VMS;
@@ -1031,10 +1032,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         /// <returns></returns>
         int _SelectTagOfWaitingPoint(MapRegion region, SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY strategy)
         {
-            int waitingTagSetting = region.EnteryTags.Select(tag => StaMap.GetPointByTagNumber(tag))
-                                                           .OrderBy(pt => pt.CalculateDistance(Agv.currentMapPoint))
-                                                           .GetTagCollection()
-                                                           .FirstOrDefault();
+            //int waitingTagSetting = region.EnteryTags.Select(tag => StaMap.GetPointByTagNumber(tag))
+            //                                               .OrderBy(pt => pt.CalculateDistance(Agv.currentMapPoint))
+            //                                               .GetTagCollection()
+            //                                               .FirstOrDefault();
+
+            int waitingTagSetting = region.EnteryTags.OrderBy(tag => Agv.GetMoveToDistance(tag)).FirstOrDefault();
 
             List<MapPoint> pointsOfRegion = region.GetPointsInRegion();
             MapPoint neariestPointInRegion = region.GetNearestPointOfRegion(Agv);

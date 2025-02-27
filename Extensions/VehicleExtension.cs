@@ -132,5 +132,18 @@ namespace VMSystem.Extensions
             return nextOrder != null;
         }
 
+
+        public static double GetMoveToDistance(this IAGV agv, int tag)
+        {
+            PathFinder pf = new PathFinder();
+            var result = pf.FindShortestPath(agv.currentMapPoint.TagNumber, tag, new PathFinder.PathFinderOption
+            {
+                Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
+                OnlyNormalPoint = false,
+
+            });
+            return result == null ? double.MaxValue : result.total_travel_distance;
+        }
+
     }
 }
