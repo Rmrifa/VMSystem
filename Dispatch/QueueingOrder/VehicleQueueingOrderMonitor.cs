@@ -33,7 +33,7 @@ namespace VMSystem.Dispatch.QueueingOrder
                         {
 
                             IEnumerable<clsTaskDto> queueingOrders = vehicle.taskDispatchModule.taskList.Where(order => order.State == TASK_RUN_STATUS.WAIT)
-                                                                                                        .Where(order => order.Action == ACTION_TYPE.Carry || order.Action == ACTION_TYPE.Unload)
+                                                                                                        .Where(order => (order.Action == ACTION_TYPE.Carry && order.From_Station != vehicle.Name) || order.Action == ACTION_TYPE.Unload)
                                                                                                         .Where(order => order.IsWaitVehicleExecuteOverDue(60))
                                                                                                         .ToList();
 
