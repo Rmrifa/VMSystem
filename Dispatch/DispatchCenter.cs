@@ -7,6 +7,8 @@ using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Notify;
 using NLog;
 using System.Collections.Concurrent;
+using System.Drawing;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
@@ -585,9 +587,35 @@ namespace VMSystem.Dispatch
             {
                 uniqueConstrains[MainVehicle.NavigationState.LastWaitingForPassableTimeoutPt.TagNumber] = MainVehicle.NavigationState.LastWaitingForPassableTimeoutPt;
             }
+            List<MapRectangle> allNextPathes = GetAllNextPathesRectanges(MainVehicle.currentMapPoint);
 
+
+            var otherAGVGeometeries = otherAGV.Select(agv => agv.AGVCurrentPointGeometery);
+
+            var conflicPathes = allNextPathes.Where(rect => otherAGVGeometeries.Any(rectOfAgv => rectOfAgv.IsIntersectionTo(rect)));
+
+            foreach (var item in conflicPathes)
+            {
+                //會碰撞的那台AGV涵蓋到的路徑起終點
+                uniqueConstrains[item.EndPoint.TagNumber] = item.EndPoint;
+            }
             // 返回去重后的结果
             return uniqueConstrains.Values.ToList();
+
+
+            List<MapRectangle> GetAllNextPathesRectanges(MapPoint fromPt)
+            {
+                return fromPt.TargetNormalPoints().Select(nextPt =>
+                {
+                    PointF startPf = new PointF((float)fromPt.X, (float)fromPt.Y);
+                    PointF endPf = new PointF((float)nextPt.X, (float)nextPt.Y);
+                    var rectangle = Tools.CreatePathRectangle(startPf, endPf, (float)(MainVehicle.options.VehicleWidth / 100.0), (float)(MainVehicle.options.VehicleLength / 100.0));
+                    rectangle.StartPoint = fromPt;
+                    rectangle.EndPoint = nextPt;
+                    return rectangle;
+
+                }).ToList();
+            }
         }
 
 
