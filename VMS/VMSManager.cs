@@ -345,6 +345,7 @@ namespace VMSystem.VMS
                 var _mapPoint = StaMap.GetPointByTagNumber(localizationVM.currentID);
                 agv.AgvSimulation.runningSTatus.Coordination.X = _mapPoint.X;
                 agv.AgvSimulation.runningSTatus.Coordination.Y = _mapPoint.Y;
+                agv.AgvSimulation.runningSTatus.Coordination.Theta = localizationVM.theata;
                 StaMap.RegistPoint(agv.Name, _mapPoint, out _);
                 return (true, "");
             }
