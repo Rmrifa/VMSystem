@@ -23,6 +23,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
         public StandardVehiclePriorityResolver() : base()
         {
             _priorityRules = new List<IPriorityRule>{
+                new BodyRotaionConflicRule(),
                 new HighestPriorityTaskRule(),
                 new WaitingForEnterRegionRule(),
                 new ForkLiftParkingRule(),
