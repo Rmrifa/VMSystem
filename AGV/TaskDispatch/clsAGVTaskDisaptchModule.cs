@@ -271,7 +271,7 @@ namespace VMSystem.AGV
             }
 
         }
-        public async void TryAppendTasksToQueue(List<clsTaskDto> tasksCollection)
+        public async Task<int> TryAppendTasksToQueue(List<clsTaskDto> tasksCollection)
         {
             if (tasksCollection.Any(tk => tk.State == TASK_RUN_STATUS.CANCEL))
             { }
@@ -280,23 +280,38 @@ namespace VMSystem.AGV
                 var notInQuqueOrders = tasksCollection.FindAll(task => !taskList.Any(tk => tk.TaskName == task.TaskName))
                                                         .SkipWhile(tk => tk.DesignatedAGVName != agv.Name);
 
-                if (notInQuqueOrders.Any())
+                if (!notInQuqueOrders.Any())
+                    return 0;
+
+                foreach (var order in notInQuqueOrders)
                 {
-                    taskList.AddRange(notInQuqueOrders);
-                    bool isAnyCarryOrderIn = notInQuqueOrders.Any(tk => tk.Action == ACTION_TYPE.Carry);
-
-                    if (SystemModes.RunMode == RUN_MODE.RUN && isAnyCarryOrderIn)
+                    order.VehicleRecieveTime = DateTime.Now;
+                    order.TransferFromVehicleName = string.Empty;
+                    try
                     {
-                        _DelayWhenAutoSearchStationFailCts.Cancel();
-                        TryAbortCurrentChargeOrderForCarryOrderGet(notInQuqueOrders);
-                        TryCancelAllWaitingForRunChargeOrder();
+                        var result = await AGVSSerivces.DATABASE.ModifyTaskDto(order);
+                        if (!result.IsSuccess)
+                            throw new Exception(result.Message);
                     }
+                    catch (Exception ex)
+                    {
+                        logger.Error("嘗試修改資料庫'訂單-VehicleRecieveTime'時發生例外", ex);
+                    }
+                }
+                taskList.AddRange(notInQuqueOrders);
+                return notInQuqueOrders.Count();
+                bool isAnyCarryOrderIn = notInQuqueOrders.Any(tk => tk.Action == ACTION_TYPE.Carry);
 
+                if (SystemModes.RunMode == RUN_MODE.RUN && isAnyCarryOrderIn)
+                {
+                    _DelayWhenAutoSearchStationFailCts.Cancel();
+                    TryAbortCurrentChargeOrderForCarryOrderGet(notInQuqueOrders);
+                    TryCancelAllWaitingForRunChargeOrder();
                 }
             }
             catch (Exception ex)
             {
-                throw ex;
+                throw;
             }
             finally
             { }

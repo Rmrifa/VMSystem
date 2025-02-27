@@ -258,10 +258,13 @@ namespace VMSystem.VMS
                                 continue;
 
                             var taskNamesStored = _agv.taskDispatchModule.taskList.Select(task => task.TaskName).ToList();
-                            var tasks = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(_task => !taskNamesStored.Contains(_task.TaskName))
+                            var tasks = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(_task => _task.TransferFromVehicleName != _agv.Name && !taskNamesStored.Contains(_task.TaskName))
                                                                                   .Where(_task => _task.DesignatedAGVName == _agv.Name);
                             if (tasks.Any())
-                                _agv.taskDispatchModule.TryAppendTasksToQueue(tasks.ToList());
+                            {
+                                int addedOrderNum = await _agv.taskDispatchModule.TryAppendTasksToQueue(tasks.ToList());
+                                logger.Trace($"{addedOrderNum} Orders already add task queue of {_agv.Name}");
+                            }
                             // var endTasks = database.tables.Tasks.Where(_task => (_task.State == TASK_RUN_STATUS.CANCEL || _task.State == TASK_RUN_STATUS.FAILURE) && _task.DesignatedAGVName == _agv.Name).AsNoTracking();
                         }
 

@@ -10,6 +10,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
+using VMSystem.Dispatch.QueueingOrder;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl;
 using VMSystem.TrafficControl.ConflicDetection;
@@ -38,12 +39,27 @@ namespace VMSystem.Dispatch
         internal static event EventHandler<int> OnPtPassableBecausePartsReplaceFinish;
         private static Logger logger = LogManager.GetLogger("DispatchCenterLog");
         private static SemaphoreSlim RemoveOrAddWorkStationInPartsReplacingSemaphore = new SemaphoreSlim(1, 1);
+        private static VehicleQueueingOrderMonitor queueingOrderMonitor = new VehicleQueueingOrderMonitor();
+
         public static void Initialize()
         {
+            queueingOrderMonitor.logger = logger;
             TrafficDeadLockMonitor.StartAsync();
             VehicleNavigationState.OnAGVStartWaitConflicSolve += TrafficDeadLockMonitor.HandleVehicleStartWaitConflicSolve;
             VehicleNavigationState.OnAGVNoWaitConflicSolve += TrafficDeadLockMonitor.HandleVehicleNoWaitConflicSolve;
 
+            SystemModes.OnRunModeON += () => StartVehiclesQueueingOrderMonitor();
+            SystemModes.OnRunModeOFF += () => StopVehiclesQueueingOrderMonitor();
+
+        }
+
+        public static void StartVehiclesQueueingOrderMonitor()
+        {
+            queueingOrderMonitor.StartMonitoring();
+        }
+        public static void StopVehiclesQueueingOrderMonitor()
+        {
+            queueingOrderMonitor.StopMonitor();
         }
 
         public static async Task<IEnumerable<MapPoint>> MoveToDestineDispatchRequest(IAGV vehicle, MapPoint startPoint, MapPoint goalPoint, clsTaskDto taskDto, VehicleMovementStage stage, GOAL_SELECT_METHOD goalSelectMethod = GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, bool isNavigationLostTimeout = false)

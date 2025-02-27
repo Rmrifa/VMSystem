@@ -121,14 +121,13 @@ namespace VMSystem.Dispatch
 
                             using (AGVSDatabase db = new AGVSDatabase())
                             {
-                                var model = db.tables.Tasks.First(tk => tk.TaskName == _taskDto.TaskName);
+                                var model = db.tables.Tasks.AsNoTracking().First(tk => tk.TaskName == _taskDto.TaskName);
                                 model.DesignatedAGVName = AGV.Name;
                                 model.need_change_agv = _taskDto.need_change_agv;
                                 model.transfer_task_stage = _taskDto.transfer_task_stage;
                                 model.isSpeficVehicleAssigned = isSpeficVehicleAssigned;
-                                await db.SaveChanges();
+                                await AGVSSerivces.DATABASE.ModifyTaskDto(model);
                             }
-                            await Task.Delay(2000);
                         }
                     }
                 }

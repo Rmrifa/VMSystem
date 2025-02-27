@@ -216,6 +216,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
             try
             {
                 this.order.isVehicleAssignedChanged = true;
+                this.order.TransferFromVehicleName = this.orderOwner.Name;
                 return await base.ModifyOrder(this.order);
             }
             catch (Exception ex)
@@ -241,6 +242,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                 orderDto.FailureReason = "";
                 orderDto.DesignatedAGVName = betterVehicle.Name;
                 orderDto.isVehicleAssignedChanged = true;
+                orderDto.TransferFromVehicleName = this.orderOwner.Name;
                 return await base.ModifyOrder(orderDto);
             }
             catch (Exception ex)
