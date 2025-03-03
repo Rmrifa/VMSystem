@@ -1,4 +1,5 @@
 ﻿using AGVSystemCommonNet6.MAP;
+using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
 
 namespace VMSystem.Extensions
@@ -45,6 +46,23 @@ namespace VMSystem.Extensions
                 return mapPt.TargetNormalPoints().SelectMany(pt => pt.TargetWorkSTationsPoints()).ToList();
             else
                 return mapPt.TargetNormalPoints().SelectMany(pt => pt.TargetNormalPoints().SelectMany(pt => pt.TargetWorkSTationsPoints())).ToList();
+        }
+
+        public static double GetMoveToDistance(this MapPoint fromMapPoint, int destineTag)
+        {
+            return fromMapPoint.TagNumber.GetMoveToDistance(destineTag);
+        }
+
+        public static double GetMoveToDistance(this int fromTag, int destineTag)
+        {
+            PathFinder pf = new PathFinder();
+            var result = pf.FindShortestPath(fromTag, destineTag, new PathFinder.PathFinderOption
+            {
+                Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
+                OnlyNormalPoint = false,
+
+            });
+            return result == null ? double.MaxValue : result.total_travel_distance;
         }
     }
 }

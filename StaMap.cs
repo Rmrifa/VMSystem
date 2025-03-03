@@ -409,6 +409,9 @@ namespace VMSystem
 
         internal static List<MapPoint> GetAllRegistedPointsByName(string name)
         {
+            return RegistDictionary.Where(pt => pt.Value.RegisterAGVName == name)
+                                   .Select(pt => GetPointByTagNumber(pt.Key))
+                                   .ToList();
             return Map.Points.Values.Where(pt => pt.RegistInfo != null).Where(pt => pt.RegistInfo.RegisterAGVName == name).ToList();
         }
 

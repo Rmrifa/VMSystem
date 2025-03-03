@@ -226,7 +226,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 string _log = $"AGV {Agv.Name} [{ActionType}] 到達工作站- {EQPoint.Graph.Display}({currentNavPath})";
                 LogInfoAsync(_log, true);
                 await Task.Delay(20);
-                Agv.NavigationState.ResetNavigationPoints();
+                //Agv.NavigationState.ResetNavigationPoints();
 
                 if (TrafficControl.TrafficControlCenter.TrafficControlParameters.Basic.UnLockEntryPointWhenParkAtEquipment) //釋放入口點
                 {
@@ -244,6 +244,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         {
                             _log = $"AGV {Agv.Name} 解除入口點註冊=> {EntryPoint.Graph.Display}";
                             LogInfoAsync(_log, true);
+                            Agv.NavigationState.ResetNavigationPoints();
+
                         }
                     }
                     else
