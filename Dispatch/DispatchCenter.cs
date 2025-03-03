@@ -78,6 +78,14 @@ namespace VMSystem.Dispatch
                 }
                 await semaphore.WaitAsync();
                 MapPoint finalMapPoint = goalPoint;
+
+                if (taskDto.IsHighestPriorityTask) //如果是超級訂單 先用策略1
+                {
+                    var superPath = await GenNextNavigationPath(vehicle, startPoint, finalMapPoint, taskDto, stage, goalSelectMethod: GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY, true);
+                    if (superPath.Any() && superPath.Last().TagNumber == finalMapPoint.TagNumber)
+                        return superPath;
+                }
+
                 var path = await GenNextNavigationPath(vehicle, startPoint, finalMapPoint, taskDto, stage, goalSelectMethod, isNavigationLostTimeout);
                 if (path == null)
                     return null;
@@ -311,13 +319,17 @@ namespace VMSystem.Dispatch
                 try
                 {
                     List<MapPoint> path = new();
+                    IEnumerable<MapPoint> _noConflicPathToDestine = null;
+                    if (goalSelectMethod == GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY)
+                        _noConflicPathToDestine = subGoalResults.FirstOrDefault(_path => _path.Last().TagNumber == finalMapPoint.TagNumber);
 
-                    IEnumerable<MapPoint> _noConflicPathToDestine = subGoalResults.FirstOrDefault(_path => _path != null && _path.Last().TagNumber == finalMapPoint.TagNumber && _path.All(pt => !otherAGV.SelectMany(agv => agv.NavigationState.NextNavigtionPoints).GetTagCollection().Contains(pt.TagNumber)));
+                    _noConflicPathToDestine = _noConflicPathToDestine ?? subGoalResults.FirstOrDefault(_path => _path != null && _path.Last().TagNumber == finalMapPoint.TagNumber && _path.All(pt => !otherAGV.SelectMany(agv => agv.NavigationState.NextNavigtionPoints).GetTagCollection().Contains(pt.TagNumber)));
+
 
                     if (_noConflicPathToDestine != null && !_WillFinalStopPointConflicMaybe(_noConflicPathToDestine))
                     {
                         int pathLength = _noConflicPathToDestine.Count();
-                        if (pathLength > 2)
+                        if (pathLength > 2 && !order.IsHighestPriorityTask)
                         {
 
                             Dictionary<MapPoint, MapRegion> stopablePointsAndRegion = _noConflicPathToDestine.Skip(1).Where(pt => !pt.IsVirtualPoint)
