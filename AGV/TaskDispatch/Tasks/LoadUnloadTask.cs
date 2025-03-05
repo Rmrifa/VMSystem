@@ -261,6 +261,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 {
                     //將進入點的鎖定點也都註冊掉
                     RegistPointOfEntryPointNear();
+
+                    if (TrafficControl.TrafficControlCenter.TrafficControlParameters.Basic.ResetNavigationPathRegionWhenLoadUnloadAtEquipment)
+                        Agv.NavigationState.ResetNavigationPoints();
+
                 }
                 void RegistPointOfEntryPointNear()
                 {
@@ -289,81 +293,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
 
             });
-        }
-
-
-
-        private async void TaskExecuter_OnNavigatingReported(object? sender, FeedbackData e)
-        {
-            if (e.PointIndex == 1 && Agv.currentMapPoint.TagNumber == EQPoint.TagNumber)
-            {
-                Agv.TaskExecuter.OnNavigatingReported -= TaskExecuter_OnNavigatingReported;
-                WaitAGVReachWorkStationMRE.Set();
-                string currentNavPath = string.Join("->", Agv.NavigationState.NextNavigtionPoints.GetTagCollection());
-                string _log = $"AGV {Agv.Name} [{ActionType}] 到達工作站- {EQPoint.Graph.Display}({currentNavPath})";
-                LogInfoAsync(_log, true);
-                await Task.Delay(20);
-                Agv.NavigationState.ResetNavigationPoints();
-
-                if (TrafficControl.TrafficControlCenter.TrafficControlParameters.Basic.UnLockEntryPointWhenParkAtEquipment) //釋放入口點
-                {
-                    ReleaseEntryPtRequest request = new ReleaseEntryPtRequest()
-                    {
-                        Agv = Agv,
-                        EntryPoint = EntryPoint,
-                        Accept = false
-                    };
-                    OnReleaseEntryPointRequesting?.Invoke(this, request);
-                    if (request.Accept)
-                    {
-                        (bool confirmed, string errMsg) = await StaMap.UnRegistPoint(Agv.Name, EntryPoint.TagNumber);
-                        if (confirmed)
-                        {
-                            _log = $"AGV {Agv.Name} 解除入口點註冊=> {EntryPoint.Graph.Display}";
-                            LogInfoAsync(_log, true);
-                        }
-                    }
-                    else
-                    {
-                        _log = $"{Agv.Name} 請求Release Tag {EntryPoint.TagNumber} 已被系統拒絕,原因:{request.Message}";
-                        LogInfoAsync(_log, true);
-                        //將進入點的鎖定點也都註冊掉
-                        RegistPointOfEntryPointNear();
-                    }
-
-                }
-                else
-                {
-                    //將進入點的鎖定點也都註冊掉
-                    RegistPointOfEntryPointNear();
-                }
-
-            }
-
-            void RegistPointOfEntryPointNear()
-            {
-                string[] splitedIndexStr = EntryPoint.InvolvePoint.Split(",");
-                if (splitedIndexStr.Length > 0)
-                {
-                    List<int> unregistedInvolvePtTags = EntryPoint.RegistsPointIndexs.Select(_ptIndex => StaMap.GetPointByIndex(_ptIndex))
-                                                                                     .Where(pt => !StaMap.RegistDictionary.Keys.Contains(pt.TagNumber))
-                                                                                     .Select(unRegistedPt => unRegistedPt.TagNumber)
-                                                                                     .ToList();
-                    string _tagsStr = string.Join(",", unregistedInvolvePtTags);
-                    LogInfoAsync($"{Agv.Name} try regist tags-{unregistedInvolvePtTags} when reach port (Unlock entry point is forbidden case)");
-                    bool registedAllSuccess = StaMap.RegistPoint(Agv.Name, unregistedInvolvePtTags, out string msg);
-                    if (registedAllSuccess)
-                    {
-                        string _log = $"Regist {_tagsStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case)";
-                        LogInfoAsync(_log, true);
-                    }
-                    else
-                    {
-                        string _log = $"Regist {_tagsStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case) FAIL :{msg}";
-                        LogInfoAsync(_log, true);
-                    }
-                }
-            }
         }
 
         /// <summary>
