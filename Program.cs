@@ -133,6 +133,7 @@ try
         Startup.DBInit(builder, app);
         Startup.VMSInit();
         Startup.StaticFileInit(app);
+        Startup.AutoSwitchRunMode();
     }
     catch (Exception ex)
     {

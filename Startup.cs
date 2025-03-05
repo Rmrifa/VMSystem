@@ -3,6 +3,7 @@
 using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.DATABASE.Helpers;
+using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Notify;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -18,6 +19,18 @@ namespace VMSystem
         public static void Fuck()
         {
             Console.WriteLine("Start!");
+        }
+
+        internal static async Task AutoSwitchRunMode()
+        {
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(1000);
+                if (await AGVSSerivces.SYSTEM.IsRunModeQuery())
+                {
+                    SystemModes.RunModeSwitch(AGVSystemCommonNet6.AGVDispatch.RunMode.RUN_MODE.RUN, out string msg);
+                }
+            });
         }
 
         internal static void ConfigurationInit(Logger? logger = null)
