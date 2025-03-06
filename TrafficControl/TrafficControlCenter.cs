@@ -527,7 +527,12 @@ namespace VMSystem.TrafficControl
             bool isAGVAtRack = vehicleCurrentStationType == STATION_TYPE.Buffer || vehicleCurrentStationType == STATION_TYPE.Buffer_EQ || vehicleCurrentStationType == STATION_TYPE.Charge_Buffer;
             bool releaseForbidden = otherVehicles.Any(vehicle => _IsGoToReleaseTagOrEntryPort(vehicle) || _IsGoToNearPortOfCurrentRack(vehicle));
 
-
+            if (releaseForbidden)
+            {
+                releasePtRequest.Accept = false;
+                releasePtRequest.Message = "當有其他車輛的取放貨目標工作站點相同不允許解除進入點註冊";
+                return;
+            }
             //if (releasePtRequest.Agv.CurrentRunningTask().OrderData.IsHighestPriorityTask && !releaseForbidden) //當超級訂單且沒有任何車子的終點是鄰近點時
             if (releasePtRequest.Agv.CurrentRunningTask().OrderData.IsHighestPriorityTask) //當超級訂單且沒有任何車子的終點是鄰近點時
             {
@@ -535,12 +540,7 @@ namespace VMSystem.TrafficControl
                 releasePtRequest.Message = "超級訂單[取放貨]時不允許解除進入點註冊!";
                 return;
             }
-            else
-            {
-                releasePtRequest.Accept = true;
-                return;
-            }
-
+            releasePtRequest.Accept = true;
 
             //車輛任務是否為鄰近Port
             bool _IsGoToNearPortOfCurrentRack(IAGV _agv)
