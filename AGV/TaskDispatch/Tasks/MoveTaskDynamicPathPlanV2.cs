@@ -641,8 +641,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         }
                         if (CycleStopByWaitingRegionIsEnterable)
                         {
+                            await WaitAGVNotRunning($"[Next Region is passable] Cycle Top By Go To Wait Point But Next Region is passable!");
+                            await CycleStopRequestAsync();
+                            _previsousTrajectorySendToAGV.Clear();
+                            _finalMapPoint = this.finalMapPoint;
+                            searchStartPt = Agv.currentMapPoint;
                             subStage = Stage;
-                            _finalMapPoint = finalMapPoint;
+                            LogInfoAsync($"[Next Region is passable] Cycle Stop 且車輛已IDLE,路徑規劃起始點:{searchStartPt.Graph.Display}, 前往終點:{_finalMapPoint.Graph.Display}");
                             continue;
                         }
                         _ = Task.Run(async () =>
