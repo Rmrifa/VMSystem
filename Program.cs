@@ -28,7 +28,7 @@ var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentCla
 Startup.ConfigurationInit(logger);
 AlarmManagerCenter.InitializeAsync().GetAwaiter().GetResult();
 AlarmManager.LoadVCSTrobleShootings();
-EnvironmentVariables.AddUserVariable("VMSInstall", Environment.CurrentDirectory);
+EnvironmentVariables.AddUserVariableAsync("VMSInstall", Environment.CurrentDirectory);
 logger.Info("VMSystem Program Start");
 try
 {
