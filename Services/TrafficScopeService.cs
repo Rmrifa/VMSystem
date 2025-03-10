@@ -1,6 +1,7 @@
 ﻿
 using AGVSystemCommonNet6.DATABASE;
 using Microsoft.AspNetCore.SignalR;
+using System.Collections.Concurrent;
 
 namespace VMSystem.Services
 {
@@ -16,13 +17,19 @@ namespace VMSystem.Services
             StaMap.OnRegistedPointStatusChanged += HandleMapRegistStateChanged;
         }
 
-        private void HandleMapRegistStateChanged(object? sender, Dictionary<int, AGVSystemCommonNet6.MAP.clsPointRegistInfo> e)
+        private void HandleMapRegistStateChanged(object? sender, ConcurrentDictionary<int, AGVSystemCommonNet6.MAP.clsPointRegistInfo> e)
         {
             if (fronentHub == null)
                 return;
             Task.Factory.StartNew(async () =>
             {
-                await fronentHub.Clients.All.SendAsync("MapRegistState", e);
+                try
+                {
+                    await fronentHub.Clients.All.SendAsync("MapRegistState", e);
+                }
+                catch (Exception ex)
+                {
+                }
             });
         }
 

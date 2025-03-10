@@ -634,7 +634,7 @@ namespace VMSystem.VMS
 
 
             var agvRegistes = StaMap.RegistDictionary.Where(v => v.Value.RegisterAGVName == aGV_Name);
-            var removeds = agvRegistes.Where(v => StaMap.RegistDictionary.Remove(v.Key)).ToList();
+            var removeds = agvRegistes.Where(v => StaMap.RegistDictionary.Remove(v.Key, out _)).ToList();
             Vehicle.currentMapPoint = new MapPoint
             {
                 TagNumber = 0,

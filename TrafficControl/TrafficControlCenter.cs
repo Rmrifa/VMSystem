@@ -47,7 +47,6 @@ namespace VMSystem.TrafficControl
             OrderHandlerBase.OnBufferOrderStarted += OrderHandlerBase_OnBufferOrderStarted;
             LoadUnloadTask.OnReleaseEntryPointRequesting += LoadUnloadTask_OnReleaseEntryPointRequesting;
             //TaskBase.BeforeMoveToNextGoalTaskDispatch += HandleAgvGoToNextGoalTaskSend;
-            Task.Run(() => TrafficStateCollectorWorker());
             logger.Debug("TrafficControlCenter Initialized");
         }
 
@@ -122,7 +121,6 @@ namespace VMSystem.TrafficControl
             }
         }
 
-        public static clsDynamicTrafficState DynamicTrafficState { get; set; } = new clsDynamicTrafficState();
         public static AGVSDbContext AGVDbContext { get; internal set; }
 
         private static async void HandleRunModeOn()
@@ -424,38 +422,6 @@ namespace VMSystem.TrafficControl
 
 
         public static List<TrafficControlCommander> TrafficEventCommanders = new List<TrafficControlCommander>();
-
-
-        private static async void TrafficStateCollectorWorker()
-        {
-            while (true)
-            {
-                await Task.Delay(10);
-                try
-                {
-                    DynamicTrafficState.AGVTrafficStates = VMSManager.AllAGV.ToDictionary(agv => agv.Name, agv =>
-                        new clsAGVTrafficState
-                        {
-                            AGVName = agv.Name,
-                            CurrentPosition = StaMap.GetPointByTagNumber(agv.states.Last_Visited_Node),
-                            AGVStatus = agv.main_state,
-                            IsOnline = agv.online_state == ONLINE_STATE.ONLINE,
-                            PlanningNavTrajectory = agv.main_state != MAIN_STATUS.RUN ? new List<MapPoint>() : agv.PlanningNavigationMapPoints.ToList(),
-                        }
-                    );
-                    DynamicTrafficState.RegistedPoints = StaMap.RegistDictionary;
-
-                }
-                catch (Exception ex)
-                {
-
-                }
-
-            }
-
-        }
-
-
         private static void OrderHandlerBase_OnBufferOrderStarted(object? sender, OrderHandlerBase.BufferOrderState bufferOrderState)
         {
             AvoidVehicleSolver? makeVehicleLeavingFromSourcePortSolver = _TryCreateAvoidSolver(bufferOrderState.bufferFrom);

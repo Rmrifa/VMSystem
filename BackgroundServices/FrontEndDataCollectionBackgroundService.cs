@@ -70,10 +70,6 @@ namespace VMSystem.BackgroundServices
 
         private static class ViewModelFactory
         {
-            public static object GetDynamicTrafficDataVM()
-            {
-                return TrafficControlCenter.DynamicTrafficState;
-            }
             public static object GetAGVNaviPathsInfoVM()
             {
                 object GetNavigationData(AGV.IAGV agv)

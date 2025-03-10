@@ -4,6 +4,7 @@ using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
 using AGVSystemCommonNet6.Notify;
 using NLog;
+using System.Collections.Concurrent;
 using VMSystem.AGV;
 using VMSystem.Dispatch.Regions;
 using VMSystem.VMS;
@@ -33,8 +34,8 @@ namespace VMSystem
     {
         public static Map Map { get; set; }
         private static string MapFile => AGVSConfigulator.SysConfigs.PATHES_STORE[SystemConfigs.PATH_ENUMS.CURRENT_MAP_FILE_PATH];
-        internal static event EventHandler<Dictionary<int, clsPointRegistInfo>> OnRegistedPointStatusChanged;
-        public static Dictionary<int, clsPointRegistInfo> RegistDictionary = new Dictionary<int, clsPointRegistInfo>();
+        internal static event EventHandler<ConcurrentDictionary<int, clsPointRegistInfo>> OnRegistedPointStatusChanged;
+        public static ConcurrentDictionary<int, clsPointRegistInfo> RegistDictionary = new ConcurrentDictionary<int, clsPointRegistInfo>();
         public static Dictionary<int, Dictionary<int, double>> Dict_AllPointDistance = new Dictionary<int, Dictionary<int, double>>();
         public static event EventHandler<List<MapPoint>> OnPointsDisabled;
         private static Logger logger = LogManager.GetCurrentClassLogger();
@@ -243,7 +244,7 @@ namespace VMSystem
                 {
                     mapPoint.RegistInfo = new clsPointRegistInfo("System");
                     RegistDictionary.Remove(TagNumber, out clsPointRegistInfo _info);
-                    RegistDictionary.Add(TagNumber, mapPoint.RegistInfo);
+                    RegistDictionary.TryAdd(TagNumber, mapPoint.RegistInfo);
                     //logger.Trace($"{Name} Regist Tag {TagNumber}");
                     return true;
                 }

@@ -37,7 +37,6 @@ namespace VMSystem.AGV
         private CancellationTokenSource TaskCancelTokenSource = new CancellationTokenSource();
         private BarcodeMoveArguments _currentBarcodeMoveArgs = new BarcodeMoveArguments();
         private SemaphoreSlim SemaphoreSlim = new SemaphoreSlim(1, 1);
-        private List<clsAGVTrafficState> TrafficState => TrafficControlCenter.DynamicTrafficState.AGVTrafficStates.Values.ToList().FindAll(_agv => _agv.AGVName != agv.Name);
         public clsRunningStatus runningSTatus = new clsRunningStatus();
         private double Mileage = 0;
         public clsAGVSimulation() { }
