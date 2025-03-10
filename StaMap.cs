@@ -33,7 +33,7 @@ namespace VMSystem
     {
         public static Map Map { get; set; }
         private static string MapFile => AGVSConfigulator.SysConfigs.PATHES_STORE[SystemConfigs.PATH_ENUMS.CURRENT_MAP_FILE_PATH];
-        internal static event EventHandler<int> OnTagUnregisted;
+        internal static event EventHandler<Dictionary<int, clsPointRegistInfo>> OnRegistedPointStatusChanged;
         public static Dictionary<int, clsPointRegistInfo> RegistDictionary = new Dictionary<int, clsPointRegistInfo>();
         public static Dictionary<int, Dictionary<int, double>> Dict_AllPointDistance = new Dictionary<int, Dictionary<int, double>>();
         public static event EventHandler<List<MapPoint>> OnPointsDisabled;
@@ -251,20 +251,8 @@ namespace VMSystem
                 {
                     string registerName = RegistDictionary[TagNumber].RegisterAGVName;
                     bool _success = registerName == Name;
-                    if (_success)
-                    {
-
-                        //logger.Trace($"{RegistDictionary.ToJson()}");
-
-                        //TrafficControl.PartsAGVSHelper.UnRegistStationRequestToAGVS(new List<string>() { mapPoint.Graph.Display });
-                        //logger.Trace($"{Name} Regist Tag {TagNumber}");
-                    }
-                    else
-                    {
+                    if (!_success)
                         error_message = $"Tag {TagNumber} is registed by [{registerName}]";
-                        //logger.Trace($"{Name} Regist Tag {TagNumber} Fail:{error_message}");
-
-                    }
                     return _success;
                 }
                 else
@@ -272,15 +260,7 @@ namespace VMSystem
                     mapPoint.RegistInfo = new clsPointRegistInfo(Name);
                     bool registSuccess = RegistDictionary.TryAdd(TagNumber, mapPoint.RegistInfo);
                     if (registSuccess)
-                    {
                         logger.Trace($"{Name} Regist Tag {TagNumber}");
-                        //if (registNearPoints)
-                        //    RegistNearPoints(Name, mapPoint);
-                    }
-                    else
-                    {
-                        //logger.Trace($"{Name} Regist Tag {TagNumber} Fail");
-                    }
                     return registSuccess;
                 }
             }
@@ -291,6 +271,7 @@ namespace VMSystem
             }
             finally
             {
+                OnRegistedPointStatusChanged?.Invoke("", RegistDictionary);
                 _registSemaphore.Release();
             }
 
@@ -338,7 +319,6 @@ namespace VMSystem
 
                         mapPoint.RegistInfo = new clsPointRegistInfo();
                         RegistDictionary.Remove(TagNumber, out var _);
-                        OnTagUnregisted?.Invoke("", TagNumber);
                         TrafficControl.PartsAGVSHelper.UnRegistStationRequestToAGVS(new List<string>() { mapPoint.Graph.Display });
                         logger.Trace($"{Name} UnRegist Tag {TagNumber}");
                     }
@@ -352,7 +332,6 @@ namespace VMSystem
                 }
                 else
                 {
-                    OnTagUnregisted?.Invoke("", TagNumber);
                     logger.Trace($"{Name} UnRegist Tag {TagNumber}");
                     return (true, "");
                 }
@@ -365,6 +344,7 @@ namespace VMSystem
             }
             finally
             {
+                OnRegistedPointStatusChanged?.Invoke("", RegistDictionary);
                 _unregistSemaphore.Release();
             }
 

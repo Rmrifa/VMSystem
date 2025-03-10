@@ -24,9 +24,10 @@ namespace VMSystem.Services
         public override async Task OnConnectedAsync()
         {
             logger.LogTrace($"{this.Context.ConnectionId} Connected");
-            var thisClient = Clients.Client(this.Context.ConnectionId);
-            await thisClient.SendAsync("ReceiveData", "VMS", FrontEndDataCollectionBackgroundService._previousData);
-            await base.OnConnectedAsync();
+            var caller = Clients.Caller;
+            caller.SendAsync("ReceiveData", "VMS", FrontEndDataCollectionBackgroundService._previousData);
+            caller.SendAsync("MapRegistState", StaMap.RegistDictionary);
+            base.OnConnectedAsync();
         }
         public override Task OnDisconnectedAsync(Exception? exception)
         {
