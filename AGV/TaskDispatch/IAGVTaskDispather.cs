@@ -63,15 +63,6 @@ namespace VMSystem.AGV.TaskDispatch
                 }
             }
         }
-
-
-        [JsonIgnore]
-        internal ManualResetEvent AllowMoveResumeResetEvent = new ManualResetEvent(false);
-        public int ParkingTag { get; private set; }
-
-
-        [JsonIgnore]
-        public MapPoint WaitingPoint { get; internal set; } = new MapPoint();
         public string Descrption { get; private set; } = "";
 
         public DateTime StartWaitingTime { get; private set; }
@@ -95,36 +86,6 @@ namespace VMSystem.AGV.TaskDispatch
             //if (OnAGVWaitingStatusChanged != null)
             //    OnAGVWaitingStatusChanged(this);
         }
-        public void SetStatusGoToWaitingPoint(int parkingTag, MapPoint ConflicPoint)
-        {
-            SetStatusGoToWaitingPoint(this.Agv, parkingTag, ConflicPoint);
-        }
-        public void SetStatusGoToWaitingPoint(IAGV Agv, int parkingTag, MapPoint ConflicPoint)
-        {
-            Status = WAIT_STATUS.GO_TO_WAIT_PT;
-            this.Agv = Agv;
-            this.WaitingPoint = ConflicPoint;
-            this.IsWaiting = true;
-            this.ParkingTag = parkingTag;
-            Descrption = $"前往-{parkingTag} 等待-{ConflicPoint.TagNumber}可通行";
-        }
-        public void SetStatusWaitingConflictPointRelease(int parkingTag, MapPoint ConflicPoint)
-        {
-            SetStatusWaitingConflictPointRelease(this.Agv, parkingTag, ConflicPoint);
-        }
-        public void SetStatusWaitingConflictPointRelease(IAGV Agv, int parkingTag, MapPoint ConflicPoint)
-        {
-            this.Agv = Agv;
-            this.WaitingPoint = ConflicPoint;
-            this.IsWaiting = true;
-            this.ParkingTag = parkingTag;
-            Descrption = $"等待-{ConflicPoint.TagNumber}可通行";
-            StartWaitingTime = DateTime.Now;
-            Status = WAIT_STATUS.WAITING;
-            AllowMoveResumeResetEvent.Reset();
-            if (OnAGVWaitingStatusChanged != null)
-                OnAGVWaitingStatusChanged(this);
-        }
 
         internal void SetStatusWaitingConflictPointRelease(List<int> blockedTags)
         {
@@ -135,7 +96,6 @@ namespace VMSystem.AGV.TaskDispatch
         {
             string msg = append ? Descrption += customMessage : customMessage;
             this.IsWaiting = true;
-            this.WaitingPoint = new MapPoint("", -1);
             Descrption = msg;
             StartWaitingTime = DateTime.Now;
             Status = WAIT_STATUS.WAITING;

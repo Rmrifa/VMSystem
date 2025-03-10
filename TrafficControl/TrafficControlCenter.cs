@@ -159,11 +159,6 @@ namespace VMSystem.TrafficControl
 
         private static void StaMap_OnTagUnregisted(object? sender, int unregisted_tag)
         {
-            var waiting_info_matched = AGVWaitingQueue.FirstOrDefault(waiting_info => waiting_info.WaitingPoint.TagNumber == unregisted_tag);
-            if (waiting_info_matched != null)
-            {
-                waiting_info_matched.AllowMoveResumeResetEvent.Set();
-            }
         }
         private static DateTime _lastForbiddenNotifyMsgSendTime = DateTime.MinValue;
 
