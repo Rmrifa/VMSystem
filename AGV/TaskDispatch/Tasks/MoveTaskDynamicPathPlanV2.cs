@@ -431,6 +431,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                         if (trajectory.Length == 0)
                         {
+                            await CycleStopRequestAsync("路徑反向的可能");
+                            await WaitAGVNotRunning();
+                            _previsousTrajectorySendToAGV.Clear();
                             searchStartPt = Agv.currentMapPoint;
                             continue;
                         }

@@ -233,7 +233,6 @@ namespace VMSystem.Dispatch
             }
             catch
             {
-
             }
 
             IEnumerable<MapPoint>? optimizePath_Init = null;
@@ -494,6 +493,9 @@ namespace VMSystem.Dispatch
 
             if (only_regist_pt)
             {
+                // 加入特定标签区域的限制
+                var _additionalConstrains = GetConstrainsOfPointsOnlyUseForSpeficTagsInRegions(MainVehicle, isNavigationLostTimeout);
+                constrains.AddRange(_additionalConstrains);
                 return constrains;
             }
             // 优化获取已进入的点
