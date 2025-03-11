@@ -485,7 +485,8 @@ namespace VMSystem.TrafficControl
             bool IsUnloadAtBuffer = portTagNumber.IsRackPortStation() && releasePtRequest.Agv.CurrentRunningTask().ActionType == ACTION_TYPE.Unload;
             bool IsLoadAtMainEQ = portTagNumber.IsMainEQStation() && releasePtRequest.Agv.CurrentRunningTask().ActionType == ACTION_TYPE.Load;
             bool isAGVAtRack = vehicleCurrentStationType == STATION_TYPE.Buffer || vehicleCurrentStationType == STATION_TYPE.Buffer_EQ || vehicleCurrentStationType == STATION_TYPE.Charge_Buffer;
-            bool releaseForbidden = otherVehicles.Any(vehicle => _IsGoToReleaseTagOrEntryPort(vehicle) || _IsGoToNearPortOfCurrentRack(vehicle));
+            var nearPortWorkingVehicles = otherVehicles.Where(vehicle => _IsGoToReleaseTagOrEntryPort(vehicle) || _IsGoToNearPortOfCurrentRack(vehicle));
+            bool releaseForbidden = nearPortWorkingVehicles.Any();
 
             if (releaseForbidden)
             {
@@ -532,7 +533,7 @@ namespace VMSystem.TrafficControl
                 if (destineWorkStationNearByPort)
                     return true;
 
-                return true;
+                return false;
             }
 
             //
