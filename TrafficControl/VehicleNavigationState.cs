@@ -98,27 +98,22 @@ namespace VMSystem.TrafficControl
         public clsAvoidActionState AvoidActionState { get; set; } = new();
 
         public clsRegionControlState RegionControlState { get; set; } = new();
-        public List<MapRectangle> NextPathOccupyRegionsForPathCalculation
-        {
-            get
-            {
-                List<MapRectangle> output = _CreatePathOcuupyRegions(NextNavigtionPointsForPathCalculation.ToList(), isUseForCalculate: true);
-                return output;
-            }
-        }
+        public List<MapRectangle> NextPathOccupyRegionsForPathCalculation = new List<MapRectangle>();
+        public List<MapRectangle> NextPathOccupyRegions = new List<MapRectangle>();
 
-        public List<MapRectangle> NextPathOccupyRegions
+        private List<MapRectangle> _CreateInitOcuupyRegions()
         {
-            get
-            {
-                List<MapRectangle> output = _CreatePathOcuupyRegions(NextNavigtionPoints.ToList(), isUseForCalculate: false);
-                return output;
-            }
+            bool _atMainPath = Vehicle.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal;
+            double lengthexpand = TrafficControlCenter.TrafficControlParameters.VehicleGeometryExpands.NavigationGeoExpand.Length;
+
+            if (_atMainPath)
+                return new List<MapRectangle>() { Tools.CreateAGVRectangle(Vehicle, lengthexpand) };
+            else
+                return new List<MapRectangle>() { Vehicle.AGVRealTimeGeometery };
         }
 
         private List<MapRectangle> _CreatePathOcuupyRegions(List<MapPoint> _nexNavPts, bool isUseForCalculate)
         {
-
             var output = new List<MapRectangle>() { Vehicle.AGVRealTimeGeometery };
             if (RegionControlState.IsWaitingForEntryRegion)
                 return new List<MapRectangle> { Vehicle.AGVRealTimeGeometery };
@@ -156,35 +151,63 @@ namespace VMSystem.TrafficControl
             }
 
             MapPoint endPoint = _nexNavPts.Last();
-            var pathForCalulate = _nexNavPts.Skip(1).ToList();
+            var pathForCalulate = _nexNavPts.DistinctBy(t => t.TagNumber).ToList();
             output.AddRange(Tools.GetPathRegionsWithRectangle(_nexNavPts, vWidth, vLengthExpanded).Where(p => !double.IsNaN(p.Theta)).ToList());
 
             if (!isAtWorkStation && pathForCalulate.Count > 1)
             {
-                double lastAngle = _GetForwardAngle(pathForCalulate.First(), pathForCalulate.Count > 1 ? pathForCalulate[1] : pathForCalulate.First());
-                bool _infrontOfChargeStation = Vehicle.currentMapPoint.TargetWorkSTationsPoints().ToList().Any(pt => pt.IsCharge);
-                if (Tools.CalculateTheateDiff(Vehicle.states.Coordination.Theta, lastAngle) > 5)
+
+                double firstForwardTheta = Tools.CalculationForwardAngle(pathForCalulate[0], pathForCalulate[1]);
+                double rotateToFirstPathThetaDiff = Tools.CalculateTheateDiff(firstForwardTheta, Vehicle.states.Coordination.Theta);
+
+                if (rotateToFirstPathThetaDiff > 5)
                 {
-                    if (_infrontOfChargeStation)
-                    {
-                        output.Add(Vehicle.AGVRealTimeGeometery);
-                    }
-                    else
-                        output.Add(RotationRectangleInCurrentPoint);
+                    var squareShape = Tools.CreateSquare(pathForCalulate[0], vLengthExpanded);
+                    output.Add(squareShape);
                 }
 
-                for (int i = 1; i < pathForCalulate.Count - 1; i++) //0 1 2 3 4 5 
+                for (int i = 0; i < pathForCalulate.Count; i++)
                 {
-                    var _startPt = pathForCalulate[i];
-                    var _endPt = pathForCalulate[i + 1];
-                    double forwardAngle = _GetForwardAngle(_startPt, _endPt);
-
-                    if (Tools.CalculateTheateDiff(forwardAngle, lastAngle) > 5)
+                    var line = pathForCalulate.Skip(i).Take(3).ToList();
+                    if (line.Count() == 3)
                     {
-                        output.Add(Tools.CreateSquare(_startPt, rotationSquareLen));
+                        double forwardTheta_1 = Tools.CalculationForwardAngle(line[0], line[1]);
+                        double forwardTheta_2 = Tools.CalculationForwardAngle(line[1], line[2]);
+
+                        double rotationTheta = Tools.CalculateTheateDiff(forwardTheta_1, forwardTheta_2);
+                        if (rotationTheta > 5)
+                        {
+                            var squareShape = Tools.CreateSquare(line[1], vLengthExpanded);
+                            output.Add(squareShape);
+                        }
                     }
-                    lastAngle = forwardAngle;
                 }
+
+                //double lastAngle = _GetForwardAngle(pathForCalulate.First(), pathForCalulate.Count > 1 ? pathForCalulate[1] : pathForCalulate.First());
+                //bool _infrontOfChargeStation = Vehicle.currentMapPoint.TargetWorkSTationsPoints().ToList().Any(pt => pt.IsCharge);
+                //if (Tools.CalculateTheateDiff(Vehicle.states.Coordination.Theta, lastAngle) > 5)
+                //{
+                //    if (_infrontOfChargeStation)
+                //    {
+                //        output.Add(Vehicle.AGVRealTimeGeometery);
+                //    }
+                //    else
+                //        output.Add(RotationRectangleInCurrentPoint);
+                //}
+
+                //for (int i = 1; i < pathForCalulate.Count - 1; i++) //0 1 2 3 4 5 
+                //{
+                //    var _startPt = pathForCalulate[i];
+                //    var _endPt = pathForCalulate[i + 1];
+                //    double forwardAngle = _GetForwardAngle(_startPt, _endPt);
+
+                //    if (Tools.CalculateTheateDiff(forwardAngle, lastAngle) > 5)
+                //    {
+                //        var squareShape = Tools.CreateSquare(_startPt, rotationSquareLen);
+                //        output.Add(squareShape);
+                //    }
+                //    lastAngle = forwardAngle;
+                //}
 
             }
 
@@ -201,9 +224,39 @@ namespace VMSystem.TrafficControl
                 finalStopRectangle.StartPoint = finalStopRectangle.EndPoint = endPoint;
                 output.Add(finalStopRectangle);
             }
-            double finalStopAngle = output.Last().Theta;
 
-            //LOG.WARN($"停車點角度=>{output.Last().Theta}");
+            var lastRegion = output.FirstOrDefault(pt => pt.EndPoint.TagNumber == _nexNavPts.Last().TagNumber && (pt.StartPoint.TagNumber == pt.EndPoint.TagNumber));
+
+            if (lastRegion != null)
+            {
+                output.Remove(lastRegion);
+                var lastPt = lastRegion.EndPoint;
+                bool willRotationWhenRechFinalPoint = false;
+
+                if (_nexNavPts.Count <= 1)
+                    willRotationWhenRechFinalPoint = false;
+                else
+                {
+                    double faceToFinalPtAngle = Tools.CalculationForwardAngle(_nexNavPts[_nexNavPts.Count - 2], _nexNavPts.Last());
+                    willRotationWhenRechFinalPoint = Tools.CalculateTheateDiff(_nexNavPts.Last().Direction, faceToFinalPtAngle) > 10;
+                }
+
+                if (willRotationWhenRechFinalPoint)
+                {
+                    var finalSquareShape = Tools.CreateSquare(lastPt, vLengthExpanded);
+                    output.Add(finalSquareShape);
+                }
+                bool isAgvExecutingOrder = Vehicle.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
+                double finalRectangleTheta = isAgvExecutingOrder ? _nexNavPts.Last().Direction : Vehicle.states.Coordination.Theta;
+
+                double lengthOfFinalPt = Vehicle.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal ? vLengthExpanded : vLength;
+
+                var finalRectangle = Tools.CreateRectangle(lastPt.X, lastPt.Y, finalRectangleTheta, vWidth, lengthOfFinalPt, lastPt.TagNumber, lastPt.TagNumber);
+                output.Add(finalRectangle);
+            }
+
+
+
             return output;
 
             #region local methods
@@ -303,7 +356,7 @@ namespace VMSystem.TrafficControl
         internal bool IsWaitingForLeaveWorkStationTimeout = false;
 
         private Stopwatch _LeaveWorkStationWaitTimer = new Stopwatch();
-        internal IAGV currentConflicToAGV;
+        internal IAGV? currentConflicToAGV;
 
         public bool IsWaitingForLeaveWorkStation
         {
@@ -398,6 +451,7 @@ namespace VMSystem.TrafficControl
                 List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
                 output.AddRange(_pathPoints);
                 NextNavigtionPointsForPathCalculation = output.Where(pt => pt.TagNumber != 0).Distinct().ToList();
+                NextPathOccupyRegionsForPathCalculation = _CreatePathOcuupyRegions(NextNavigtionPointsForPathCalculation.ToList(), isUseForCalculate: true);
             }
             catch (Exception ex)
             {
@@ -409,19 +463,22 @@ namespace VMSystem.TrafficControl
         public void UpdateNavigationPoints(IEnumerable<MapPoint> pathPoints)
         {
             List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
+            int currentPtIndexOfVehicle = pathPoints.ToList().FindIndex(pt => pt.TagNumber == Vehicle.currentMapPoint.TagNumber);
+            pathPoints = pathPoints.Skip(currentPtIndexOfVehicle);
             output.AddRange(pathPoints.Clone());
             output = output.DistinctBy(pt => pt.TagNumber).ToList();
             NextNavigtionPointsForPathCalculation = NextNavigtionPoints = output;
-            if (NextNavigtionPoints.Count() == 1)
-            {
 
-            }
+            NextPathOccupyRegions = _CreatePathOcuupyRegions(NextNavigtionPoints.ToList(), isUseForCalculate: false);
+
         }
 
         public void ResetNavigationPoints()
         {
             var currentMpt = Vehicle.currentMapPoint;
+            currentMpt.Direction = Vehicle.states.Coordination.Theta;
             UpdateNavigationPoints(new List<MapPoint> { currentMpt });
+            NextPathOccupyRegions = _CreateInitOcuupyRegions();
         }
         public void ResetNavigationPointsOfPathCalculation()
         {

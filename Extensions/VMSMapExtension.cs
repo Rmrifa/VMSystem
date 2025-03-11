@@ -1,4 +1,6 @@
-﻿using AGVSystemCommonNet6.MAP;
+﻿using AGVSystemCommonNet6;
+using AGVSystemCommonNet6.AGVDispatch.Messages;
+using AGVSystemCommonNet6.MAP;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
 
@@ -63,6 +65,18 @@ namespace VMSystem.Extensions
 
             });
             return result == null ? double.MaxValue : result.total_travel_distance;
+        }
+
+        public static IEnumerable<MapPoint> ToMapPoints(this IEnumerable<clsMapPoint> trajWithTaskModel)
+        {
+            if (trajWithTaskModel == null || !trajWithTaskModel.Any())
+                return new List<MapPoint>();
+            return trajWithTaskModel.Select(mpt =>
+            {
+                MapPoint pt = StaMap.GetPointByTagNumber(mpt.Point_ID).Clone();
+                pt.Direction = mpt.Theta;
+                return pt;
+            }).ToList();
         }
     }
 }

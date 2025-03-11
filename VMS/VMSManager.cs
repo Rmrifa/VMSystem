@@ -347,6 +347,12 @@ namespace VMSystem.VMS
                 agv.AgvSimulation.runningSTatus.Coordination.Y = _mapPoint.Y;
                 agv.AgvSimulation.runningSTatus.Coordination.Theta = localizationVM.theata;
                 StaMap.RegistPoint(agv.Name, _mapPoint, out _);
+
+                while (agv.currentMapPoint.TagNumber != localizationVM.currentID)
+                {
+                    await Task.Delay(100);
+                }
+                agv.NavigationState.ResetNavigationPoints();
                 return (true, "");
             }
             else

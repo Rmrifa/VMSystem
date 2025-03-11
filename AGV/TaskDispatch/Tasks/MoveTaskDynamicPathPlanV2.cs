@@ -427,8 +427,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         var trajectory = PathFinder.GetTrajectory(CurrentMap.Name, nextPath.ToList());
                         bool isGoBackToOriginalPath = IsContainsReversePath(_previsousTrajectorySendToAGV.GetTagList(), trajectory.GetTagList());
 
-
-
                         trajectory = trajectory.Where(pt => !_previsousTrajectorySendToAGV.GetTagList().Contains(pt.Point_ID)).ToArray();
 
                         if (trajectory.Length == 0)
@@ -460,7 +458,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         }
 
                         Agv.NavigationState.IsWaitingConflicSolve = false;
-                        Agv.NavigationState.UpdateNavigationPoints(nextPath);
+                        //Agv.NavigationState.UpdateNavigationPoints(nextPath);
 
                         if (IsPathContainPartsReplacingPt(nextPath, out currentNonPassableByEQPartsReplacing))
                         {
@@ -565,8 +563,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         {
                             DestineChanger.ReStart();
                         }
-                        bool isAGVStatusRun = isAgvAlreadyAtDestine || isVehicleNeedParkAtRackAndCurrentPointIsInfrontOfRack ? true : await WaitVehicleStatusRun();
 
+                        if (_trajectory.Any())
+                            Agv.NavigationState.UpdateNavigationPoints(_trajectory.ToMapPoints().ToList());
+
+                        bool isAGVStatusRun = isAgvAlreadyAtDestine || isVehicleNeedParkAtRackAndCurrentPointIsInfrontOfRack ? true : await WaitVehicleStatusRun();
                         _seq += 1;
                         _previsousTrajectorySendToAGV = _trajectory.ToList();
                         MoveTaskEvent = new clsMoveTaskEvent(Agv, nextPath.GetTagCollection(), nextPath.ToList(), false);
@@ -672,6 +673,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         noPathFoundsteadyStopWatch.Start();
                         UpdateStateDisplayMessage($"No Path Found..Analyzing...");
                         RestoreClosedPathes();
+                        Agv.NavigationState.currentConflicToAGV = OtherAGV.FirstOrDefault(agv => agv.NavigationState.currentConflicToAGV?.Name == Agv.Name);
+                        GetVehicleBlockedPath(_finalMapPoint, out IAGV? conflicVehicle);
+                        Agv.NavigationState.currentConflicToAGV = conflicVehicle;
+                        Agv.NavigationState.IsWaitingConflicSolve = true;
+
                         await Task.Delay(1000);
                         continue;
                     }
@@ -766,6 +772,26 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
 
 
+        }
+
+        private void GetVehicleBlockedPath(MapPoint? destinPt, out IAGV? vehicle)
+        {
+            vehicle = null;
+            try
+            {
+                PathFinder finder = new PathFinder();
+                clsPathInfo pathInfo = finder.FindShortestPath(Agv.currentMapPoint.TagNumber, destinPt.TagNumber, new PathFinderOption
+                {
+                    Algorithm = PathFinderOption.ALGORITHM.Dijsktra,
+                    OnlyNormalPoint = true,
+                });
+                var optPathTags = pathInfo.stations.Select(pt => pt.TagNumber);
+                vehicle = OtherAGV.FirstOrDefault(v => optPathTags.Contains(v.currentMapPoint.TagNumber));
+            }
+            catch (Exception)
+            {
+
+            }
         }
 
         /// <summary>

@@ -92,14 +92,6 @@ namespace VMSystem.Dispatch
                 path = GetPathWithDestineWorkStationStatusCheck(vehicle, path);
                 if (path == null)
                     return null;
-
-                //if (!TrafficControlCenter.TrafficControlParameters.Experimental.NearRackPortParkable)
-                //{
-                //    path = GetPathWithDestineWorkStationNearbyStatucCheck(vehicle, path);
-                //    if (path == null)
-                //        return null;
-                //}
-
                 path = taskDto.IsHighestPriorityTask ? path : GetPathNavToTrafficCheckPoint(vehicle, path);
                 if (path == null)
                     return null;
@@ -135,37 +127,6 @@ namespace VMSystem.Dispatch
                 await Task.Delay(10);
                 semaphore.Release();
             }
-        }
-
-
-        private static IEnumerable<MapPoint>? GetPathWithDestineWorkStationNearbyStatucCheck(IAGV vehicle, IEnumerable<MapPoint>? path)
-        {
-            IEnumerable<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle);
-            //判斷目的地包含有工作站之鄰近點是否有車
-            MapPoint workStationPt = vehicle.GetNextWorkStationTag().GetMapPoint();
-
-            //若目的地是一般點位，檢查當前路徑是否已包含目的地
-            if (workStationPt.StationType == MapPoint.STATION_TYPE.Normal && !path.Any(pt => pt.TagNumber == workStationPt.TagNumber))
-                return path;
-
-            //若目的地是工作站點，檢查當前路徑是否已包含工作站進入點
-            if (workStationPt.StationType != MapPoint.STATION_TYPE.Normal && !workStationPt.TargetNormalPoints().Any(pt => path.GetTagCollection().Contains(pt.TagNumber)))
-                return path;
-            List<MapPoint> nearbyWorkStations = workStationPt.GetNearByWorkStationAndEntryPoint();
-            if (!nearbyWorkStations.Any())
-                return path;
-
-            List<MapPoint> ptToCheckVehicleExist = new List<MapPoint>();
-            ptToCheckVehicleExist.AddRange(nearbyWorkStations);
-            foreach (var item in nearbyWorkStations)
-                ptToCheckVehicleExist.AddRange(item.TargetNormalPoints());
-            if (ptToCheckVehicleExist.Any(pt => otherVehicles.Any(v => v.currentMapPoint.TagNumber == pt.TagNumber)))
-            {
-                vehicle.CurrentRunningTask().UpdateStateDisplayMessage($"鄰近點不可停車，所以需等待其他車輛離開...");
-                return null;
-            }
-            return path;
-
         }
 
         private static IEnumerable<MapPoint>? GetPathWithDestineWorkStationStatusCheck(IAGV vehicle, IEnumerable<MapPoint>? path)
@@ -262,10 +223,20 @@ namespace VMSystem.Dispatch
             var otherAGV = VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle);
             MapPoint finalMapPoint = goalPoint;
             IEnumerable<MapPoint> optimizePath_Init_No_constrain = null;
+            IEnumerable<MapPoint> optimizePath_only_with_registed_pt_constrain = null;
 
             optimizePath_Init_No_constrain = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(startPoint, finalMapPoint, GetConstrainsOfPointsOnlyUseForSpeficTagsInRegions(vehicle, isNavigationLostTimeout), vehicle.states.Coordination.Theta);
 
-            IEnumerable<MapPoint> optimizePath_Init = null;
+            try
+            {
+                optimizePath_only_with_registed_pt_constrain = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(startPoint, finalMapPoint, GetConstrains(vehicle, otherAGV, finalMapPoint, isNavigationLostTimeout, true), vehicle.states.Coordination.Theta);
+            }
+            catch
+            {
+
+            }
+
+            IEnumerable<MapPoint>? optimizePath_Init = null;
 
             try
             {
@@ -276,13 +247,13 @@ namespace VMSystem.Dispatch
             }
             catch (Exception ex)
             {
-                optimizePath_Init = optimizePath_Init_No_constrain;
+                optimizePath_Init = optimizePath_only_with_registed_pt_constrain ?? optimizePath_Init_No_constrain;
             }
 
-            Dictionary<MapPoint, bool> wayStates = optimizePath_Init.ToDictionary(pt => pt, pt => pt.IsSingleWay());
-            IEnumerable<MapPoint> optimizePathFound = null;
+            if (optimizePath_Init == null)
+                throw new NoPathForNavigatorException();
+
             MapRegion vehicleCurrentRegion = vehicle.currentMapPoint.GetRegion();
-            MapRegion finalPointRegion = finalMapPoint.GetRegion();
 
             var outPtOfSingleWay = optimizePath_Init.GetOutPointOfPathWithSingleWay();
 
@@ -510,7 +481,7 @@ namespace VMSystem.Dispatch
             return rotationDiff > 10 && (_rotationWillConflicToOtherVehiclePath || _rotationWillConflicToOtherVehicleCurrentBody);
         }
 
-        public static List<MapPoint> GetConstrains(IAGV MainVehicle, IEnumerable<IAGV>? otherAGV, MapPoint finalMapPoint, bool isNavigationLostTimeout = false)
+        public static List<MapPoint> GetConstrains(IAGV MainVehicle, IEnumerable<IAGV>? otherAGV, MapPoint finalMapPoint, bool isNavigationLostTimeout = false, bool only_regist_pt = false)
         {
             List<MapPoint> constrains = new List<MapPoint>();
 
@@ -521,6 +492,10 @@ namespace VMSystem.Dispatch
                 .ToList();
             constrains.AddRange(registedPoints);
 
+            if (only_regist_pt)
+            {
+                return constrains;
+            }
             // 优化获取已进入的点
             IEnumerable<MapPoint> GetVehicleEnteredEntryPoint(IAGV _vehicle)
             {
@@ -611,6 +586,15 @@ namespace VMSystem.Dispatch
                 //會碰撞的那台AGV涵蓋到的路徑起終點
                 uniqueConstrains[item.EndPoint.TagNumber] = item.EndPoint;
             }
+
+
+            //var rotationConflicMaybe = StaMap.Map.Points.Values.Where(pt => otherAGV.Select(v => v.AGVRealTimeGeometery).Any(body => pt.GetCircleArea(ref MainVehicle).IsIntersectionTo(body)));
+            //foreach (var item in rotationConflicMaybe)
+            //{
+            //    //會碰撞的那台AGV涵蓋到的路徑起終點
+            //    uniqueConstrains[item.TagNumber] = item;
+            //}
+
             // 返回去重后的结果
             return uniqueConstrains.Values.ToList();
 

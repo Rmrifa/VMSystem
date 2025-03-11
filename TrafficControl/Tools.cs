@@ -239,6 +239,7 @@ namespace VMSystem.TrafficControl
                 }
             };
 
+
             return square;
         }
 
@@ -283,14 +284,14 @@ namespace VMSystem.TrafficControl
             };
         }
 
-        public static MapRectangle CreateAGVRectangle(IAGV AGV)
+        public static MapRectangle CreateAGVRectangle(IAGV AGV, double lengthExpand = 1)
         {
             bool isInNarrowRegion = AGV.currentMapPoint.GetRegion().IsNarrowPath;
             var angleDegrees = (float)AGV.states.Coordination.Theta;
 
             bool isInWorkStation = AGV.currentMapPoint.StationType != STATION_TYPE.Normal;
             bool isInChargeStation = AGV.currentMapPoint.IsCharge && AGV.main_state != MAIN_STATUS.RUN;
-            var length = AGV.options.VehicleLength / 100.0 * (isInChargeStation ? 0.5 : 1); ;
+            var length = AGV.options.VehicleLength / 100.0 * (isInChargeStation ? 0.5 : 1) * lengthExpand;
             var width = AGV.options.VehicleWidth / 100.0 * (isInChargeStation ? 0.5 : 1);
 
             MapRectangle _rectangle = CreateRectangle(AGV.states.Coordination.X, AGV.states.Coordination.Y, AGV.states.Coordination.Theta, width, length);

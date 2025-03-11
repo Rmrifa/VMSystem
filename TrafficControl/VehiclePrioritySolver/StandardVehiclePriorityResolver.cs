@@ -66,13 +66,18 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
 
             int weights = OrderActionWeightsMap[orderAction];
 
+            if (vehicle.states.Cargo_Status == 1) //has cargo 
+                weights += 1000;
+
             if (orderAction == ACTION_TYPE.Carry)
             {
                 if (runningStage == VehicleMovementStage.Traveling_To_Source)
-                    weights += 50;
-                else
                     weights += 40;
+                else
+                    weights += 100;
             }
+
+
 
             if (orderAction == ACTION_TYPE.Carry || orderAction == ACTION_TYPE.Load || orderAction == ACTION_TYPE.Unload)
             {
