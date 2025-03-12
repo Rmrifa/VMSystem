@@ -237,6 +237,7 @@ namespace VMSystem
         {
             try
             {
+                _unregistSemaphore.Wait();
                 _registSemaphore.Wait();
                 error_message = string.Empty;
                 var TagNumber = mapPoint.TagNumber;
@@ -262,6 +263,10 @@ namespace VMSystem
                     bool registSuccess = RegistDictionary.TryAdd(TagNumber, mapPoint.RegistInfo);
                     if (registSuccess)
                         logger.Trace($"{Name} Regist Tag {TagNumber}");
+                    else
+                    {
+
+                    }
                     return registSuccess;
                 }
             }
@@ -274,6 +279,7 @@ namespace VMSystem
             {
                 OnRegistedPointStatusChanged?.Invoke("", RegistDictionary);
                 _registSemaphore.Release();
+                _unregistSemaphore.Release();
             }
 
         }
@@ -297,6 +303,7 @@ namespace VMSystem
             try
             {
                 await _unregistSemaphore.WaitAsync();
+                await _registSemaphore.WaitAsync();
                 IAGV agv = VMSManager.GetAGVByName(Name);
                 if (agv == null && !IsBySystem)
                     return (false, "AGV Entity NULL");
@@ -316,12 +323,16 @@ namespace VMSystem
                     bool allow_remove = registerName == Name;
                     if (allow_remove)
                     {
-
-
                         mapPoint.RegistInfo = new clsPointRegistInfo();
-                        RegistDictionary.Remove(TagNumber, out var _);
-                        TrafficControl.PartsAGVSHelper.UnRegistStationRequestToAGVS(new List<string>() { mapPoint.Graph.Display });
-                        logger.Trace($"{Name} UnRegist Tag {TagNumber}");
+                        if (RegistDictionary.Remove(TagNumber, out var _))
+                        {
+                            TrafficControl.PartsAGVSHelper.UnRegistStationRequestToAGVS(new List<string>() { mapPoint.Graph.Display });
+                            logger.Trace($"{Name} UnRegist Tag {TagNumber}");
+                        }
+                        else
+                        {
+
+                        }
                     }
                     else
                     {
@@ -347,6 +358,7 @@ namespace VMSystem
             {
                 OnRegistedPointStatusChanged?.Invoke("", RegistDictionary);
                 _unregistSemaphore.Release();
+                _registSemaphore.Release();
             }
 
         }

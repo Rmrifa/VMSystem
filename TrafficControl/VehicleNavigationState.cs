@@ -162,7 +162,7 @@ namespace VMSystem.TrafficControl
 
                 if (rotateToFirstPathThetaDiff > 5)
                 {
-                    var squareShape = Tools.CreateSquare(pathForCalulate[0], vLengthExpanded);
+                    var squareShape = Tools.CreateSquare(pathForCalulate[0], isUseForCalculate ? vLength : vLengthExpanded);
                     output.Add(squareShape);
                 }
 

@@ -374,7 +374,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             {
                                 await SpinAtCurrentPointProcess(_seq);
                             }
-                            await StaMap.UnRegistPointsOfAGVRegisted(Agv);
+                            //await StaMap.UnRegistPointsOfAGVRegisted(Agv);
                             //RestoreClosedPathes();
                             continue;
                         }
@@ -453,6 +453,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         {
                             UpdateMoveStateMessage(msg);
                             await CycleStopRequestAsync($"註冊點位失敗({msg})");
+                            await WaitAGVNotRunning();
                             await StaMap.UnRegistPointsOfAGVRegisted(Agv);
                             Agv.NavigationState.ResetNavigationPoints();
                             _previsousTrajectorySendToAGV.Clear();
@@ -568,8 +569,25 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         }
 
                         if (_trajectory.Any())
-                            Agv.NavigationState.UpdateNavigationPoints(_trajectory.ToMapPoints().ToList());
+                        {
+                            var nextPathB = _trajectory.ToMapPoints().ToList();
 
+                            int currentPtIndexOfVehicle = nextPathB.FindIndex(pt => pt.TagNumber == Agv.currentMapPoint.TagNumber);
+                            nextPathB = nextPathB.Skip(currentPtIndexOfVehicle).ToList();
+                            Agv.NavigationState.UpdateNavigationPoints(nextPathB);
+                            if (!StaMap.RegistPoint(Agv.Name, nextPathB, out msg))
+                            {
+                                UpdateMoveStateMessage(msg);
+                                await CycleStopRequestAsync($"註冊點位失敗({msg})");
+                                await WaitAGVNotRunning();
+                                await StaMap.UnRegistPointsOfAGVRegisted(Agv);
+                                Agv.NavigationState.ResetNavigationPoints();
+                                _previsousTrajectorySendToAGV.Clear();
+                                searchStartPt = Agv.currentMapPoint;
+                                continue;
+                            }
+                        }
+                        var regDict = StaMap.RegistDictionary;
                         bool isAGVStatusRun = isAgvAlreadyAtDestine || isVehicleNeedParkAtRackAndCurrentPointIsInfrontOfRack ? true : await WaitVehicleStatusRun();
                         _seq += 1;
                         _previsousTrajectorySendToAGV = _trajectory.ToList();
