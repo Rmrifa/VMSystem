@@ -4,6 +4,7 @@ using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.Microservices.AGVS;
+using AGVSystemCommonNet6.Notify;
 using NLog;
 using VMSystem.AGV;
 using VMSystem.Extensions;
@@ -34,11 +35,12 @@ namespace VMSystem.Dispatch.QueueingOrder
 
                             IEnumerable<clsTaskDto> queueingOrders = vehicle.taskDispatchModule.taskList.Where(order => order.State == TASK_RUN_STATUS.WAIT)
                                                                                                         .Where(order => (order.Action == ACTION_TYPE.Carry && order.From_Station != vehicle.Name) || order.Action == ACTION_TYPE.Unload)
-                                                                                                        .Where(order => order.IsWaitVehicleExecuteOverDue(order.IsHighestPriorityTask ? 10 : 60))
+                                                                                                        .Where(order => order.IsWaitVehicleExecuteOverDue(order.IsHighestPriorityTask ? 5 : 15))
                                                                                                         .ToList();
 
                             foreach (var queueingOrder in queueingOrders)
                             {
+                                NotifyServiceHelper.SUCCESS($"{vehicle.Name}搬送任務-{queueingOrder.TaskName}因未執行已持續一段時間，將重新指派給更優的車輛");
 
                                 string betterVehicleName = GetBetterVehicleToTransferOrder(queueingOrder, vehicle);
                                 clsTaskDto orderCloned = queueingOrder.Clone();
@@ -71,7 +73,7 @@ namespace VMSystem.Dispatch.QueueingOrder
                     try
                     {
 
-                        await Task.Delay(TimeSpan.FromSeconds(5), stopMonitorCts.Token); // 每 10 秒掃描一次
+                        await Task.Delay(TimeSpan.FromSeconds(1), stopMonitorCts.Token); // 每 10 秒掃描一次
                     }
                     catch (TaskCanceledException)
                     {

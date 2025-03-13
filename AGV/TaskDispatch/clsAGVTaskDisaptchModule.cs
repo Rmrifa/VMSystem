@@ -274,7 +274,6 @@ namespace VMSystem.AGV
                 bool isAnyCarryOrderIn = notInQuqueOrders.Any(tk => tk.Action == ACTION_TYPE.Carry);
                 if (SystemModes.RunMode == RUN_MODE.RUN && isAnyCarryOrderIn)
                 {
-                    NotifyServiceHelper.INFO($"[{agv.Name}] 收到搬運任務，準備取消當前充電任務");
                     _DelayWhenAutoSearchStationFailCts.Cancel();
                     TryAbortCurrentChargeOrderForCarryOrderGet(notInQuqueOrders);
                     TryCancelAllWaitingForRunChargeOrder();
@@ -334,8 +333,8 @@ namespace VMSystem.AGV
             bool isAgvChargeOrderRunning = this.OrderExecuteState == AGV_ORDERABLE_STATUS.EXECUTING && OrderHandler.OrderAction == ACTION_TYPE.Charge;
             if (isAgvChargeOrderRunning)
             {
+                NotifyServiceHelper.INFO($"[{agv.Name}] 收到搬運任務，準備取消當前充電任務");
                 await OrderHandler.CancelOrder(OrderHandler.OrderData.TaskName, false, "更換任務(Change Task)");
-                NotifyServiceHelper.INFO($"{agv.Name}-Current Charge has been canceled because of Carry Order Get.");
             }
         }
 
