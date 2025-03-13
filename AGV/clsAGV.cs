@@ -86,6 +86,7 @@ namespace VMSystem.AGV
 
         private async Task HandleAlarmCodesReported()
         {
+            List<int> ignoreAlCodes = new List<int>() { 1110, 1120 };
             while (true)
             {
                 await Task.Delay(1000);
@@ -102,7 +103,10 @@ namespace VMSystem.AGV
                     {
                         foreach (var alarCode in newAlarmodes)
                         {
+
                             var alarm = AlarmCodes.FirstOrDefault(al => al.Alarm_ID == alarCode);
+                            if (alarm == null)
+                                continue;
                             var alarmDto = new clsAlarmDto
                             {
                                 AlarmCode = alarm.Alarm_ID,
@@ -119,7 +123,8 @@ namespace VMSystem.AGV
                             };
                             alarmOpterationsList.Add(Task.Run(async () =>
                             {
-                                await AlarmManagerCenter.AddAlarmAsync(alarmDto);
+                                if (!ignoreAlCodes.Contains(alarmDto.AlarmCode))
+                                    await AlarmManagerCenter.AddAlarmAsync(alarmDto);
                                 previousAlarmCodes.Add(alarmDto);
                             }));
                         }
