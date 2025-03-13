@@ -247,8 +247,6 @@ namespace VMSystem.AGV
         }
         public async Task<int> TryAppendTasksToQueue(List<clsTaskDto> tasksCollection)
         {
-            if (tasksCollection.Any(tk => tk.State == TASK_RUN_STATUS.CANCEL))
-            { }
             try
             {
                 var notInQuqueOrders = tasksCollection.FindAll(task => !taskList.Any(tk => tk.TaskName == task.TaskName))
@@ -273,15 +271,15 @@ namespace VMSystem.AGV
                     }
                 }
                 taskList.AddRange(notInQuqueOrders);
-                return notInQuqueOrders.Count();
                 bool isAnyCarryOrderIn = notInQuqueOrders.Any(tk => tk.Action == ACTION_TYPE.Carry);
-
                 if (SystemModes.RunMode == RUN_MODE.RUN && isAnyCarryOrderIn)
                 {
+                    NotifyServiceHelper.INFO($"[{agv.Name}] 收到搬運任務，準備取消當前充電任務");
                     _DelayWhenAutoSearchStationFailCts.Cancel();
                     TryAbortCurrentChargeOrderForCarryOrderGet(notInQuqueOrders);
                     TryCancelAllWaitingForRunChargeOrder();
                 }
+                return notInQuqueOrders.Count();
             }
             catch (Exception ex)
             {
