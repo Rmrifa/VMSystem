@@ -230,8 +230,6 @@ namespace VMSystem.AGV
                 {
                     OnMileageChanged?.Invoke(this, (this, value.Odometry));
                 }
-
-
                 AlarmCodes = value.Alarm_Code;
                 _states = value;
                 main_state = value.AGV_Status;
@@ -433,6 +431,9 @@ namespace VMSystem.AGV
                     if (value != MAIN_STATUS.Charging && _main_state == MAIN_STATUS.Charging)
                         _StopDeepChargeDebouncer.Debounce(() => StopDeepCharge(true), 1000);
 
+                    if (value == MAIN_STATUS.IDLE && _main_state == MAIN_STATUS.DOWN)
+                        NavigationState.ResetNavigationPoints();
+
                     if (value == MAIN_STATUS.DOWN)
                     {
                         TryDisableOccupiedRackColumn();
@@ -460,6 +461,8 @@ namespace VMSystem.AGV
                     var currentCircleArea = value.GetCircleArea(ref _thisAGV);
                     if (previousMapPoint.TagNumber != value.TagNumber)
                     {
+                        NavigationState.CurrentMapPoint = value;
+
                         OnMapPointChanged?.Invoke(this, value.TagNumber);
                         int previousTag = (int)(previousMapPoint?.TagNumber);
                         logger.Info($"[{Name}]-Tag Location Change to {value.TagNumber} (Previous : {previousTag})");
@@ -474,29 +477,11 @@ namespace VMSystem.AGV
 
                         if (previousMapPoint != null)
                         {
-                            bool _isPreviousPointTooNearCurrnetPoint = previousMapPoint.GetCircleArea(ref _thisAGV).IsIntersectionTo(currentCircleArea);
-                            //if (_isPreviousPointTooNearCurrnetPoint && previousMapPoint.TagNumber != value.TagNumber)
-                            //{
-                            //    noRegistedByConflicCheck.Add(previousMapPoint);
-                            //}
-                            //else
                             Task.Run(async () =>
                             {
                                 try
                                 {
-
                                     await StaMap.UnRegistPoint(Name, previousTag);
-
-                                    IEnumerable<int> registedTags = StaMap.RegistDictionary.Where(kp => kp.Value.RegisterAGVName == this.Name).Select(kp => kp.Key);
-                                    IEnumerable<int> regitedButNotInNavigationTags = registedTags.Where(tag => !NavigationState.NextNavigtionPoints.GetTagCollection().Contains(tag));
-
-                                    if (regitedButNotInNavigationTags.Any() && this.CurrentRunningTask().ActionType == ACTION_TYPE.None)
-                                    {
-                                        foreach (var tag in regitedButNotInNavigationTags)
-                                        {
-                                            await StaMap.UnRegistPoint(Name, tag);
-                                        }
-                                    }
                                 }
                                 catch (Exception ex)
                                 {

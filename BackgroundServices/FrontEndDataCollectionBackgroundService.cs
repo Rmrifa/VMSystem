@@ -84,9 +84,9 @@ namespace VMSystem.BackgroundServices
                         currentLocation = agv.currentMapPoint.TagNumber,
                         currentCoordication = new
                         {
-                            X = Math.Round(agv.states.Coordination.X, 1),
-                            Y = Math.Round(agv.states.Coordination.Y, 1),
-                            Theta = Math.Round(agv.states.Coordination.Theta, 1)
+                            X = Math.Round(agv.states.Coordination.X, 2),
+                            Y = Math.Round(agv.states.Coordination.Y, 2),
+                            Theta = Math.Round(agv.states.Coordination.Theta, 2)
                         },
                         vehicleWidth = agv.options.VehicleWidth,
                         vehicleLength = agv.options.VehicleLength,
@@ -104,7 +104,7 @@ namespace VMSystem.BackgroundServices
                             is_online = agv.online_state == ONLINE_STATE.ONLINE,
                             main_status = agv.main_state
                         },
-                        calculatingPathInfo = agv.NavigationState.NextPathOccupyRegions.Select(rect => new
+                        calculatingPathInfo = agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.Select(rect => new
                         {
                             center = new float[2] { rect.CenterPoint.X, rect.CenterPoint.Y },
                             corners = rect.CornersSet.Select(pf => new float[2] { pf.X, pf.Y })

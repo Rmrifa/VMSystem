@@ -326,7 +326,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     LogInfoAsync($"預估 [{Agv.Name}] 轉向避車角度與 {vehicleNames} 衝突，禁止旋轉。", true);
                     return;
                 }
-                Agv.NavigationState.UpdateNavigationPoints(trajectory.Select(pt => StaMap.GetPointByTagNumber(pt.Point_ID)));
+                MapPoint ptOfRotate = StaMap.GetPointByTagNumber(trajectory.Last().Point_ID);
+                ptOfRotate.Direction = avoidTheta;
+                Agv.NavigationState.UpdateNavigationPoints(new List<MapPoint> { ptOfRotate });
                 WaitAGVReachWorkStationMRE.Reset();
                 Agv.TaskExecuter.OnActionFinishReported += TaskExecuter_OnActionFinishReported;
                 string taskDownloadInfoStr = "Trajectory= " + string.Join("->", taskObj.Trajectory.Select(pt => pt.Point_ID)) + $",Theta={taskObj.Trajectory.Last().Theta}";
@@ -393,7 +395,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     LogInfoAsync($"預估 [{Agv.Name}] 轉向避車角度與 {vehicleNames} 衝突，禁止旋轉。", true);
                     return;
                 }
-                Agv.NavigationState.UpdateNavigationPoints(traj.Select(pt => StaMap.GetPointByTagNumber(pt.Point_ID)));
+
+                MapPoint ptOfRotate = StaMap.GetPointByTagNumber(traj.Last().Point_ID);
+                ptOfRotate.Direction = avoidTheta;
+                Agv.NavigationState.UpdateNavigationPoints(new List<MapPoint> { ptOfRotate });
                 WaitAGVReachWorkStationMRE.Reset();
                 Agv.TaskExecuter.OnActionFinishReported += TaskExecuter_OnActionFinishReported;
                 string taskDownloadInfoStr = "Trajectory= " + string.Join("->", taskObj.Trajectory.Select(pt => pt.Point_ID)) + $",Theta={taskObj.Trajectory.Last().Theta}";

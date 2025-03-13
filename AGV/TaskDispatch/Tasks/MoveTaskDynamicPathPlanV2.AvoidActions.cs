@@ -37,7 +37,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 var circleCurrent = _path[i].GetCircleArea(ref vehicle_, 1.005);
                 // 檢查旋轉角度是否大於 20 且是否與其他 AGV 衝突
-                if (rotateThetaToNextPt > rotationAngleThres && VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle_).Any(_agv => _agv.AGVRotaionGeometry.IsIntersectionTo(circleCurrent)))
+                if (rotateThetaToNextPt > rotationAngleThres && VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle_).Any(_agv => _agv.main_state == clsEnums.MAIN_STATUS.RUN ? _agv.AGVRotaionGeometry.IsIntersectionTo(circleCurrent) :
+                                                                                                                                                                                _agv.AGVRealTimeGeometery.IsIntersectionTo(circleCurrent)))
                 {
                     conflicRegion = new AGVSystemCommonNet6.MAP.Geometry.MapRectangle()
                     {

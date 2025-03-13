@@ -124,7 +124,7 @@ namespace VMSystem.Dispatch.YieldActions
 
                         MapRegion currentRegionOfLPV = lpv.currentMapPoint.GetRegion();
                         MapRegion currentRegionOfHPV = hpv.currentMapPoint.GetRegion();
-                        if (!currentRegionOfLPV.Name.IsNullOrEmpty() && currentRegionOfLPV.MaxVehicleCapacity < 2)
+                        if (currentRegionOfLPV?.RegionType != MapRegion.MAP_REGION_TYPE.UNKNOWN && currentRegionOfLPV.MaxVehicleCapacity < 2)
                         {
                             pathToStopPoint = pathes.FirstOrDefault(path => _isStopPointNotInLPVAndHPVCurrentRegion(path.Last()));
 

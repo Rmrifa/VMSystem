@@ -431,9 +431,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                         if (trajectory.Length == 0)
                         {
-                            await CycleStopRequestAsync("路徑反向的可能");
-                            await WaitAGVNotRunning();
-                            _previsousTrajectorySendToAGV.Clear();
                             searchStartPt = Agv.currentMapPoint;
                             continue;
                         }
@@ -707,6 +704,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         NotifyServiceHelper.ERROR($"[{Agv.Name}] {ex.Message}");
                         LogErrorAsync($"嘗試發送不存在之路徑給{Agv.Name} :{ex.Message},Cycle Stop and Replan...", ex, true);
                         await CycleStopRequestAsync($"PathNotDefinedException");
+                        await WaitAGVNotRunning();
                         searchStartPt = Agv.currentMapPoint;
                         _previsousTrajectorySendToAGV.Clear();
                         await StaMap.UnRegistPointsOfAGVRegisted(Agv);
@@ -1214,7 +1212,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                       var currentPt = Agv.NavigationState.NextNavigtionPoints.FirstOrDefault(p => p.TagNumber == tagNumber);
                       if (currentPt == null)
                           return;
-                      Agv.NavigationState.CurrentMapPoint = currentPt;
+                      //Agv.NavigationState.CurrentMapPoint = currentPt;
                       List<int> _NavigationTags = Agv.NavigationState.NextNavigtionPoints.GetTagCollection().ToList();
                       var ocupyRegionTags = Agv.NavigationState.NextPathOccupyRegions.SelectMany(rect => new int[] { rect.StartPoint.TagNumber, rect.EndPoint.TagNumber })
                                                                                      .DistinctBy(tag => tag);

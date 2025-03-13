@@ -20,6 +20,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             /// <exception cref="Exceptions.NotFoundAGVException"></exception>
             public static IEnumerable<MapPoint> GetOptimizedMapPoints(MapPoint StartPoint, MapPoint GoalPoint, IEnumerable<MapPoint>? constrains, double VehicleCurrentAngle = double.MaxValue)
             {
+                constrains = constrains?.Where(pt => pt.TagNumber > 0 && pt.TagNumber != StartPoint.TagNumber && pt.TagNumber != GoalPoint.TagNumber).ToList();
                 PathFinder _pathFinder = new PathFinder();
                 var algorithm = TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm;
 

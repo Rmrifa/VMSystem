@@ -246,7 +246,8 @@ namespace VMSystem.Dispatch
             }
             catch (Exception ex)
             {
-                optimizePath_Init = optimizePath_only_with_registed_pt_constrain ?? optimizePath_Init_No_constrain;
+                //optimizePath_Init = optimizePath_only_with_registed_pt_constrain ?? optimizePath_Init_No_constrain;
+                optimizePath_Init = optimizePath_Init_No_constrain;
             }
 
             if (optimizePath_Init == null)
@@ -433,7 +434,7 @@ namespace VMSystem.Dispatch
                         {
                             bool _isAtChargeStation = _otherAGV.currentMapPoint.IsCharge;
                             bool _geometryConflic = item.IsIntersectionTo(_otherAGV.AGVRealTimeGeometery);
-                            bool _pathConflic = _otherAGV.NavigationState.NextPathOccupyRegions.Any(reg => reg.IsIntersectionTo(item));
+                            bool _pathConflic = _otherAGV.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.Any(reg => reg.IsIntersectionTo(item));
                             isConflic = _pathConflic || _geometryConflic;
                             MoveTaskDynamicPathPlanV2? _otherAGVRunningTask = null;
                             try
@@ -579,15 +580,15 @@ namespace VMSystem.Dispatch
             List<MapRectangle> allNextPathes = GetAllNextPathesRectanges(MainVehicle.currentMapPoint);
 
 
-            var otherAGVGeometeries = otherAGV.Select(agv => agv.AGVCurrentPointGeometery);
+            //var otherAGVGeometeries = otherAGV.Select(agv => agv.AGVCurrentPointGeometery);
 
-            var conflicPathes = allNextPathes.Where(rect => otherAGVGeometeries.Any(rectOfAgv => rectOfAgv.IsIntersectionTo(rect)));
+            //var conflicPathes = allNextPathes.Where(rect => otherAGVGeometeries.Any(rectOfAgv => rectOfAgv.IsIntersectionTo(rect)));
 
-            foreach (var item in conflicPathes)
-            {
-                //會碰撞的那台AGV涵蓋到的路徑起終點
-                uniqueConstrains[item.EndPoint.TagNumber] = item.EndPoint;
-            }
+            //foreach (var item in conflicPathes)
+            //{
+            //    //會碰撞的那台AGV涵蓋到的路徑起終點
+            //    uniqueConstrains[item.EndPoint.TagNumber] = item.EndPoint;
+            //}
 
 
             //var rotationConflicMaybe = StaMap.Map.Points.Values.Where(pt => otherAGV.Select(v => v.AGVRealTimeGeometery).Any(body => pt.GetCircleArea(ref MainVehicle).IsIntersectionTo(body)));
