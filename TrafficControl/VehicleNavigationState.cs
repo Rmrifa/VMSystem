@@ -388,11 +388,13 @@ namespace VMSystem.TrafficControl
 
         public void ResetNavigationPoints(bool useOriginalVehicleSize = false)
         {
+            NextNavigtionPoints = new List<MapPoint> { Vehicle.currentMapPoint };
             NextPathOccupyRegions = _CreateInitOcuupyRegions(useOriginalVehicleSize);
         }
         public void ResetNavigationPointsOfPathCalculation()
         {
             var currentMpt = Vehicle.currentMapPoint;
+            NextNavigtionPointsForPathCalculation = new List<MapPoint> { currentMpt };
             UpdateNavigationPointsForPathCalculation(new List<MapPoint> { currentMpt });
         }
 
