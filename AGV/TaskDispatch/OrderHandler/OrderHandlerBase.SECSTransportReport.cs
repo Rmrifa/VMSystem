@@ -78,14 +78,20 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 {
                     bool isTrayTypeCargo = OrderData.Carrier_ID.StartsWith("T");
                     string newInstallID = "";
+                    ID_READ_STATE cstIdReadState = ID_READ_STATE.Failure;
                     if (isIDReadFail)
+                    {
+                        cstIdReadState = ID_READ_STATE.Failure;
                         newInstallID = isTrayTypeCargo ? await AGVSConfigulator.GetTrayUnknownFlowID() : await AGVSConfigulator.GetRackUnknownFlowID();
+                    }
                     else // misbatch
                     {
+                        cstIdReadState = ID_READ_STATE.Mismatch;
                         newInstallID = Agv.states.CSTID.FirstOrDefault();
-                        await MCSCIMService.CarrierIDReadReport(OrderData.Carrier_ID, Agv.AgvIDStr, ID_READ_STATE.Mismatch);
-                        await Task.Delay(200);
                     }
+                    await MCSCIMService.CarrierIDReadReport(newInstallID, Agv.AgvIDStr, cstIdReadState);
+                    await Task.Delay(200);
+
                     transportCommand.CarrierID = newInstallID;
                     await MCSCIMService.CarrierRemoveCompletedReport(OrderData.Carrier_ID, Agv.AgvIDStr, "", 1);
                     await Task.Delay(200);
