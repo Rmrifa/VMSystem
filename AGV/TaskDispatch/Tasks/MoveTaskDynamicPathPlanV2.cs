@@ -158,6 +158,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         var agvInWaitingRegion = OtherAGV.Where(agv => agv.currentMapPoint.GetRegion().Name == waitingRegion.Name ||
                                               agv.NavigationState.NextNavigtionPoints.Any(pt => pt.GetRegion().Name == waitingRegion.Name));
                         await RegionManager.StartWaitToEntryRegion(Agv, waitingRegion, _TaskCancelTokenSource.Token);
+                        await Task.Delay(1000);
+                        if (IsTaskAborted())
+                            return;
                         subStage = Agv.NavigationState.AvoidActionState.IsAvoidRaising ? subStage : Stage;
                         await CycleStopRequestAsync();
                         _previsousTrajectorySendToAGV.Clear();
