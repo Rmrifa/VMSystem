@@ -333,7 +333,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     try
                                     {
                                         var _secondaryPathResponse = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, Agv.currentMapPoint, _finalMapPoint, OrderData, Stage));
-                                        if (_secondaryPathResponse != null && _secondaryPathResponse.Any())
+                                        if (_secondaryPathResponse != null && _secondaryPathResponse.Any() && _secondaryPathResponse.Last().TagNumber == _finalMapPoint.TagNumber)
                                         {
                                             LogInfoAsync($"{Agv.Name} 預估有第二路徑可行走!", true);
                                             await CycleStopRequestAsync("預估有第二路徑可行走");

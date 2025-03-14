@@ -81,11 +81,11 @@ namespace VMSystem.TrafficControl
         public LaserRange submaineAGVLaser = new LaserRange();
         public LaserRange forkAGVLaserRange = new LaserRange();
 
-        double vehicleLength => Vehicle.options.VehicleLength / 100.0;
-        double vehicleWidth => Vehicle.options.VehicleWidth / 100.0;
-        double lengthWithExpand => vehicleLength + (submaineAGVLaser.front / 100.0 * 2);
-        double widthWithExpand => vehicleWidth + (submaineAGVLaser.right / 100.0) + (submaineAGVLaser.left / 100.0);
-        double rotationSquareSideLen => vehicleLength + (submaineAGVLaser.rotation / 100.0 * 2);
+        public double vehicleLength => Vehicle.options.VehicleLength / 100.0;
+        public double vehicleWidth => Vehicle.options.VehicleWidth / 100.0;
+        public double lengthWithExpand => vehicleLength + (submaineAGVLaser.front / 100.0 * 2);
+        public double widthWithExpand => vehicleWidth + (submaineAGVLaser.right / 100.0) + (submaineAGVLaser.left / 100.0);
+        public double rotationSquareSideLen => vehicleLength + (submaineAGVLaser.rotation / 100.0 * 2);
         public static Map CurrentMap => StaMap.Map;
         public NAV_STATE State { get; set; } = NAV_STATE.IDLE;
         public IAGV Vehicle { get; set; }
@@ -149,7 +149,7 @@ namespace VMSystem.TrafficControl
             double theta = Vehicle.states.Coordination.Theta;
             int tag = Vehicle.currentMapPoint.TagNumber;
             bool isAGVAtMainPath = Vehicle.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal;
-            var rect = Tools.CreateRectangle(x, y, theta, vehicleWidth, vehicleLength, tag, tag);
+            var rect = Tools.CreateRectangle(x, y, theta, useOriginalVehicleSize ? vehicleWidth : widthWithExpand, useOriginalVehicleSize ? vehicleLength : lengthWithExpand, tag, tag);
             return new List<MapRectangle>() { rect };
         }
         private List<MapRectangle> GeneratePathConverGeometry(List<MapPoint> navingPathToCalculate, double length, double width, double rotateLen)
@@ -189,9 +189,9 @@ namespace VMSystem.TrafficControl
             var rect = Tools.CreateRectangle(lastPt.X, lastPt.Y, getLastForwardTheta(navingPathToCalculate), width, length, lastPt.TagNumber, lastPt.TagNumber);
             outputs.Add(rect);
 
-            //判斷最後是否旋轉
-            if (willRotation(finalTheta, getLastForwardTheta(navingPathToCalculate)))
-                outputs.Add(Tools.CreateSquare(navingPathToCalculate.Last(), rotateLen));
+            //判斷最後是否旋轉或一律視作會旋轉 (保守VS奔放)
+            //if (willRotation(finalTheta, getLastForwardTheta(navingPathToCalculate)))
+            outputs.Add(Tools.CreateSquare(navingPathToCalculate.Last(), rotateLen));
 
 
             return outputs;
@@ -382,14 +382,16 @@ namespace VMSystem.TrafficControl
         {
             List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
             NextNavigtionPoints = pathPoints.ToList();
-            NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), vehicleLength, vehicleWidth, vehicleLength);
+            //NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), vehicleLength, vehicleWidth, vehicleLength);
+            NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), lengthWithExpand, widthWithExpand, rotationSquareSideLen);
 
         }
 
         public void ResetNavigationPoints(bool useOriginalVehicleSize = false)
         {
             NextNavigtionPoints = new List<MapPoint> { Vehicle.currentMapPoint };
-            NextPathOccupyRegions = _CreateInitOcuupyRegions(useOriginalVehicleSize);
+            bool isAgvAtMainPath = Vehicle.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal;
+            NextPathOccupyRegions = _CreateInitOcuupyRegions(useOriginalVehicleSize: true);
         }
         public void ResetNavigationPointsOfPathCalculation()
         {
