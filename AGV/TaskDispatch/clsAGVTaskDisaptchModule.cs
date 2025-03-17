@@ -133,7 +133,7 @@ namespace VMSystem.AGV
 
                 //新增條件:當任務駐列不為空時不指派充電任務
 
-                bool _IsAnyTaskQueuing = DatabaseCaches.TaskCaches.InCompletedTasks.Where(tk => tk.DesignatedAGVName == agv.Name && tk.Action == ACTION_TYPE.Carry).Count() > 0;
+                bool _IsAnyTaskQueuing = DatabaseCaches.TaskCaches.InCompletedTasks.Any(tk => tk.DesignatedAGVName == agv.Name);
                 if (_IsAnyTaskQueuing)
                     continue;
 
