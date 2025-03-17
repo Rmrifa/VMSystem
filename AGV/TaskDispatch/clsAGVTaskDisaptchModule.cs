@@ -330,10 +330,12 @@ namespace VMSystem.AGV
 
         private async void TryAbortCurrentChargeOrderForCarryOrderGet(IEnumerable<clsTaskDto> newOrders)
         {
-            bool isAgvChargeOrderRunning = this.OrderExecuteState == AGV_ORDERABLE_STATUS.EXECUTING && OrderHandler.OrderAction == ACTION_TYPE.Charge;
+            bool isAgvRunningTrafficControlTask = OrderHandler.OrderData.IsTrafficControlTask;
+            bool isAgvChargeOrderRunning = this.OrderExecuteState == AGV_ORDERABLE_STATUS.EXECUTING &&
+                                            (OrderHandler.OrderAction == ACTION_TYPE.Charge || isAgvRunningTrafficControlTask);
             if (isAgvChargeOrderRunning)
             {
-                NotifyServiceHelper.INFO($"[{agv.Name}] 收到搬運任務，準備取消當前充電任務");
+                NotifyServiceHelper.INFO($"[{agv.Name}] 收到搬運任務，準備取消當前{(isAgvRunningTrafficControlTask ? "交管" : "充電")}任務");
                 await OrderHandler.CancelOrder(OrderHandler.OrderData.TaskName, false, "更換任務(Change Task)");
             }
         }

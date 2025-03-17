@@ -119,6 +119,8 @@ namespace VMSystem.AGV
                         {
                             Algorithm = PathFinderOption.ALGORITHM.Dijsktra,
                         }).total_travel_distance;
+
+                        //若目標位於某區域內且有其他車輛搬運任務可能會到該區 距離加成
                         return (station, distance);
                     }));
                 }
@@ -126,7 +128,7 @@ namespace VMSystem.AGV
 
                 Dictionary<MapPoint, double> distance_of_destine = distanceCalculateReuslts.ToDictionary(obj => obj.Item1, obj => obj.Item2);
 
-                var ordered = distance_of_destine.OrderBy(kp => kp.Value);
+                var ordered = distance_of_destine.OrderBy(kp => kp.Value);//距離從近至遠排序
                 try
                 {
                     List<Task<(MapPoint, clsPathInfo)>> _findPathTasks = new();

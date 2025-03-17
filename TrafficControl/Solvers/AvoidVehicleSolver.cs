@@ -124,6 +124,7 @@ namespace VMSystem.TrafficControl.Solvers
                 order.State = TASK_RUN_STATUS.WAIT;
                 order.To_Station = destinePt.TagNumber.ToString();
                 order.To_Slot = "0";
+                order.IsTrafficControlTask = true;
                 await Task.Delay(100);
                 CancellationTokenSource cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 while (true)

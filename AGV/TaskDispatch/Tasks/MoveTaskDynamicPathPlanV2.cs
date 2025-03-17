@@ -157,6 +157,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         Agv.NavigationState.RegionControlState.IsWaitingForEntryRegion = true;
                         var agvInWaitingRegion = OtherAGV.Where(agv => agv.currentMapPoint.GetRegion().Name == waitingRegion.Name ||
                                               agv.NavigationState.NextNavigtionPoints.Any(pt => pt.GetRegion().Name == waitingRegion.Name));
+
+                        VehicleEvacuationService vehicleEvacuation = new VehicleEvacuationService(finalMapPoint, Agv);
+                        if (vehicleEvacuation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle))
+                            await vehicleEvacuation.EvacuteVehicleAsync(evacutedVehicle);
+
                         await RegionManager.StartWaitToEntryRegion(Agv, waitingRegion, _TaskCancelTokenSource.Token);
                         await Task.Delay(1000);
                         if (IsTaskAborted())
@@ -336,7 +341,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     try
                                     {
                                         var _secondaryPathResponse = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, Agv.currentMapPoint, _finalMapPoint, OrderData, Stage));
-                                        if (_secondaryPathResponse != null && _secondaryPathResponse.Any() && _secondaryPathResponse.Last().TagNumber == _finalMapPoint.TagNumber)
+                                        if (_secondaryPathResponse != null && _secondaryPathResponse.Any())
                                         {
                                             LogInfoAsync($"{Agv.Name} 預估有第二路徑可行走!", true);
                                             await CycleStopRequestAsync("預估有第二路徑可行走");

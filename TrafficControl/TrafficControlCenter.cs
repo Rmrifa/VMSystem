@@ -424,8 +424,23 @@ namespace VMSystem.TrafficControl
         public static List<TrafficControlCommander> TrafficEventCommanders = new List<TrafficControlCommander>();
         private static void OrderHandlerBase_OnBufferOrderStarted(object? sender, OrderHandlerBase.BufferOrderState bufferOrderState)
         {
-            AvoidVehicleSolver? makeVehicleLeavingFromSourcePortSolver = _TryCreateAvoidSolver(bufferOrderState.bufferFrom);
-            AvoidVehicleSolver? makeVehicleLeavingFromDestinePortSolver = _TryCreateAvoidSolver(bufferOrderState.bufferTo);
+            IAGV orderOwnerAGV = bufferOrderState.orderBase.Agv;
+            VehicleEvacuationService vehicleEvacuationService_SourceStation = null;
+            VehicleEvacuationService vehicleEvacuationService_DestineStation = null;
+
+            //vehicleEvacuationService_SourceStation = new VehicleEvacuationService(bufferOrderState.bufferFrom, orderOwnerAGV);
+            //vehicleEvacuationService_DestineStation = new VehicleEvacuationService(bufferOrderState.bufferTo, orderOwnerAGV);
+
+            //if (vehicleEvacuationService_SourceStation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle_sourceStation))
+            //    vehicleEvacuationService_SourceStation.EvacuteVehicleAsync(evacutedVehicle_sourceStation);
+            //else
+            //    vehicleEvacuationService_SourceStation = null;
+            //if (vehicleEvacuationService_DestineStation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle_destineStation))
+            //    vehicleEvacuationService_DestineStation.EvacuteVehicleAsync(evacutedVehicle_destineStation);
+            //else
+            //    vehicleEvacuationService_DestineStation = null;
+            AvoidVehicleSolver? makeVehicleLeavingFromSourcePortSolver = vehicleEvacuationService_SourceStation != null ? null : _TryCreateAvoidSolver(bufferOrderState.bufferFrom);
+            AvoidVehicleSolver? makeVehicleLeavingFromDestinePortSolver = vehicleEvacuationService_DestineStation != null ? null : _TryCreateAvoidSolver(bufferOrderState.bufferTo);
             if (makeVehicleLeavingFromDestinePortSolver == null && makeVehicleLeavingFromSourcePortSolver == null)
             {
                 bufferOrderState.message = "Source station and Destine station is reachable!";
