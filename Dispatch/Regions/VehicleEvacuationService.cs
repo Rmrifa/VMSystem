@@ -38,8 +38,10 @@ namespace VMSystem.Dispatch.Regions
             //若該區域允許停放車輛已達上限
             if (regionStates == null || regionStates.IsEnterable)
                 return false;
-            evacutedVehicle = regionStates.BookingRegionVehicles.FirstOrDefault(vehicle => vehicle.Name != orderOwnerAGV.Name &&
-                                                                                (vehicle.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.IDLE || vehicle.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.Charging));
+            evacutedVehicle = regionStates.BookingRegionVehicles.FirstOrDefault(vehicle => vehicle.Name != orderOwnerAGV.Name
+                                                                                            && vehicle.online_state == clsEnums.ONLINE_STATE.ONLINE
+                                                                                            && (vehicle.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.IDLE || vehicle.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.Charging)
+                                                                                            && vehicle.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING);
             return evacutedVehicle != null;
         }
 

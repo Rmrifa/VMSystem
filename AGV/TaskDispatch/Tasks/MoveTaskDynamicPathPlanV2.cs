@@ -158,11 +158,32 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         var agvInWaitingRegion = OtherAGV.Where(agv => agv.currentMapPoint.GetRegion().Name == waitingRegion.Name ||
                                               agv.NavigationState.NextNavigtionPoints.Any(pt => pt.GetRegion().Name == waitingRegion.Name));
 
-                        VehicleEvacuationService vehicleEvacuation = new VehicleEvacuationService(finalMapPoint, Agv);
-                        if (vehicleEvacuation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle))
-                            await vehicleEvacuation.EvacuteVehicleAsync(evacutedVehicle);
+                        //VehicleEvacuationService vehicleEvacuation = new VehicleEvacuationService(finalMapPoint, Agv);
+                        //if (vehicleEvacuation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle))
+                        //    await vehicleEvacuation.EvacuteVehicleAsync(evacutedVehicle);
+
+                        CancellationTokenSource waitCancle = new CancellationTokenSource();
+                        Task waitingTimer = Task.Factory.StartNew(async () =>
+                        {
+                            Stopwatch waitSstopWatch = Stopwatch.StartNew();
+                            while (!waitCancle.IsCancellationRequested)
+                            {
+                                if (waitSstopWatch.Elapsed.TotalSeconds > 5)
+                                {
+                                    VehicleEvacuationService vehicleEvacuation = new VehicleEvacuationService(waitingRegion.GetNearestPointOfRegion(Agv), Agv);
+                                    if (vehicleEvacuation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle))
+                                    {
+                                        await vehicleEvacuation.EvacuteVehicleAsync(evacutedVehicle);
+                                        waitSstopWatch.Restart();
+                                        continue;
+                                    }
+                                }
+                                await Task.Delay(1000);
+                            }
+                        });
 
                         await RegionManager.StartWaitToEntryRegion(Agv, waitingRegion, _TaskCancelTokenSource.Token);
+                        waitCancle.Cancel();
                         await Task.Delay(1000);
                         if (IsTaskAborted())
                             return;

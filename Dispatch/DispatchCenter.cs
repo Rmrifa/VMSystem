@@ -239,15 +239,26 @@ namespace VMSystem.Dispatch
 
             try
             {
-                if (order.IsHighestPriorityTask)
-                    optimizePath_Init = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(startPoint, finalMapPoint, GetConstrainsOfHighestPriorityOdrder(vehicle, otherAGV, finalMapPoint, ref optimizePath_Init_No_constrain), vehicle.states.Coordination.Theta);
+                if (order.IsTrafficControlTask && optimizePath_only_with_registed_pt_constrain != null)
+                {
+                    optimizePath_Init = optimizePath_only_with_registed_pt_constrain;
+                }
                 else
-                    optimizePath_Init = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(startPoint, finalMapPoint, GetConstrains(vehicle, otherAGV, finalMapPoint, isNavigationLostTimeout), vehicle.states.Coordination.Theta);
+                {
+                    if (order.IsHighestPriorityTask)
+                        optimizePath_Init = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(startPoint, finalMapPoint, GetConstrainsOfHighestPriorityOdrder(vehicle, otherAGV, finalMapPoint, ref optimizePath_Init_No_constrain), vehicle.states.Coordination.Theta);
+                    else
+                        optimizePath_Init = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(startPoint, finalMapPoint, GetConstrains(vehicle, otherAGV, finalMapPoint, isNavigationLostTimeout), vehicle.states.Coordination.Theta);
+                }
             }
             catch (Exception ex)
             {
+                if (order.IsTrafficControlTask)
+                    optimizePath_Init = optimizePath_only_with_registed_pt_constrain ?? optimizePath_Init_No_constrain;
+
+                else
+                    optimizePath_Init = optimizePath_Init_No_constrain;
                 //optimizePath_Init = optimizePath_only_with_registed_pt_constrain ?? optimizePath_Init_No_constrain;
-                optimizePath_Init = optimizePath_Init_No_constrain;
             }
 
             if (optimizePath_Init == null)
