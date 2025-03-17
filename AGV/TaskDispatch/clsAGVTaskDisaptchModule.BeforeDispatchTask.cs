@@ -10,6 +10,7 @@ using RosSharp.RosBridgeClient.MessageTypes.Geometry;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using VMSystem.Dispatch.Regions;
 using VMSystem.Extensions;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.MAP.PathFinder;
@@ -121,6 +122,11 @@ namespace VMSystem.AGV
                         }).total_travel_distance;
 
                         //若目標位於某區域內且有其他車輛搬運任務可能會到該區 距離加成
+
+                        double weightingByRegionCheck = station.IsAnyVehicleWillGoToRegionOfSpeficTag() ? 4000000 : 1.0;
+
+                        distance *= weightingByRegionCheck;
+
                         return (station, distance);
                     }));
                 }

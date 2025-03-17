@@ -11,6 +11,7 @@ using System.Diagnostics;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.AGV.TaskDispatch.Tasks;
+using VMSystem.Dispatch.Regions;
 using VMSystem.Extensions;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.DATABASE.DatabaseCaches;
@@ -238,7 +239,7 @@ namespace VMSystem.TrafficControl.Solvers
                     OnlyNormalPoint = false,
                     Strategy = PathFinder.PathFinderOption.STRATEGY.SHORST_DISTANCE
                 });
-                return _result.total_travel_distance;
+                return _result.total_travel_distance * (parkPoint.IsAnyVehicleWillGoToRegionOfSpeficTag() ? 50000 : 1);
             }
         }
 
