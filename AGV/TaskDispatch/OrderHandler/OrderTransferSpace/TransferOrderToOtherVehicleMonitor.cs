@@ -35,13 +35,20 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                 //評估是否有其他車輛當前位置
                 double distanceToWorkStationOfOwner = GetTravelDistanceToTargetWorkStation(orderOwner);
 
+                //若當前已註冊到終點(取放貨站點的進入點)) 也結束轉移追蹤
+
+                MapPoint? lastPtRegisted = orderOwner.NavigationState.NextNavigtionPoints.LastOrDefault();
+                TaskBase? currentTask = orderOwner.CurrentRunningTask();
+                if (lastPtRegisted != null && currentTask != null && lastPtRegisted.TagNumber == currentTask.DestineTag)
+                    throw new TaskCanceledException($"因已經註冊到設備進入點(Tag-{currentTask.DestineTag}),拋出TaskCanceledException例外結束訂單轉移追蹤.");
+
                 if (distanceToWorkStationOfOwner < 3)
                     throw new TaskCanceledException("因距離目的地剩餘走行距離小於3m,拋出TaskCanceledException例外結束訂單轉移追蹤.");
 
                 var moreNearToGoalVehicles = OtherVehicles.Where(agv => agv.model == orderOwner.model)
                                                           .ToDictionary(vehicle => vehicle, vehicle => GetTravelDistanceToTargetWorkStation(vehicle))
                                                           .OrderBy(kp => kp.Value)
-                                                          .Where(kp =>  kp.Value < distanceToWorkStationOfOwner ) //前往目的地的走行距離比原車輛短
+                                                          .Where(kp => kp.Value < distanceToWorkStationOfOwner) //前往目的地的走行距離比原車輛短
                                                           .Where(kp => Math.Abs(kp.Value - distanceToWorkStationOfOwner) >= 5 || Math.Abs(kp.Key.currentMapPoint.CalculateDistance(orderOwner.currentMapPoint)) <= 5) //可節省走行距離超過5公尺 或是兩車距離很近(For 前往充電的車跟前往取貨的車互等時可以透過換任務解掉 dead lock..)
                                                           .ToDictionary(kp => kp.Key, kp => kp.Value);
                 //過濾出車上無貨且正在IDLE 或 正在執行充電任務訂單的車輛
