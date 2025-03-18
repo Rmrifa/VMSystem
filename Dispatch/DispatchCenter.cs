@@ -82,7 +82,7 @@ namespace VMSystem.Dispatch
                 if (taskDto.IsHighestPriorityTask) //如果是超級訂單 先用策略1
                 {
                     var superPath = await GenNextNavigationPath(vehicle, startPoint, finalMapPoint, taskDto, stage, goalSelectMethod: GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY, true);
-                    if (superPath.Any() && superPath.Last().TagNumber == finalMapPoint.TagNumber)
+                    if (superPath != null && superPath.Any() && superPath.Last().TagNumber == finalMapPoint.TagNumber)
                         return superPath;
                 }
 
