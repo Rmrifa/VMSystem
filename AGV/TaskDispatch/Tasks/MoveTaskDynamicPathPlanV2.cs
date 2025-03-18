@@ -333,11 +333,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 await Task.Delay(1000);
                             }
 
-                            if (Agv.NavigationState.currentConflicToAGV != null && RegionManager.IsAGVWaitingRegion(Agv.NavigationState.currentConflicToAGV, Agv.currentMapPoint.GetRegion()))
-                            {
-                                //await DynamicClosePath();
-                            }
-
                             if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
                             {
                                 pathConflicStopWatch.Stop();
