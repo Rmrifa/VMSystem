@@ -96,8 +96,14 @@ namespace VMSystem.TrafficControl
             {
                 if (_CurrentMapPoint.TagNumber == value.TagNumber)
                     return;
-                NextNavigtionPoints = NextNavigtionPoints.Where(pt => pt.TagNumber != _CurrentMapPoint.TagNumber).ToList();
-                NextPathOccupyRegions = NextPathOccupyRegions.Where(reg => reg.StartPoint.TagNumber != _CurrentMapPoint.TagNumber && reg.EndPoint.TagNumber != _CurrentMapPoint.TagNumber).ToList();
+                bool isReachWorkStation = value.StationType != MapPoint.STATION_TYPE.Normal;
+
+                if (!isReachWorkStation)
+                {
+                    NextNavigtionPoints = NextNavigtionPoints.Where(pt => pt.TagNumber != _CurrentMapPoint.TagNumber).ToList();
+                    NextPathOccupyRegions = NextPathOccupyRegions.Where(reg => reg.StartPoint.TagNumber != _CurrentMapPoint.TagNumber && reg.EndPoint.TagNumber != _CurrentMapPoint.TagNumber).ToList();
+                }
+
                 _CurrentMapPoint = value;
                 CurrentRegion = _CurrentMapPoint.GetRegion();
             }
