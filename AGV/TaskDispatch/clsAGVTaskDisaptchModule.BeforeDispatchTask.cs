@@ -114,20 +114,28 @@ namespace VMSystem.AGV
                 {
                     _tasks.Add(Task.Run(async () =>
                     {
-                        await Task.Delay(10);
-                        PathFinder _pathFinder = new PathFinder();
-                        double distance = _pathFinder.FindShortestPath(StaMap.Map, agv.currentMapPoint, station, new PathFinderOption
+                        try
                         {
-                            Algorithm = PathFinderOption.ALGORITHM.Dijsktra,
-                        }).total_travel_distance;
 
-                        //若目標位於某區域內且有其他車輛搬運任務可能會到該區 距離加成
+                            await Task.Delay(10);
+                            PathFinder _pathFinder = new PathFinder();
+                            double distance = _pathFinder.FindShortestPath(StaMap.Map, agv.currentMapPoint, station, new PathFinderOption
+                            {
+                                Algorithm = PathFinderOption.ALGORITHM.Dijsktra,
+                            }).total_travel_distance;
 
-                        double weightingByRegionCheck = station.IsAnyVehicleWillGoToRegionOfSpeficTag() ? 4000000 : 1.0;
+                            //若目標位於某區域內且有其他車輛搬運任務可能會到該區 距離加成
 
-                        distance *= weightingByRegionCheck;
+                            double weightingByRegionCheck = station.IsAnyVehicleWillGoToRegionOfSpeficTag() ? 4000000 : 1.0;
 
-                        return (station, distance);
+                            distance *= weightingByRegionCheck;
+
+                            return (station, distance);
+                        }
+                        catch (Exception ex)
+                        {
+                            return (station, double.MaxValue);
+                        }
                     }));
                 }
                 var distanceCalculateReuslts = await Task.WhenAll(_tasks);
