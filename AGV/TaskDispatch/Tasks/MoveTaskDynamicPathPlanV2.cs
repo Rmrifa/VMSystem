@@ -361,6 +361,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     {
                                         try
                                         {
+                                            try
+                                            {
+                                                DispatchCenter.pathDispatchLock.Release();
+                                            }
+                                            catch (Exception ex)
+                                            {
+                                                logger.Warn(ex);
+                                            }
+
                                             var _secondaryPathResponse = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, Agv.currentMapPoint, _finalMapPoint, OrderData, Stage));
                                             if (_secondaryPathResponse != null && _secondaryPathResponse.Any())
                                             {

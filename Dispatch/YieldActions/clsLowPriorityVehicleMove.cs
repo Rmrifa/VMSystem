@@ -87,23 +87,28 @@ namespace VMSystem.Dispatch.YieldActions
                     // Find Avoid Point In Low Priority Vehicle current Region   from canStopPointCandicates
                     MapRegion regionOfLPV = _LowProrityVehicle.currentMapPoint.GetRegion();
 
-                    //List<MapPoint> avaliableAvoidPoints = canStopPointCandicates.Where(pt => pt.IsAvoid && IsPointReachable(pt)).ToList();
-
-
-
-                    //avaliableAvoidPoints = avaliableAvoidPoints.OrderBy(pt => pt.CalculateDistance(_LowProrityVehicle.currentMapPoint)).ToList();
-
-                    //if (avaliableAvoidPoints.Any())
-                    //{
-                    //    IEnumerable<IEnumerable<MapPoint>> PathToAvoidPoints = avaliableAvoidPoints.Select(pt => GetPathToStopPoint(pt)).ToList();
-                    //    IEnumerable<MapPoint> pathToAvoidPoint = PathToAvoidPoints.FirstOrDefault(path => path != null);
-                    //    if (pathToAvoidPoint != null)
-                    //        return pathToAvoidPoint.Last();
-                    //    else
-                    //        return null;
-                    //}
+                    //先動態關閉高優先權預計路線的反向路徑
+                    var reversedPathOfHPVOptPath = pathPredictOfHPV.Reverse().ToList();
+                    List<MapPath> tempClosedPathList = new List<MapPath>();
+                    for (int i = 0; i < reversedPathOfHPVOptPath.Count; i++)
+                    {
+                        var pathSegment = reversedPathOfHPVOptPath.Skip(i).Take(2).ToArray();
+                        if (pathSegment.Count() == 2)
+                        {
+                            var result = StaMap.TryRemovePathDynamic(pathSegment[0], pathSegment[1]).GetAwaiter().GetResult();
+                            if (result.confirmed)
+                                tempClosedPathList.Add(result.path);
+                        }
+                    }
 
                     IEnumerable<IEnumerable<MapPoint>> pathes = canStopPointCandicates.Select(pt => GetPathToStopPoint(pt)).ToList();
+
+                    //復原
+                    foreach (var _closedPath in tempClosedPathList)
+                    {
+                        StaMap.AddPathDynamic(_closedPath);
+                    }
+
                     if (pathes.All(path => path == null))
                     {
                         throw new Exception();
