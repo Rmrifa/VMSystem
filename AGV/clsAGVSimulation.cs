@@ -126,7 +126,8 @@ namespace VMSystem.AGV
             {
                 try
                 {
-                    await SemaphoreSlim.WaitAsync();
+                    await Task.Delay(300);
+                    bool timeout = !await SemaphoreSlim.WaitAsync(TimeSpan.FromSeconds(2));
                     runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.RUN;
                     _currentBarcodeMoveArgs.Feedback.TaskStatus = data.Action_Type == ACTION_TYPE.None ? TASK_RUN_STATUS.NAVIGATING : TASK_RUN_STATUS.ACTION_START;
                     await BarcodeMove(_currentBarcodeMoveArgs, token);
@@ -187,7 +188,13 @@ namespace VMSystem.AGV
                 }
                 finally
                 {
-                    SemaphoreSlim.Release();
+                    try
+                    {
+                        SemaphoreSlim.Release();
+                    }
+                    catch (Exception)
+                    {
+                    }
                     runningSTatus.Alarm_Code = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[0];
                 }
                 //runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.IDLE;

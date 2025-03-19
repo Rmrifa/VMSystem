@@ -170,7 +170,7 @@ namespace VMSystem.TrafficControl
             var rect = Tools.CreateRectangle(x, y, theta, width, length, tag, tag);
             return new List<MapRectangle>() { rect };
         }
-        private List<MapRectangle> GeneratePathConverGeometry(List<MapPoint> navingPathToCalculate, double length, double width, double rotateLen, double rotationJudgeThresholdVal = 15)
+        private List<MapRectangle> GeneratePathConverGeometry(List<MapPoint> navingPathToCalculate, double length, double width, double rotateLen, double firstRotateSquareLen, double rotationJudgeThresholdVal = 15)
         {
             navingPathToCalculate = navingPathToCalculate.DistinctBy(pt => pt.TagNumber).ToList();
             List<MapRectangle> outputs = new List<MapRectangle>();
@@ -179,7 +179,7 @@ namespace VMSystem.TrafficControl
             double agvCurrentAngle = Vehicle.states.Coordination.Theta;
 
             if (willRotation(agvCurrentAngle, getFirstForwardTheta(navingPathToCalculate)))
-                outputs.Add(Tools.CreateSquare(navingPathToCalculate.First(), rotateLen)); //判斷開始導航時是否先旋轉面向下一個點
+                outputs.Add(Tools.CreateSquare(navingPathToCalculate.First(), firstRotateSquareLen)); //判斷開始導航時是否先旋轉面向下一個點
 
             outputs.AddRange(Tools.GetPathRegionsWithRectangle(navingPathToCalculate, width, length).Where(p => !double.IsNaN(p.Theta)).ToList()); //所有路徑連線的涵蓋矩形
 
@@ -382,7 +382,7 @@ namespace VMSystem.TrafficControl
                 List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
                 output.AddRange(_pathPoints);
                 NextNavigtionPointsForPathCalculation = output.Where(pt => pt.TagNumber != 0).Distinct().ToList();
-                NextPathOccupyRegionsForPathCalculation = GeneratePathConverGeometry(NextNavigtionPointsForPathCalculation.ToList(), lengthWithExpand, widthWithExpand, vehicleLength, 15);
+                NextPathOccupyRegionsForPathCalculation = GeneratePathConverGeometry(NextNavigtionPointsForPathCalculation.ToList(), lengthWithExpand, widthWithExpand, vehicleLength, firstRotateSquareLen: vehicleLength, 15);
             }
             catch (Exception ex)
             {
@@ -396,7 +396,7 @@ namespace VMSystem.TrafficControl
             List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
             NextNavigtionPoints = pathPoints.ToList();
             //NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), vehicleLength, vehicleWidth, vehicleLength);
-            NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), lengthWithExpand, widthWithExpand, rotationSquareSideLen, 5);
+            NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), lengthWithExpand, widthWithExpand, rotationSquareSideLen, firstRotateSquareLen: rotationSquareSideLen, 5);
 
         }
 

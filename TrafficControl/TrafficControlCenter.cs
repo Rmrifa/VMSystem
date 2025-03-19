@@ -202,7 +202,7 @@ namespace VMSystem.TrafficControl
 
         internal static async Task<clsLeaveFromWorkStationConfirmEventArg> HandleAgvLeaveFromWorkstationRequest(clsLeaveFromWorkStationConfirmEventArg args)
         {
-
+            await Task.Delay(300);
             IAGV _RaiseReqAGV = args.Agv;
             bool _waitTrafficHandleSignalTimeout = true;
             try
@@ -393,7 +393,16 @@ namespace VMSystem.TrafficControl
             finally
             {
                 if (!_waitTrafficHandleSignalTimeout)
-                    DispatchCenter.pathDispatchLock.Release();
+                {
+                    try
+                    {
+                        DispatchCenter.pathDispatchLock.Release();
+                    }
+                    catch (Exception)
+                    {
+
+                    }
+                }
             }
 
             #region region method

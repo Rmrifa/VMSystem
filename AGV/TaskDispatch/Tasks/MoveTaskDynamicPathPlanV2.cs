@@ -135,6 +135,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 bool isRotationBackMove = false;
                 while ((_seq == 0 || _finalMapPoint.TagNumber != Agv.currentMapPoint.TagNumber) || subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park || subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
                 {
+                    await Task.Delay(400);
                     if ((subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park) && Agv.currentMapPoint.TagNumber == _finalMapPoint.TagNumber)
                     {
                         UpdateStateDisplayMessage($"Reach Avoid Point");
@@ -327,22 +328,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     continue;
                                 }
 
-                                //if (SecondaryPathSearching == false && Agv.main_state == clsEnums.MAIN_STATUS.IDLE)
-                                //{
-                                //    SecondaryPathSearching = true;
-                                //    bool confilcPathClosed = await DynamicClosePath();
-                                //    if (confilcPathClosed)
-                                //    {
-                                //        SecondaryPathSearching = true;
-                                //        await CycleStopRequestAsync();
-                                //        _previsousTrajectorySendToAGV.Clear();
-                                //        continue;
-                                //    }
-                                //}
-
-                                if (Agv.main_state == clsEnums.MAIN_STATUS.IDLE && pathConflicStopWatch.Elapsed.TotalSeconds > 3) //無路可走的狀態已經維持超過3秒
+                                if (Agv.main_state == clsEnums.MAIN_STATUS.IDLE) //無路可走的狀態已經維持超過3秒
                                 {
-                                    Agv.NavigationState.IsWaitingConflicSolve = true;
+                                    if (pathConflicStopWatch.Elapsed.TotalSeconds > 3)
+                                        Agv.NavigationState.IsWaitingConflicSolve = true;
                                     await Task.Delay(1000);
                                 }
 
@@ -402,7 +391,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 {
                                     logger.Warn(ex);
                                 }
-                                await Task.Delay(1000);
                             }
 
                         }
@@ -700,6 +688,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     }
                     catch (RotatingOnSpinForbidPtException)
                     {
+                        try
+                        {
+                            DispatchCenter.pathDispatchLock.Release();
+                        }
+                        catch (Exception)
+                        {
+                        }
                         DynamicClosePath();
                         continue;
                     }
@@ -712,8 +707,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         GetVehicleBlockedPath(_finalMapPoint, out IAGV? conflicVehicle);
                         Agv.NavigationState.currentConflicToAGV = conflicVehicle;
                         Agv.NavigationState.IsWaitingConflicSolve = true;
-
-                        await Task.Delay(1000);
                         continue;
                     }
                     catch (PathNotDefinedException ex)
@@ -740,6 +733,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     {
                         LogErrorAsync(ex.Message, ex);
                         continue;
+                    }
+                    finally
+                    {
+                        try
+                        {
+                            DispatchCenter.pathDispatchLock.Release();
+                        }
+                        catch (Exception)
+                        {
+                        }
                     }
 
                 }
@@ -809,6 +812,45 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
 
 
+        }
+
+        private bool IsConflicToVehicleReleaseTagLeter()
+        {
+            IAGV? agvConflicTo = Agv.NavigationState.currentConflicToAGV;
+            //basic state check
+            if (agvConflicTo == null || agvConflicTo.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING ||
+                agvConflicTo.main_state == clsEnums.MAIN_STATUS.DOWN || agvConflicTo.online_state == clsEnums.ONLINE_STATE.OFFLINE)
+                return false;
+
+            //current action check
+            TaskBase? currentTask = agvConflicTo.CurrentRunningTask();
+            if (currentTask == null)
+                return false;
+
+            if (currentTask.Stage == VehicleMovementStage.WorkingAtSource || currentTask.Stage == VehicleMovementStage.WorkingAtDestination
+                || currentTask.Stage == VehicleMovementStage.WorkingAtChargeStation || currentTask.Stage == VehicleMovementStage.ParkAtWorkStation)
+                return true;
+            //will agv go into eq or buffer
+            try
+            {
+                PathFinder pf = new PathFinder();
+                var pathFindResult = pf.FindShortestPath(Agv.currentMapPoint.TagNumber, finalMapPoint.TagNumber, new PathFinder.PathFinderOption
+                {
+                    Algorithm = TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm,
+                    OnlyNormalPoint = true,
+                    Strategy = PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
+                });
+
+                if (!pathFindResult.stations.Any())
+                    return false;
+
+                return !pathFindResult.tags.Contains(currentTask.DestineTag);
+
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         private void GetVehicleBlockedPath(MapPoint? destinPt, out IAGV? vehicle)

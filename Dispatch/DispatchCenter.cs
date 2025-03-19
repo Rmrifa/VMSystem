@@ -125,7 +125,8 @@ namespace VMSystem.Dispatch
             if (path == null)
                 return null;
 
-            IEnumerable<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle);
+            IEnumerable<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle).Where(agv => agv.online_state == clsEnums.ONLINE_STATE.ONLINE
+                                                                                                               && agv.main_state == clsEnums.MAIN_STATUS.RUN).ToList();
             //判斷是否有其他車輛當前位置位於目的地工作站內且當前路徑包含工作站進入點或進入點前
             int currentWorkStationTagToGo = vehicle.GetNextWorkStationTag();
             bool isDestineBelongEntryPointsOfWorkStations = currentWorkStationTagToGo.IsEntryPointOfWorkStation(out IEnumerable<MapPoint> workStations);
@@ -419,7 +420,7 @@ namespace VMSystem.Dispatch
                 {
                     TaskBase? vehicleRunningTask = vehicle.CurrentRunningTask();
                     _conflicRegion = null;
-                    List<IAGV> otherDispatingVehicle = otherAGV.ToList();
+                    List<IAGV> otherDispatingVehicle = otherAGV.SkipWhile(agv => agv.currentMapPoint.IsChargeAble() && agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING).ToList();
                     var _nextPath = vehicle.NavigationState.NextNavigtionPointsForPathCalculation;
 
                     if (_nextPath.DistinctBy(p => p.TagNumber).Count() == 1 && !WillRotationAtCurrentPointConflicTo(vehicle, order, stage, _nextPath, otherAGV)) //原地
