@@ -68,6 +68,7 @@ namespace VMSystem.Dispatch.YieldActions
                 MapPoint finalPtOfHPV = StaMap.GetPointByTagNumber(currentTaskOfHPV.DestineTag);
                 MapPoint finalPtOfLPV = StaMap.GetPointByTagNumber(currentTaskOfLPV.DestineTag);
 
+                MapPoint pointOfLPV = currentTaskOfLPV.AGVCurrentMapPoint;
                 MapPoint pointOfHPV = currentTaskOfHPV.AGVCurrentMapPoint;
                 List<MapPoint> cannotStopPoints = new List<MapPoint>();
 
@@ -75,24 +76,42 @@ namespace VMSystem.Dispatch.YieldActions
                 {
                     var constrainsOfHPVPath = StaMap.Map.Points.Values.Where(pt => !pt.Enable).ToList();
                     var pathPredictOfHPV = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(pointOfHPV, finalPtOfHPV, constrainsOfHPVPath);
+                    var pathPredictOfLPV = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(pointOfLPV, finalPtOfLPV, constrainsOfHPVPath);
                     cannotStopPoints.AddRange(pathPredictOfHPV);
                     cannotStopPoints.AddRange(_GetConstrainsOfLPVStopPoint());
                     cannotStopPoints.Add(_LowProrityVehicle.currentMapPoint);
                     cannotStopPoints.AddRange(_LowProrityVehicle.GetCanNotReachMapPoints()); //加入不可抵達的點位們
                     cannotStopPoints = cannotStopPoints.Where(pt => !pt.IsAvoid).DistinctBy(pt => pt.TagNumber).ToList();
 
-                    var canStopPointCandicates = StaMap.Map.Points.Values.Where(pt => pt.StationType == MapPoint.STATION_TYPE.Normal && !pt.IsVirtualPoint && !cannotStopPoints.GetTagCollection().Contains(pt.TagNumber))
+                    var canStopPointCandicates = StaMap.Map.Points.Values.Where(pt => pt.StationType == MapPoint.STATION_TYPE.Normal &&
+                                                                                     !pt.IsVirtualPoint &&
+                                                                                     !pt.IsNotUseForAvoiding &&
+                                                                                     !cannotStopPoints.GetTagCollection().Contains(pt.TagNumber))
                                                                          .ToList();
+
                     canStopPointCandicates = canStopPointCandicates.Where(pt => pt.TagNumber != _LowProrityVehicle.currentMapPoint.TagNumber).ToList();
                     // Find Avoid Point In Low Priority Vehicle current Region   from canStopPointCandicates
                     MapRegion regionOfLPV = _LowProrityVehicle.currentMapPoint.GetRegion();
 
                     //先動態關閉高優先權預計路線的反向路徑
                     var reversedPathOfHPVOptPath = pathPredictOfHPV.Reverse().ToList();
+
                     List<MapPath> tempClosedPathList = new List<MapPath>();
+
                     for (int i = 0; i < reversedPathOfHPVOptPath.Count; i++)
                     {
                         var pathSegment = reversedPathOfHPVOptPath.Skip(i).Take(2).ToArray();
+                        if (pathSegment.Count() == 2)
+                        {
+                            var result = StaMap.TryRemovePathDynamic(pathSegment[0], pathSegment[1]).GetAwaiter().GetResult();
+                            if (result.confirmed)
+                                tempClosedPathList.Add(result.path);
+                        }
+                    }
+
+                    for (int i = 0; i < pathPredictOfLPV.Count(); i++)
+                    {
+                        var pathSegment = pathPredictOfLPV.Skip(i).Take(2).ToArray();
                         if (pathSegment.Count() == 2)
                         {
                             var result = StaMap.TryRemovePathDynamic(pathSegment[0], pathSegment[1]).GetAwaiter().GetResult();
@@ -117,13 +136,15 @@ namespace VMSystem.Dispatch.YieldActions
                     {
                         var hpv = _HightPriorityVehicle;
                         var lpv = _LowProrityVehicle;
+
+                        bool willVehicleRotationMayBeConficAtBegin = _HightPriorityVehicle.AGVRotaionGeometry.IsIntersectionTo(_LowProrityVehicle.AGVRotaionGeometry);
                         pathes = pathes.Where(path => path != null)
                                        .Where(path => path.Last().TagNumber != finalPtOfLPV.TagNumber)
                                        .Where(path => !path.Last().GetCircleArea(ref hpv, 1.5).IsIntersectionTo(finalPtOfHPV.GetCircleArea(ref hpv)))
                                        .Where(path => !path.Last().GetCircleArea(ref lpv, 1.5).IsIntersectionTo(hpv.AGVRotaionGeometry))
                                        .OrderBy(path => path.TotalTravelDistance())
-                                       //.OrderBy(path => path.Last().CalculateDistance(lpv.currentMapPoint))
-                                       .Where(path => !path.IsPathConflicWithOtherAGVBody(lpv, out var c)).ToList();
+                                       .Where(path => willVehicleRotationMayBeConficAtBegin ? true : !path.IsPathConflicWithOtherAGVBody(lpv, out var c)).ToList();
+                        //.OrderBy(path => path.Last().CalculateDistance(lpv.currentMapPoint))
 
 
 

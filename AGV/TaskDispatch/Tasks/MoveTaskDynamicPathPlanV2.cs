@@ -167,19 +167,25 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         Task waitingTimer = Task.Factory.StartNew(async () =>
                             {
                                 Stopwatch waitSstopWatch = Stopwatch.StartNew();
-                                if (SystemModes.RunMode == AGVSystemCommonNet6.AGVDispatch.RunMode.RUN_MODE.MAINTAIN)
-                                    return;
-
+                                bool isMaintainMode = (SystemModes.RunMode == AGVSystemCommonNet6.AGVDispatch.RunMode.RUN_MODE.MAINTAIN);
                                 while (!waitCancle.IsCancellationRequested)
                                 {
                                     if (waitSstopWatch.Elapsed.TotalSeconds > 5)
                                     {
-                                        VehicleEvacuationService vehicleEvacuation = new VehicleEvacuationService(waitingRegion.GetNearestPointOfRegion(Agv), Agv);
-                                        if (vehicleEvacuation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle))
+                                        if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
                                         {
-                                            await vehicleEvacuation.EvacuteVehicleAsync(evacutedVehicle);
+                                            Agv.NavigationState.RegionControlState.CurrentAllowEnterRegionSignal.Set();
                                             waitSstopWatch.Restart();
-                                            continue;
+                                        }
+                                        if (!isMaintainMode)
+                                        {
+                                            VehicleEvacuationService vehicleEvacuation = new VehicleEvacuationService(waitingRegion.GetNearestPointOfRegion(Agv), Agv);
+                                            if (vehicleEvacuation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle))
+                                            {
+                                                await vehicleEvacuation.EvacuteVehicleAsync(evacutedVehicle);
+                                                waitSstopWatch.Restart();
+                                                continue;
+                                            }
                                         }
                                     }
                                     await Task.Delay(1000);
@@ -354,40 +360,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         _previsousTrajectorySendToAGV.Clear();
                                         searchStartPt = Agv.currentMapPoint;
                                         continue;
-                                    }
-
-                                    //try get secondary path
-                                    if (await DynamicClosePath())
-                                    {
-                                        try
-                                        {
-                                            try
-                                            {
-                                                DispatchCenter.pathDispatchLock.Release();
-                                            }
-                                            catch (Exception ex)
-                                            {
-                                                logger.Warn(ex);
-                                            }
-
-                                            var _secondaryPathResponse = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, Agv.currentMapPoint, _finalMapPoint, OrderData, Stage));
-                                            if (_secondaryPathResponse != null && _secondaryPathResponse.Any())
-                                            {
-                                                LogInfoAsync($"{Agv.Name} 預估有第二路徑可行走!", true);
-                                                await CycleStopRequestAsync("預估有第二路徑可行走");
-                                                _previsousTrajectorySendToAGV.Clear();
-                                                searchStartPt = Agv.currentMapPoint;
-                                                continue;
-                                            }
-                                            else
-                                            {
-                                                RestoreClosedPathes();
-                                            }
-                                        }
-                                        catch (NoPathForNavigatorException ex)
-                                        {
-                                            RestoreClosedPathes();
-                                        }
                                     }
 
                                     subStage = Agv.NavigationState.AvoidActionState.AvoidAction == ACTION_TYPE.None ? VehicleMovementStage.AvoidPath : VehicleMovementStage.AvoidPath_Park;

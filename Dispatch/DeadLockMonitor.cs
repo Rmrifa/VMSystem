@@ -133,7 +133,14 @@ namespace VMSystem.Dispatch
 
         private bool IsWaitingConflicRegionRelease(IAGV vehicle)
         {
-            return vehicle.NavigationState.IsWaitingConflicSolve;
+            bool isExecutingOrder = vehicle.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
+            if (!isExecutingOrder)
+                return false;
+
+            TaskBase? currnetTask = vehicle.CurrentRunningTask();
+            if (currnetTask == null)
+                return false;
+            return vehicle.main_state != clsEnums.MAIN_STATUS.DOWN && vehicle.online_state == clsEnums.ONLINE_STATE.ONLINE && vehicle.NavigationState.IsWaitingConflicSolve;
             //return vehicle.NavigationState.IsWaitingConflicSolve && !vehicle.NavigationState.IsConflicSolving;
         }
 
@@ -171,10 +178,6 @@ namespace VMSystem.Dispatch
             }
             finally
             {
-                if (solverResult != null && solverResult.IsWaitingEnterRegionVehicleShouldYield)
-                {
-                    solverResult.lowPriorityVehicle.NavigationState.RegionControlState.CurrentAllowEnterRegionSignal.Set();
-                }
             }
         }
 

@@ -139,9 +139,16 @@ namespace VMSystem.Dispatch.Regions
                 {
                     try
                     {
+                        var isAgvExecutingOrder = agv.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
+                        TaskBase? currentRunTask = agv.CurrentRunningTask();
+
+                        if (!isAgvExecutingOrder || agv.main_state == clsEnums.MAIN_STATUS.DOWN || agv.online_state == clsEnums.ONLINE_STATE.OFFLINE || currentRunTask == null || currentRunTask.IsTaskCanceled)
+                        {
+                            break;
+                        }
                         UpdateVehicleConflicTo(agv, region);
                         agv.NavigationState.IsWaitingConflicSolve = agv.NavigationState.currentConflicToAGV != null;
-                        await Task.Delay(100, cancelRefreshConflicVehicleStateToskSource.Token);
+                        await Task.Delay(1000, cancelRefreshConflicVehicleStateToskSource.Token);
                         TaskBase currentTask = agv.CurrentRunningTask();
                         if (currentTask.IsTaskCanceled || string.IsNullOrEmpty(currentTask.OrderData.TaskName))
                             break;
