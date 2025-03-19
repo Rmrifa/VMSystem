@@ -219,6 +219,7 @@ namespace VMSystem.AGV
                     {
                         //停車角度為倒數第二個點往最後一個點的朝向角度
                         double angle = GetForwardThetaOfLastPath(_TaskDonwloadToAGV);
+                        angle = angle.closestAxisAngle();
                         _TaskDonwloadToAGV.Trajectory.Last().Theta = angle;
                     }
 

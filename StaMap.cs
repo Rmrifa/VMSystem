@@ -7,6 +7,7 @@ using NLog;
 using System.Collections.Concurrent;
 using VMSystem.AGV;
 using VMSystem.Dispatch.Regions;
+using VMSystem.TrafficControl;
 using VMSystem.VMS;
 
 namespace VMSystem
@@ -29,6 +30,23 @@ namespace VMSystem
         {
             return pt.GetRegion(StaMap.Map);
         }
+
+
+        /// <summary>
+        /// 是否與XY軸線平行
+        /// </summary>
+        /// <returns></returns>
+        public static double closestAxisAngle(this double angle)
+        {
+            List<double> axisAngles = new List<double>() { 0, 90, 180, -180, -90 };
+            var ThetaDiffofAxis = axisAngles.ToDictionary(axisAngle => axisAngle, axisAngle => Tools.CalculateTheateDiff(axisAngle, angle));
+
+            ThetaDiffofAxis = ThetaDiffofAxis.OrderBy(pair => pair.Value).ToDictionary(p => p.Key, p => p.Value);
+
+            return ThetaDiffofAxis.First().Key;
+
+        }
+
     }
     public class StaMap
     {
