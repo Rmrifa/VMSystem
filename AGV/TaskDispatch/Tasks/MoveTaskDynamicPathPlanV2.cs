@@ -425,29 +425,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         var nextGoal = nextPath.Last();
                         var remainPath = nextPath.Where(pt => nextPath.IndexOf(nextGoal) >= nextPath.IndexOf(nextGoal));
                         nextPath.First().Direction = int.Parse(Math.Round(Agv.states.Coordination.Theta) + "");
-
-                        try
-                        {
-                            bool isNextGoalIsAvoidPtDestine = subStage == VehicleMovementStage.AvoidPath && nextPath.LastOrDefault() != null && nextPath.Last().TagNumber == Agv.NavigationState.AvoidActionState.AvoidPt?.TagNumber;
-                            if (isNextGoalIsAvoidPtDestine)
-                            {
-                                double theta = StaMap.GetPointByTagNumber(nextPath.Last().TagNumber).Direction_Avoid;
-                                LogInfoAsync($"避車動作且下一終點為避車點，停車角度=避車角度=>{theta}");
-
-                                nextPath.Last().Direction = theta;
-                            }
-                            else
-                            {
-                                nextPath.Last().Direction = nextPath.GetStopDirectionAngle(this.OrderData, this.Agv, this.subStage, nextGoal);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            LogErrorAsync($"嘗試決定終點(Tag={nextPath.Last().TagNumber})之停車角度時發生例外", ex);
-                            nextPath.Last().Direction = nextPath.GetStopDirectionAngle(this.OrderData, this.Agv, this.subStage, nextGoal);
-                        }
-
-
                         var trajectory = PathFinder.GetTrajectory(CurrentMap.Name, nextPath.ToList());
                         bool isGoBackToOriginalPath = IsContainsReversePath(_previsousTrajectorySendToAGV.GetTagList(), trajectory.GetTagList());
 
@@ -578,10 +555,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                         if (responseOfVehicle.ReturnCode != TASK_DOWNLOAD_RETURN_CODES.OK)
                         {
-                            if (responseOfVehicle.ReturnCode == TASK_DOWNLOAD_RETURN_CODES.SYSTEM_EXCEPTION)
-                            {
-
-                            }
                             throw new AGVRejectTaskException(responseOfVehicle.ReturnCode);
                         }
                         if (DestineChanger != null && DestineChanger.IsCycleStopRaised)
