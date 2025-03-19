@@ -17,6 +17,7 @@ using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch;
 using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.AGV.TaskDispatch.Tasks;
+using VMSystem.Dispatch;
 using VMSystem.Dispatch.Regions;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl.ConflicDetection;
@@ -32,7 +33,6 @@ namespace VMSystem.TrafficControl
     public partial class TrafficControlCenter
     {
         public static List<clsWaitingInfo> AGVWaitingQueue = new List<clsWaitingInfo>();
-        internal static SemaphoreSlim _leaveWorkStaitonReqSemaphore = new SemaphoreSlim(1, 1);
         internal static clsTrafficControlParameters TrafficControlParameters { get; set; } = new clsTrafficControlParameters();
         private static FileSystemWatcher TrafficControlParametersChangedWatcher;
 
@@ -207,7 +207,7 @@ namespace VMSystem.TrafficControl
             bool _waitTrafficHandleSignalTimeout = true;
             try
             {
-                _waitTrafficHandleSignalTimeout = !await TrafficControlCenter._leaveWorkStaitonReqSemaphore.WaitAsync(TimeSpan.FromSeconds(2));
+                _waitTrafficHandleSignalTimeout = !await DispatchCenter.pathDispatchLock.WaitAsync(TimeSpan.FromSeconds(8));
                 if (_waitTrafficHandleSignalTimeout)
                 {
                     throw new TimeoutException($"wait _leaveWorkStaitonReqSemaphore release timeout");
@@ -393,7 +393,7 @@ namespace VMSystem.TrafficControl
             finally
             {
                 if (!_waitTrafficHandleSignalTimeout)
-                    _leaveWorkStaitonReqSemaphore.Release();
+                    DispatchCenter.pathDispatchLock.Release();
             }
 
             #region region method

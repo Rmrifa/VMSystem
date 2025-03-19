@@ -108,10 +108,35 @@ namespace VMSystem.Dispatch.Regions
             {
                 return candicates.Where(pt => !pathFoundInfoOfPredict.tags.Contains(pt.TagNumber) && !cannotReachTagsOfEvacutedVehicle.Contains(pt.TagNumber))
                                         .Where(pt => !pt.IsVirtualPoint && pt.StationType == MapPoint.STATION_TYPE.Normal)
+                                        .Where(pt => HasPath(pt))
                                         .Where(pt => pt.GetRegion()?.Name != goalDestinPotinRegion.Name && !pt.IsAsSourceOrDestineOfInCompletedOrder())
                                         .Where(pt => !rotationRegionOfOrderOwner.IsIntersectionTo(pt.GetCircleArea(ref evacuteVehicle, 1.5)) && predictPathCoverRegions.All(reg => !reg.IsIntersectionTo(pt.GetCircleArea(ref evacuteVehicle))))
                                         .OrderBy(pt => pt.CalculateDistance(evacuteVehicle.currentMapPoint))
                                         .FirstOrDefault();
+
+
+                bool HasPath(MapPoint pt)
+                {
+                    try
+                    {
+
+                        PathFinder pf_ = new PathFinder();
+                        var pfOpt = new PathFinder.PathFinderOption
+                        {
+                            Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
+                            Strategy = PathFinder.PathFinderOption.STRATEGY.SHORST_DISTANCE,
+                            OnlyNormalPoint = true
+                        };
+                        var result = pf_.FindShortestPath(evacuteVehicle.currentMapPoint.TagNumber, pt.TagNumber, pfOpt);
+                        if (result == null || !result.stations.Any())
+                            return false;
+                        return true;
+                    }
+                    catch (Exception)
+                    {
+                        return false;
+                    }
+                }
             }
 
             return exitPoint != null;

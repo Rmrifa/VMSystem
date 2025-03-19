@@ -152,6 +152,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point && Agv.currentMapPoint.TagNumber == _finalMapPoint.TagNumber)
                     {
                         await WaitAGVNotRunning($"等待停好車在區域等待進入點");
+                        Agv.NavigationState.ResetNavigationPoints();
                         MapRegion waitingRegion = Agv.NavigationState.RegionControlState.NextToGoRegion;
                         //NotifyServiceHelper.INFO($"[{Agv.Name}] Start Waiting Region-{waitingRegion.Name} Enterable");
                         Agv.NavigationState.RegionControlState.IsWaitingForEntryRegion = true;
@@ -161,27 +162,29 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         //VehicleEvacuationService vehicleEvacuation = new VehicleEvacuationService(finalMapPoint, Agv);
                         //if (vehicleEvacuation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle))
                         //    await vehicleEvacuation.EvacuteVehicleAsync(evacutedVehicle);
-
                         CancellationTokenSource waitCancle = new CancellationTokenSource();
-                        Task waitingTimer = Task.Factory.StartNew(async () =>
-                        {
-                            Stopwatch waitSstopWatch = Stopwatch.StartNew();
-                            while (!waitCancle.IsCancellationRequested)
-                            {
-                                if (waitSstopWatch.Elapsed.TotalSeconds > 5)
-                                {
-                                    VehicleEvacuationService vehicleEvacuation = new VehicleEvacuationService(waitingRegion.GetNearestPointOfRegion(Agv), Agv);
-                                    if (vehicleEvacuation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle))
-                                    {
-                                        await vehicleEvacuation.EvacuteVehicleAsync(evacutedVehicle);
-                                        waitSstopWatch.Restart();
-                                        continue;
-                                    }
-                                }
-                                await Task.Delay(1000);
-                            }
-                        });
 
+                        Task waitingTimer = Task.Factory.StartNew(async () =>
+                            {
+                                Stopwatch waitSstopWatch = Stopwatch.StartNew();
+                                if (SystemModes.RunMode == AGVSystemCommonNet6.AGVDispatch.RunMode.RUN_MODE.MAINTAIN)
+                                    return;
+
+                                while (!waitCancle.IsCancellationRequested)
+                                {
+                                    if (waitSstopWatch.Elapsed.TotalSeconds > 5)
+                                    {
+                                        VehicleEvacuationService vehicleEvacuation = new VehicleEvacuationService(waitingRegion.GetNearestPointOfRegion(Agv), Agv);
+                                        if (vehicleEvacuation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle))
+                                        {
+                                            await vehicleEvacuation.EvacuteVehicleAsync(evacutedVehicle);
+                                            waitSstopWatch.Restart();
+                                            continue;
+                                        }
+                                    }
+                                    await Task.Delay(1000);
+                                }
+                            });
                         await RegionManager.StartWaitToEntryRegion(Agv, waitingRegion, _TaskCancelTokenSource.Token);
                         waitCancle.Cancel();
                         await Task.Delay(1000);
@@ -286,290 +289,189 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                         if (dispatchCenterReturnPath == null || !dispatchCenterReturnPath.Any())
                         {
-                            if (OrderData.isVehicleAssignedChanged && IsTaskCanceled)
+                            try
                             {
-                                throw new TaskCanceledException($"換車且任務已取消");
-                            }
-                            if (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
-                            {
-                                Agv.NavigationState.ResetNavigationPoints();
-                                await StaMap.UnRegistPointsOfAGVRegisted(Agv);
-                            }
-
-                            pathConflicStopWatch.Start();
-                            searchStartPt = Agv.currentMapPoint;
-                            if (string.IsNullOrEmpty(TrafficWaitingState.Descrption))
-                                UpdateMoveStateMessage($"Search Path...");
-                            await Task.Delay(10);
-                            bool _isConflicSolved = false;
-
-                            if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point &&
-                                !isGoWaitPointByNormalTravaling &&
-                                RegionManager.IsRegionEnterable(Agv, Agv.NavigationState.RegionControlState.NextToGoRegion))
-                            {
-                                //等待衝突的途中，發現區域可進入了
-                                await CycleStopRequestAsync("等待衝突的途中，發現區域可進入");
-                                subStage = Stage;
-                                _finalMapPoint = finalMapPoint;
-                                continue;
-                            }
-
-                            //if (SecondaryPathSearching == false && Agv.main_state == clsEnums.MAIN_STATUS.IDLE)
-                            //{
-                            //    SecondaryPathSearching = true;
-                            //    bool confilcPathClosed = await DynamicClosePath();
-                            //    if (confilcPathClosed)
-                            //    {
-                            //        SecondaryPathSearching = true;
-                            //        await CycleStopRequestAsync();
-                            //        _previsousTrajectorySendToAGV.Clear();
-                            //        continue;
-                            //    }
-                            //}
-
-                            if (Agv.main_state == clsEnums.MAIN_STATUS.IDLE && pathConflicStopWatch.Elapsed.TotalSeconds > 3) //無路可走的狀態已經維持超過3秒
-                            {
-                                Agv.NavigationState.IsWaitingConflicSolve = true;
-                                await Task.Delay(1000);
-                            }
-
-                            if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
-                            {
-                                pathConflicStopWatch.Stop();
-                                pathConflicStopWatch.Reset();
-
-                                Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
-                                Agv.NavigationState.IsWaitingConflicSolve = false;
-
-                                if (Agv.NavigationState.currentConflicToAGV?.main_state == clsEnums.MAIN_STATUS.RUN)
+                                if (OrderData.isVehicleAssignedChanged && IsTaskCanceled)
                                 {
-                                    await Task.Delay(1000);
-                                    LogInfoAsync($"{Agv.Name} 避車動作取消因另一車輛已有路徑!");
-                                    await CycleStopRequestAsync("避車動作取消因另一車輛已有路徑");
-                                    _previsousTrajectorySendToAGV.Clear();
-                                    searchStartPt = Agv.currentMapPoint;
+                                    throw new TaskCanceledException($"換車且任務已取消");
+                                }
+                                if (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
+                                {
+                                    Agv.NavigationState.ResetNavigationPoints();
+                                    await StaMap.UnRegistPointsOfAGVRegisted(Agv);
+                                }
+
+                                pathConflicStopWatch.Start();
+                                searchStartPt = Agv.currentMapPoint;
+                                if (string.IsNullOrEmpty(TrafficWaitingState.Descrption))
+                                    UpdateMoveStateMessage($"Search Path...");
+                                await Task.Delay(10);
+                                bool _isConflicSolved = false;
+
+                                if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point &&
+                                    !isGoWaitPointByNormalTravaling &&
+                                    RegionManager.IsRegionEnterable(Agv, Agv.NavigationState.RegionControlState.NextToGoRegion))
+                                {
+                                    //等待衝突的途中，發現區域可進入了
+                                    await CycleStopRequestAsync("等待衝突的途中，發現區域可進入");
+                                    subStage = Stage;
+                                    _finalMapPoint = finalMapPoint;
                                     continue;
                                 }
 
-                                //try get secondary path
-                                if (await DynamicClosePath())
+                                //if (SecondaryPathSearching == false && Agv.main_state == clsEnums.MAIN_STATUS.IDLE)
+                                //{
+                                //    SecondaryPathSearching = true;
+                                //    bool confilcPathClosed = await DynamicClosePath();
+                                //    if (confilcPathClosed)
+                                //    {
+                                //        SecondaryPathSearching = true;
+                                //        await CycleStopRequestAsync();
+                                //        _previsousTrajectorySendToAGV.Clear();
+                                //        continue;
+                                //    }
+                                //}
+
+                                if (Agv.main_state == clsEnums.MAIN_STATUS.IDLE && pathConflicStopWatch.Elapsed.TotalSeconds > 3) //無路可走的狀態已經維持超過3秒
                                 {
-                                    try
+                                    Agv.NavigationState.IsWaitingConflicSolve = true;
+                                    await Task.Delay(1000);
+                                }
+
+                                if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
+                                {
+                                    pathConflicStopWatch.Stop();
+                                    pathConflicStopWatch.Reset();
+
+                                    Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
+                                    Agv.NavigationState.IsWaitingConflicSolve = false;
+
+                                    if (Agv.NavigationState.currentConflicToAGV?.main_state == clsEnums.MAIN_STATUS.RUN)
                                     {
-                                        var _secondaryPathResponse = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, Agv.currentMapPoint, _finalMapPoint, OrderData, Stage));
-                                        if (_secondaryPathResponse != null && _secondaryPathResponse.Any())
+                                        await Task.Delay(1000);
+                                        LogInfoAsync($"{Agv.Name} 避車動作取消因另一車輛已有路徑!");
+                                        await CycleStopRequestAsync("避車動作取消因另一車輛已有路徑");
+                                        _previsousTrajectorySendToAGV.Clear();
+                                        searchStartPt = Agv.currentMapPoint;
+                                        continue;
+                                    }
+
+                                    //try get secondary path
+                                    if (await DynamicClosePath())
+                                    {
+                                        try
                                         {
-                                            LogInfoAsync($"{Agv.Name} 預估有第二路徑可行走!", true);
-                                            await CycleStopRequestAsync("預估有第二路徑可行走");
-                                            _previsousTrajectorySendToAGV.Clear();
-                                            searchStartPt = Agv.currentMapPoint;
-                                            continue;
+                                            var _secondaryPathResponse = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, Agv.currentMapPoint, _finalMapPoint, OrderData, Stage));
+                                            if (_secondaryPathResponse != null && _secondaryPathResponse.Any())
+                                            {
+                                                LogInfoAsync($"{Agv.Name} 預估有第二路徑可行走!", true);
+                                                await CycleStopRequestAsync("預估有第二路徑可行走");
+                                                _previsousTrajectorySendToAGV.Clear();
+                                                searchStartPt = Agv.currentMapPoint;
+                                                continue;
+                                            }
+                                            else
+                                            {
+                                                RestoreClosedPathes();
+                                            }
                                         }
-                                        else
+                                        catch (NoPathForNavigatorException ex)
                                         {
                                             RestoreClosedPathes();
                                         }
                                     }
-                                    catch (NoPathForNavigatorException ex)
-                                    {
-                                        RestoreClosedPathes();
-                                    }
+
+                                    subStage = Agv.NavigationState.AvoidActionState.AvoidAction == ACTION_TYPE.None ? VehicleMovementStage.AvoidPath : VehicleMovementStage.AvoidPath_Park;
+                                    searchStartPt = Agv.currentMapPoint;
+
+                                    LogInfoAsync($"{Agv.Name} 避車動作前Cycle Stop...", true);
+                                    await CycleStopRequestAsync("避車動作前Cycle Stop");
+                                    await WaitAGVNotRunning();
+                                    LogInfoAsync($"{Agv.Name} 避車動作開始!", true);
+                                    _finalMapPoint = subStage == VehicleMovementStage.AvoidPath ? Agv.NavigationState.AvoidActionState.AvoidPt :
+                                                                                                Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine;
+                                    _previsousTrajectorySendToAGV.Clear();
+
+                                    //終點是目前位置，要將_seq設為0好讓迴圈不馬上跳出，才可以轉向正確的角度
+                                    if (subStage == VehicleMovementStage.AvoidPath_Park && Agv.currentMapPoint.TagNumber == Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine.TagNumber)
+                                        _seq = 0;
+
+                                    await Task.Delay(100);
+                                    continue;
+                                    //Agv.OnMapPointChanged += Agv_OnMapPointChanged;
                                 }
-
-                                subStage = Agv.NavigationState.AvoidActionState.AvoidAction == ACTION_TYPE.None ? VehicleMovementStage.AvoidPath : VehicleMovementStage.AvoidPath_Park;
-                                searchStartPt = Agv.currentMapPoint;
-
-                                LogInfoAsync($"{Agv.Name} 避車動作前Cycle Stop...", true);
-                                await CycleStopRequestAsync("避車動作前Cycle Stop");
-                                LogInfoAsync($"{Agv.Name} 避車動作開始!", true);
-                                _finalMapPoint = subStage == VehicleMovementStage.AvoidPath ? Agv.NavigationState.AvoidActionState.AvoidPt :
-                                                                                            Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine;
-                                _previsousTrajectorySendToAGV.Clear();
-
-                                //終點是目前位置，要將_seq設為0好讓迴圈不馬上跳出，才可以轉向正確的角度
-                                if (subStage == VehicleMovementStage.AvoidPath_Park && Agv.currentMapPoint.TagNumber == Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine.TagNumber)
-                                    _seq = 0;
-
-                                await Task.Delay(100);
-                                continue;
-                                //Agv.OnMapPointChanged += Agv_OnMapPointChanged;
-                            }
-                            if (Agv.NavigationState.SpinAtPointRequest.IsSpinRequesting || Agv.NavigationState.SpinAtPointRequest.IsRaiseByAvoidingVehicleReqest)
-                            {
-                                await SpinAtCurrentPointProcess(_seq);
-                            }
-                            //await StaMap.UnRegistPointsOfAGVRegisted(Agv);
-                            //RestoreClosedPathes();
-                            continue;
-                        }
-
-
-                        if (IsAnyRotateConflicToOtherVehicle(dispatchCenterReturnPath, out MapRectangle conflicRegion, out bool isConflicAtStartRotation))
-                        {
-                            LogInfoAsync($"{Agv.Name} 偵測到原路線規劃有旋轉後會與其他車輛發生干涉的區域:{conflicRegion.ToString()}.(是否為起始位置:{(isConflicAtStartRotation ? $"YES,Point : {Agv.currentMapPoint.Graph.Display}" : "NO")})", false);
-                            Agv.NavigationState.CurrentConflicRegion = conflicRegion;
-                            await DynamicClosePath();
-                            isRotationBackMove = isConflicAtStartRotation;
-                            continue;
-                        }
-
-                        SecondaryPathSearching = false;
-                        RestoreClosedPathes();
-                        if (subStage != VehicleMovementStage.AvoidPath && subStage != VehicleMovementStage.AvoidPath_Park)
-                            Agv.NavigationState.AvoidActionState.Reset();
-                        Agv.NavigationState.IsWaitingConflicSolve = false;
-                        pathConflicStopWatch.Stop();
-                        pathConflicStopWatch.Reset();
-                        var nextPath = dispatchCenterReturnPath.ToList();
-                        TrafficWaitingState.SetStatusNoWaiting();
-                        var nextGoal = nextPath.Last();
-                        var remainPath = nextPath.Where(pt => nextPath.IndexOf(nextGoal) >= nextPath.IndexOf(nextGoal));
-                        nextPath.First().Direction = int.Parse(Math.Round(Agv.states.Coordination.Theta) + "");
-                        var trajectory = PathFinder.GetTrajectory(CurrentMap.Name, nextPath.ToList());
-                        bool isGoBackToOriginalPath = IsContainsReversePath(_previsousTrajectorySendToAGV.GetTagList(), trajectory.GetTagList());
-
-                        trajectory = trajectory.Where(pt => !_previsousTrajectorySendToAGV.GetTagList().Contains(pt.Point_ID)).ToArray();
-
-                        if (trajectory.Length == 0)
-                        {
-                            searchStartPt = Agv.currentMapPoint;
-                            continue;
-                        }
-
-                        //trajectory.Last().Theta = nextPath.GetStopDirectionAngle(this.OrderData, this.Agv, this.Stage, nextGoal);
-                        _previsousTrajectorySendToAGV.AddRange(trajectory);
-
-                        if (isGoBackToOriginalPath)
-                        {
-                            LogInfoAsync($"{Agv.Name} Path revere detected.", true);
-                            throw new PathNotDefinedException("Reverse!!!!");
-                        }
-                        else
-                            _previsousTrajectorySendToAGV = _previsousTrajectorySendToAGV.Distinct().ToList();
-
-                        if (!StaMap.RegistPoint(Agv.Name, nextPath, out var msg))
-                        {
-                            UpdateMoveStateMessage(msg);
-                            await CycleStopRequestAsync($"註冊點位失敗({msg})");
-                            await WaitAGVNotRunning();
-                            await StaMap.UnRegistPointsOfAGVRegisted(Agv);
-                            Agv.NavigationState.ResetNavigationPoints();
-                            _previsousTrajectorySendToAGV.Clear();
-                            searchStartPt = Agv.currentMapPoint;
-                            continue;
-                        }
-
-                        Agv.NavigationState.IsWaitingConflicSolve = false;
-                        //Agv.NavigationState.UpdateNavigationPoints(nextPath);
-
-                        if (IsPathContainPartsReplacingPt(nextPath, out currentNonPassableByEQPartsReplacing))
-                        {
-                            MapPoint EQPoint = currentNonPassableByEQPartsReplacing.TargetWorkSTationsPoints().FirstOrDefault();
-                            bool isChangePathAllowed = false;
-                            LogInfoAsync($"{Agv.Name} 開始等待 {EQPoint?.Graph.Display}完成紙捲更換. Tag {currentNonPassableByEQPartsReplacing.TagNumber}尚無法可通行");
-
-                            DispatchCenter.OnPtPassableBecausePartsReplaceFinish += EQFinishPartsReplacedHandler;
-
-                            //如果被封的點位不是終點,設一個等待時間上限並避開該點繞行
-                            if (currentNonPassableByEQPartsReplacing.TagNumber != finalMapPoint.TagNumber)
-                            {
-                                waitCanPassPtPassableCancle = new CancellationTokenSource();
-                                int _waitTimeout = TrafficControlCenter.TrafficControlParameters.Navigation.TimeoutWhenWaitPtPassableByEqPartReplacing;
-                                LogInfoAsync($"{Agv.Name} 因等待的設備非終點設備， 開始等待倒數 {_waitTimeout}s,若 {EQPoint?.Graph.Display} 紙捲仍未完成更換則進行繞路");
-                                TimeSpan ts = TimeSpan.FromSeconds(_waitTimeout);
-                                waitCanPassPtPassableCancle.CancelAfter(ts);
-                                _ = Task.Run(async () =>
+                                if (Agv.NavigationState.SpinAtPointRequest.IsSpinRequesting || Agv.NavigationState.SpinAtPointRequest.IsRaiseByAvoidingVehicleReqest)
                                 {
-                                    try
-                                    {
-                                        Stopwatch sw = Stopwatch.StartNew();
-                                        while (!waitCanPassPtPassableCancle.IsCancellationRequested)
-                                        {
-                                            await Task.Delay(1000, waitCanPassPtPassableCancle.Token);
-                                            if (!NavigationPausing)
-                                                return;
-                                            UpdateStateDisplayMessage(PauseNavigationReason + $"\r\n({sw.Elapsed.ToString(@"mm\:ss")}/{ts.ToString(@"mm\:ss")})");
-                                        }
-                                    }
-                                    catch (TaskCanceledException ex)
-                                    {
-
-                                    }
-                                    finally
-                                    {
-                                        DispatchCenter.OnPtPassableBecausePartsReplaceFinish -= EQFinishPartsReplacedHandler;
-
-                                        if (NavigationPausing)//取消等待的當下，導航還是暫停=>表示超時等待
-                                        {
-                                            LogInfoAsync($"{Agv.Name} Wait {currentNonPassableByEQPartsReplacing.TagNumber} 可通行已逾時({_waitTimeout}s),開始繞行!");
-                                            Agv.NavigationState.LastWaitingForPassableTimeoutPt = currentNonPassableByEQPartsReplacing;
-                                            NavigationResume(isResumeByWaitTimeout: true);
-                                            isChangePathAllowed = true;
-                                        }
-                                        else
-                                        {
-
-                                            //因為導航繼續而結束等待
-                                        }
-                                    }
-                                });
+                                    await SpinAtCurrentPointProcess(_seq);
+                                }
+                                //await StaMap.UnRegistPointsOfAGVRegisted(Agv);
+                                //RestoreClosedPathes();
+                                continue;
                             }
-                            string pauseMsg = $"等待設備[{EQPoint?.Graph.Display}]完成紙捲更換...\r\n(Wait [{EQPoint?.Graph.Display}] Paper roller replace finish...)";
-                            NavigationPause(isPauseWhenNavigating: false, pauseMsg);
-                            UpdateStateDisplayMessage(PauseNavigationReason);
-                            await CycleStopRequestAsync($"等待設備[{EQPoint?.Graph.Display}]完成紙捲更換");
-
-                            while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
+                            finally
                             {
-                                if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN)
-                                    throw new AGVStatusDownException();
-                                await Task.Delay(100);
-                            }
-                            _previsousTrajectorySendToAGV.Clear();
-                            Agv.NavigationState.ResetNavigationPoints();
-                            await StaMap.UnRegistPointsOfAGVRegisted(Agv);
-                            if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN)
-                                throw new AGVStatusDownException();
-
-                            while (IsPathContainPartsReplacingPt(nextPath, out currentNonPassableByEQPartsReplacing))
-                            {
-                                if (isChangePathAllowed)
-                                    break;
-                                await DispatchCenter.SyncTrafficStateFromAGVSystemInvoke();
+                                try
+                                {
+                                    DispatchCenter.pathDispatchLock.Release();
+                                }
+                                catch (Exception ex)
+                                {
+                                    logger.Warn(ex);
+                                }
                                 await Task.Delay(1000);
                             }
-                            NavigationResume(isResumeByWaitTimeout: isChangePathAllowed);
 
-                            continue;
                         }
-
-                        await Task.Delay(100);
-                        noPathFoundsteadyStopWatch.Reset();
-                        (TaskDownloadRequestResponse responseOfVehicle, clsMapPoint[] _trajectory) = await _DispatchTaskToAGV(new clsTaskDownloadData
+                        clsMapPoint[] _trajectoryResponse;
+                        int nextGoalTag;
+                        int lastGoalTag;
+                        try
                         {
-                            Action_Type = ACTION_TYPE.None,
-                            Task_Name = OrderData.TaskName,
-                            Destination = _finalMapPoint.TagNumber,
-                            Trajectory = _previsousTrajectorySendToAGV.ToArray(),
-                        });
+                            if (IsAnyRotateConflicToOtherVehicle(dispatchCenterReturnPath, out MapRectangle conflicRegion, out bool isConflicAtStartRotation))
+                            {
+                                LogInfoAsync($"{Agv.Name} 偵測到原路線規劃有旋轉後會與其他車輛發生干涉的區域:{conflicRegion.ToString()}.(是否為起始位置:{(isConflicAtStartRotation ? $"YES,Point : {Agv.currentMapPoint.Graph.Display}" : "NO")})", false);
+                                Agv.NavigationState.CurrentConflicRegion = conflicRegion;
+                                await DynamicClosePath();
+                                isRotationBackMove = isConflicAtStartRotation;
+                                continue;
+                            }
 
-                        if (responseOfVehicle.ReturnCode != TASK_DOWNLOAD_RETURN_CODES.OK)
-                        {
-                            throw new AGVRejectTaskException(responseOfVehicle.ReturnCode);
-                        }
-                        if (DestineChanger != null && DestineChanger.IsCycleStopRaised)
-                        {
-                            DestineChanger.ReStart();
-                        }
+                            SecondaryPathSearching = false;
+                            RestoreClosedPathes();
+                            if (subStage != VehicleMovementStage.AvoidPath && subStage != VehicleMovementStage.AvoidPath_Park)
+                                Agv.NavigationState.AvoidActionState.Reset();
+                            Agv.NavigationState.IsWaitingConflicSolve = false;
+                            pathConflicStopWatch.Stop();
+                            pathConflicStopWatch.Reset();
+                            var nextPath = dispatchCenterReturnPath.ToList();
+                            TrafficWaitingState.SetStatusNoWaiting();
+                            var nextGoal = nextPath.Last();
+                            var remainPath = nextPath.Where(pt => nextPath.IndexOf(nextGoal) >= nextPath.IndexOf(nextGoal));
+                            nextPath.First().Direction = int.Parse(Math.Round(Agv.states.Coordination.Theta) + "");
+                            var trajectory = PathFinder.GetTrajectory(CurrentMap.Name, nextPath.ToList());
+                            bool isGoBackToOriginalPath = IsContainsReversePath(_previsousTrajectorySendToAGV.GetTagList(), trajectory.GetTagList());
 
-                        if (_trajectory.Any())
-                        {
-                            var nextPathB = _trajectory.ToMapPoints().ToList();
+                            trajectory = trajectory.Where(pt => !_previsousTrajectorySendToAGV.GetTagList().Contains(pt.Point_ID)).ToArray();
 
-                            int currentPtIndexOfVehicle = nextPathB.FindIndex(pt => pt.TagNumber == Agv.currentMapPoint.TagNumber);
-                            nextPathB = nextPathB.Skip(currentPtIndexOfVehicle).ToList();
-                            Agv.NavigationState.UpdateNavigationPoints(nextPathB);
-                            if (!StaMap.RegistPoint(Agv.Name, nextPathB, out msg))
+
+                            //trajectory.Last().Theta = nextPath.GetStopDirectionAngle(this.OrderData, this.Agv, this.Stage, nextGoal);
+                            _previsousTrajectorySendToAGV.AddRange(trajectory);
+
+                            if (isGoBackToOriginalPath)
+                            {
+                                LogInfoAsync($"{Agv.Name} Path revere detected.", true);
+                                throw new PathNotDefinedException("Reverse!!!!");
+                            }
+                            else
+                                _previsousTrajectorySendToAGV = _previsousTrajectorySendToAGV.Distinct().ToList();
+
+                            if (trajectory.Length == 0)
+                            {
+                                searchStartPt = Agv.currentMapPoint;
+                                continue;
+                            }
+
+                            if (!StaMap.RegistPoint(Agv.Name, nextPath, out var msg))
                             {
                                 UpdateMoveStateMessage(msg);
                                 await CycleStopRequestAsync($"註冊點位失敗({msg})");
@@ -580,27 +482,164 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 searchStartPt = Agv.currentMapPoint;
                                 continue;
                             }
+
+                            Agv.NavigationState.IsWaitingConflicSolve = false;
+                            //Agv.NavigationState.UpdateNavigationPoints(nextPath);
+
+                            if (IsPathContainPartsReplacingPt(nextPath, out currentNonPassableByEQPartsReplacing))
+                            {
+                                MapPoint EQPoint = currentNonPassableByEQPartsReplacing.TargetWorkSTationsPoints().FirstOrDefault();
+                                bool isChangePathAllowed = false;
+                                LogInfoAsync($"{Agv.Name} 開始等待 {EQPoint?.Graph.Display}完成紙捲更換. Tag {currentNonPassableByEQPartsReplacing.TagNumber}尚無法可通行");
+
+                                DispatchCenter.OnPtPassableBecausePartsReplaceFinish += EQFinishPartsReplacedHandler;
+
+                                //如果被封的點位不是終點,設一個等待時間上限並避開該點繞行
+                                if (currentNonPassableByEQPartsReplacing.TagNumber != finalMapPoint.TagNumber)
+                                {
+                                    waitCanPassPtPassableCancle = new CancellationTokenSource();
+                                    int _waitTimeout = TrafficControlCenter.TrafficControlParameters.Navigation.TimeoutWhenWaitPtPassableByEqPartReplacing;
+                                    LogInfoAsync($"{Agv.Name} 因等待的設備非終點設備， 開始等待倒數 {_waitTimeout}s,若 {EQPoint?.Graph.Display} 紙捲仍未完成更換則進行繞路");
+                                    TimeSpan ts = TimeSpan.FromSeconds(_waitTimeout);
+                                    waitCanPassPtPassableCancle.CancelAfter(ts);
+                                    _ = Task.Run(async () =>
+                                    {
+                                        try
+                                        {
+                                            Stopwatch sw = Stopwatch.StartNew();
+                                            while (!waitCanPassPtPassableCancle.IsCancellationRequested)
+                                            {
+                                                await Task.Delay(1000, waitCanPassPtPassableCancle.Token);
+                                                if (!NavigationPausing)
+                                                    return;
+                                                UpdateStateDisplayMessage(PauseNavigationReason + $"\r\n({sw.Elapsed.ToString(@"mm\:ss")}/{ts.ToString(@"mm\:ss")})");
+                                            }
+                                        }
+                                        catch (TaskCanceledException ex)
+                                        {
+
+                                        }
+                                        finally
+                                        {
+                                            DispatchCenter.OnPtPassableBecausePartsReplaceFinish -= EQFinishPartsReplacedHandler;
+
+                                            if (NavigationPausing)//取消等待的當下，導航還是暫停=>表示超時等待
+                                            {
+                                                LogInfoAsync($"{Agv.Name} Wait {currentNonPassableByEQPartsReplacing.TagNumber} 可通行已逾時({_waitTimeout}s),開始繞行!");
+                                                Agv.NavigationState.LastWaitingForPassableTimeoutPt = currentNonPassableByEQPartsReplacing;
+                                                NavigationResume(isResumeByWaitTimeout: true);
+                                                isChangePathAllowed = true;
+                                            }
+                                            else
+                                            {
+
+                                                //因為導航繼續而結束等待
+                                            }
+                                        }
+                                    });
+                                }
+                                string pauseMsg = $"等待設備[{EQPoint?.Graph.Display}]完成紙捲更換...\r\n(Wait [{EQPoint?.Graph.Display}] Paper roller replace finish...)";
+                                NavigationPause(isPauseWhenNavigating: false, pauseMsg);
+                                UpdateStateDisplayMessage(PauseNavigationReason);
+                                await CycleStopRequestAsync($"等待設備[{EQPoint?.Graph.Display}]完成紙捲更換");
+
+                                while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
+                                {
+                                    if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN)
+                                        throw new AGVStatusDownException();
+                                    await Task.Delay(100);
+                                }
+                                _previsousTrajectorySendToAGV.Clear();
+                                Agv.NavigationState.ResetNavigationPoints();
+                                await StaMap.UnRegistPointsOfAGVRegisted(Agv);
+                                if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN)
+                                    throw new AGVStatusDownException();
+
+                                while (IsPathContainPartsReplacingPt(nextPath, out currentNonPassableByEQPartsReplacing))
+                                {
+                                    if (isChangePathAllowed)
+                                        break;
+                                    await DispatchCenter.SyncTrafficStateFromAGVSystemInvoke();
+                                    await Task.Delay(1000);
+                                }
+                                NavigationResume(isResumeByWaitTimeout: isChangePathAllowed);
+
+                                continue;
+                            }
+
+                            await Task.Delay(100);
+                            noPathFoundsteadyStopWatch.Reset();
+
+                            if (!StaMap.RegistPoint(Agv.Name, trajectory.ToMapPoints(), out msg))
+                            {
+                                UpdateMoveStateMessage(msg);
+                                await CycleStopRequestAsync($"註冊點位失敗({msg})");
+                                await WaitAGVNotRunning();
+                                await StaMap.UnRegistPointsOfAGVRegisted(Agv);
+                                Agv.NavigationState.ResetNavigationPoints();
+                                _previsousTrajectorySendToAGV.Clear();
+                                searchStartPt = Agv.currentMapPoint;
+                                continue;
+                            }
+
+                            (TaskDownloadRequestResponse responseOfVehicle, _trajectoryResponse) = await _DispatchTaskToAGV(new clsTaskDownloadData
+                            {
+                                Action_Type = ACTION_TYPE.None,
+                                Task_Name = OrderData.TaskName,
+                                Destination = _finalMapPoint.TagNumber,
+                                Trajectory = _previsousTrajectorySendToAGV.ToArray(),
+                            });
+                            if (responseOfVehicle.ReturnCode != TASK_DOWNLOAD_RETURN_CODES.OK)
+                            {
+                                throw new AGVRejectTaskException(responseOfVehicle.ReturnCode);
+                            }
+                            if (DestineChanger != null && DestineChanger.IsCycleStopRaised)
+                            {
+                                DestineChanger.ReStart();
+                            }
+
+                            if (_trajectoryResponse.Any())
+                            {
+                                var nextPathB = _trajectoryResponse.ToMapPoints().ToList();
+                                int currentPtIndexOfVehicle = nextPathB.FindIndex(pt => pt.TagNumber == Agv.currentMapPoint.TagNumber);
+                                nextPathB = nextPathB.Skip(currentPtIndexOfVehicle).ToList();
+                                Agv.NavigationState.UpdateNavigationPoints(nextPathB);
+
+                            }
+
+                            var regDict = StaMap.RegistDictionary;
+                            bool isAGVStatusRun = isAgvAlreadyAtDestine || isVehicleNeedParkAtRackAndCurrentPointIsInfrontOfRack ? true : await WaitVehicleStatusRun();
+                            _seq += 1;
+                            _previsousTrajectorySendToAGV = _trajectoryResponse.ToList();
+                            MoveTaskEvent = new clsMoveTaskEvent(Agv, nextPath.GetTagCollection(), nextPath.ToList(), false);
+                            nextGoalTag = nextGoal.TagNumber;
+                            MapPoint lastGoal = nextGoal;
+                            lastGoalTag = nextGoalTag;
+                            try
+                            {
+                                lastGoal = nextPath[nextPath.Count - 2];
+                                lastGoalTag = lastGoal.TagNumber;
+                                isReachNearGoalContinue = true;
+                            }
+                            catch (Exception)
+                            {
+                                isReachNearGoalContinue = false;
+                            }
+                            searchStartPt = nextGoal;
+                            UpdateMoveStateMessage($"前往-{nextGoal.Graph.Display}");
+
                         }
-                        var regDict = StaMap.RegistDictionary;
-                        bool isAGVStatusRun = isAgvAlreadyAtDestine || isVehicleNeedParkAtRackAndCurrentPointIsInfrontOfRack ? true : await WaitVehicleStatusRun();
-                        _seq += 1;
-                        _previsousTrajectorySendToAGV = _trajectory.ToList();
-                        MoveTaskEvent = new clsMoveTaskEvent(Agv, nextPath.GetTagCollection(), nextPath.ToList(), false);
-                        int nextGoalTag = nextGoal.TagNumber;
-                        MapPoint lastGoal = nextGoal;
-                        int lastGoalTag = nextGoalTag;
-                        try
+                        finally
                         {
-                            lastGoal = nextPath[nextPath.Count - 2];
-                            lastGoalTag = lastGoal.TagNumber;
-                            isReachNearGoalContinue = true;
+                            try
+                            {
+                                DispatchCenter.pathDispatchLock.Release();
+                            }
+                            catch (Exception ex)
+                            {
+                                logger.Warn(ex);
+                            }
                         }
-                        catch (Exception)
-                        {
-                            isReachNearGoalContinue = false;
-                        }
-                        searchStartPt = nextGoal;
-                        UpdateMoveStateMessage($"前往-{nextGoal.Graph.Display}");
 
                         while (nextGoalTag != Agv.currentMapPoint.TagNumber)
                         {
@@ -667,11 +706,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             LogInfoAsync($"[Next Region is passable] Cycle Stop 且車輛已IDLE,路徑規劃起始點:{searchStartPt.Graph.Display}, 前往終點:{_finalMapPoint.Graph.Display}");
                             continue;
                         }
-                        _ = Task.Run(async () =>
-                        {
-                            UpdateMoveStateMessage($"抵達-{nextGoal.Graph.Display}");
-                            await Task.Delay(1000);
-                        });
 
                         bool _willRotationFirst(double nextForwardAngle, out double error)
                         {
@@ -1055,21 +1089,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             if (NextRegion == null)
                 return (false, null, null, true);
 
-            TryGetWaitingPointSelectStregy(NextRegion, RegionManager.GetInRegionVehiclesNames(NextRegion), out SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY WaitPointSelectStrategy);
-            if (WaitPointSelectStrategy == SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SAME_REGION)
+            TryGetWaitingPointSelectStregy(NextRegion, RegionManager.GetInRegionVehiclesNames(NextRegion).Where(name => name != Agv.Name).ToList(), out SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY WaitPointSelectStrategy);
+            this.WaitPointSelectStrategy = WaitPointSelectStrategy;
+            if (WaitPointSelectStrategy == SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT)
             {
-                this.WaitPointSelectStrategy = WaitPointSelectStrategy;
-                return (false, null, null, true);
-            }
 
-            if (WaitPointSelectStrategy == SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.FOLLOWING)
-            {
-                //NotifyServiceHelper.INFO($"通過區域-[{NextRegion.Name}]可跟車!");
-                return (false, null, null, true);
+                int tagOfWaitingForEntryRegion = _SelectTagOfWaitingPoint(NextRegion, WaitPointSelectStrategy);
+                MapPoint waitingPoint = StaMap.GetPointByTagNumber(tagOfWaitingForEntryRegion);
+                return (true, NextRegion, waitingPoint, false);
             }
-            int tagOfWaitingForEntryRegion = _SelectTagOfWaitingPoint(NextRegion, WaitPointSelectStrategy);
-            MapPoint waitingPoint = StaMap.GetPointByTagNumber(tagOfWaitingForEntryRegion);
-            return (true, NextRegion, waitingPoint, false);
+            return (false, null, null, true);
         }
 
         //summery this function 

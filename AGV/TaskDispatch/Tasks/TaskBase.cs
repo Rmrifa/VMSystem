@@ -477,6 +477,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             catch (Exception ex)
             {
+                _TaskCancelTokenSource.Cancel();
+                IsTaskCanceled = true;
+                this.Dispose();
                 logger?.Error(ex);
 
             }
@@ -698,7 +701,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
             logger.Trace($"Start wait AGV Not Running..Begin Status={Agv.main_state}.(Trigger by :{message})");
-            await Task.Delay(500);
+            await Task.Delay(100);
             while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
             {
                 if (stopwatch.Elapsed.Seconds > 3)

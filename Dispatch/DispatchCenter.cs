@@ -30,8 +30,9 @@ namespace VMSystem.Dispatch
             TO_GOAL_DIRECTLY,
             TO_POINT_INFRONT_OF_GOAL
         }
+
+        internal static SemaphoreSlim pathDispatchLock = new SemaphoreSlim(1, 1);
         internal static List<int> TagListOfWorkstationInPartsReplacing { get; private set; } = new List<int>();
-        private static SemaphoreSlim semaphore = new SemaphoreSlim(1, 1);
         internal static List<int> TagListOfInFrontOfPartsReplacingWorkstation = new List<int>();
         public static DeadLockMonitor TrafficDeadLockMonitor = new DeadLockMonitor();
         /// <summary>
@@ -69,14 +70,13 @@ namespace VMSystem.Dispatch
             bool _waitTrafficHandleSignalTimeout = true;
             try
             {
-                _waitTrafficHandleSignalTimeout = !await TrafficControlCenter._leaveWorkStaitonReqSemaphore.WaitAsync(TimeSpan.FromSeconds(2));
+                _waitTrafficHandleSignalTimeout = !await pathDispatchLock.WaitAsync(TimeSpan.FromSeconds(8));
                 if (_waitTrafficHandleSignalTimeout)
                 {
                     vehicle.CurrentRunningTask().UpdateStateDisplayMessage($"等待交管訊號逾時");
                     await Task.Delay(1000);
                     return null;
                 }
-                await semaphore.WaitAsync();
                 MapPoint finalMapPoint = goalPoint;
 
                 if (taskDto.IsHighestPriorityTask) //如果是超級訂單 先用策略1
@@ -116,16 +116,7 @@ namespace VMSystem.Dispatch
             }
             finally
             {
-                if (!_waitTrafficHandleSignalTimeout)
-                {
-                    _ = Task.Run(async () =>
-                    {
-                        await Task.Delay(200);
-                        TrafficControlCenter._leaveWorkStaitonReqSemaphore.Release();
-                    });
-                }
                 await Task.Delay(10);
-                semaphore.Release();
             }
         }
 
@@ -208,7 +199,6 @@ namespace VMSystem.Dispatch
                 var firstTrafficControlPt = _path.Skip(1).FirstOrDefault(pt => pt.IsTrafficCheckPoint);
                 if (firstTrafficControlPt != null)
                 {
-                    NotifyServiceHelper.INFO($"{vehicle.Name} Go to traffic check point [{firstTrafficControlPt.TagNumber}] now!");
                     int index = _path.IndexOf(firstTrafficControlPt); // 0,1,2,3,4
                     path = _path.Take(index + 1);
                 }
