@@ -286,15 +286,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                             dispatchCenterReturnPath = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, searchStartPt, _finalMapPoint, OrderData, Stage, goalSelectMethod, isNavigationLostTimeout));
                         }
-
-                        if (subStage == VehicleMovementStage.AvoidPath && !OtherAGV.Any(v => v.NavigationState.currentConflicToAGV == this.Agv))
-                        {
-                            subStage = Stage;
-                            _finalMapPoint = this.finalMapPoint;
-                        }
-
                         if (dispatchCenterReturnPath == null || !dispatchCenterReturnPath.Any())
                         {
+
+                            if (subStage == VehicleMovementStage.AvoidPath)
+                            {
+                                //避讓但是無路可走
+                                Agv.NavigationState.AvoidActionState.AvoidFailFlag = true;
+                                Agv.NavigationState.IsWaitingConflicSolve = false;
+                                subStage = Stage;
+                                continue;
+                            }
                             try
                             {
                                 if (OrderData.isVehicleAssignedChanged && IsTaskCanceled)
@@ -344,11 +346,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     await Task.Delay(1000);
                                 }
 
+
                                 if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
                                 {
                                     pathConflicStopWatch.Stop();
                                     pathConflicStopWatch.Reset();
-
+                                    Agv.NavigationState.AvoidActionState.AvoidFailFlag = false;
                                     Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
                                     Agv.NavigationState.IsWaitingConflicSolve = false;
 
@@ -449,6 +452,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             if (trajectory.Length == 0)
                             {
                                 searchStartPt = Agv.currentMapPoint;
+
                                 continue;
                             }
 
@@ -721,6 +725,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         searchStartPt = Agv.currentMapPoint;
                         _previsousTrajectorySendToAGV.Clear();
                         await StaMap.UnRegistPointsOfAGVRegisted(Agv);
+                        Agv.NavigationState.ResetNavigationPoints();
                         continue;
                     }
                     catch (TaskCanceledException ex)

@@ -81,7 +81,7 @@ namespace VMSystem.Dispatch
                             if (_secondVehicle != null)
                             {
                                 _firstWaitingVehicle.NavigationState.IsConflicSolving = _secondVehicle.NavigationState.IsConflicSolving = true;
-                                IAGV yieldVehicle = await DeadLockSolve(new List<IAGV>() { _firstWaitingVehicle, _secondVehicle });
+                                IAGV? yieldVehicle = await DeadLockSolve(new List<IAGV>() { _firstWaitingVehicle, _secondVehicle });
                                 if (yieldVehicle == null)
                                     _firstWaitingVehicle.NavigationState.IsConflicSolving = _secondVehicle.NavigationState.IsConflicSolving = false;
                                 break;
@@ -144,7 +144,7 @@ namespace VMSystem.Dispatch
             //return vehicle.NavigationState.IsWaitingConflicSolve && !vehicle.NavigationState.IsConflicSolving;
         }
 
-        private async Task<IAGV> DeadLockSolve(IEnumerable<IAGV> DeadLockVehicles)
+        private async Task<IAGV?> DeadLockSolve(IEnumerable<IAGV> DeadLockVehicles)
         {
             PrioritySolverResult solverResult = null;
             try
@@ -170,10 +170,10 @@ namespace VMSystem.Dispatch
                 var toAvoidVehicle = await lowPriorityWork.StartSolve();
                 if (toAvoidVehicle == null && !solverResult.IsAvoidUseParkablePort)
                 {
+                    NotifyServiceHelper.WARNING($"原避讓車-{solverResult.lowPriorityVehicle?.Name} 避讓失敗，轉為 {solverResult.highPriorityVehicle?.Name} 避讓");
                     lowPriorityWork = new clsLowPriorityVehicleMove(solverResult.highPriorityVehicle, solverResult.lowPriorityVehicle);
                     toAvoidVehicle = await lowPriorityWork.StartSolve();
                 }
-                await Task.Delay(200);
                 return toAvoidVehicle;
             }
             finally

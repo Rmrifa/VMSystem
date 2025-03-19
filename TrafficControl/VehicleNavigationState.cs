@@ -475,6 +475,7 @@ namespace VMSystem.TrafficControl
         public ConcurrentDictionary<int, MapPoint> CannotReachHistoryPoints { get; set; } = new();
         public double StopAngle { get; set; } = 0;
         public bool IsParkToWIPButNoPathToGo { get; internal set; }
+        public bool AvoidFailFlag { get; internal set; }
 
         internal void Reset()
         {

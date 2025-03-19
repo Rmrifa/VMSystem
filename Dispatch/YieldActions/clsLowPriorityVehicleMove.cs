@@ -23,7 +23,7 @@ namespace VMSystem.Dispatch.YieldActions
 
         public virtual async Task<IAGV> StartSolve()
         {
-            MapPoint StopMapPoint = DetermineStopMapPoint(out IEnumerable<MapPoint> pathToStopPoint);
+            MapPoint StopMapPoint = await DetermineStopMapPoint();
 
             if (StopMapPoint == null)
             {
@@ -45,8 +45,9 @@ namespace VMSystem.Dispatch.YieldActions
             throw new NotImplementedException();
         }
 
-        internal MapPoint DetermineStopMapPoint(out IEnumerable<MapPoint> pathToStopPoint)
+        internal async Task<MapPoint> DetermineStopMapPoint()
         {
+            IEnumerable<MapPoint> pathToStopPoint;
             try
             {
                 if (_LowProrityVehicle.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING ||
@@ -103,7 +104,7 @@ namespace VMSystem.Dispatch.YieldActions
                         var pathSegment = reversedPathOfHPVOptPath.Skip(i).Take(2).ToArray();
                         if (pathSegment.Count() == 2)
                         {
-                            var result = StaMap.TryRemovePathDynamic(pathSegment[0], pathSegment[1]).GetAwaiter().GetResult();
+                            var result = await StaMap.TryRemovePathDynamic(pathSegment[0], pathSegment[1]);
                             if (result.confirmed)
                                 tempClosedPathList.Add(result.path);
                         }
@@ -114,13 +115,25 @@ namespace VMSystem.Dispatch.YieldActions
                         var pathSegment = pathPredictOfLPV.Skip(i).Take(2).ToArray();
                         if (pathSegment.Count() == 2)
                         {
-                            var result = StaMap.TryRemovePathDynamic(pathSegment[0], pathSegment[1]).GetAwaiter().GetResult();
+                            var result = await StaMap.TryRemovePathDynamic(pathSegment[0], pathSegment[1]);
                             if (result.confirmed)
                                 tempClosedPathList.Add(result.path);
                         }
                     }
 
-                    IEnumerable<IEnumerable<MapPoint>> pathes = canStopPointCandicates.Select(pt => GetPathToStopPoint(pt)).ToList();
+                    List<Task<List<MapPoint>>> PathGenTasks = new List<Task<List<MapPoint>>>();
+                    canStopPointCandicates.ForEach(pt =>
+                    {
+                        PathGenTasks.Add(Task.Factory.StartNew(() =>
+                        {
+                            var pathReuslt = GetPathToStopPoint(pt);
+                            return pathReuslt != null ? pathReuslt.ToList() : new List<MapPoint>();
+                        }));
+                    });
+
+                    Task.WaitAll(PathGenTasks.ToArray());
+
+                    List<List<MapPoint>> pathes = PathGenTasks.Select(tk => tk.Result).Where(path => path.Any()).ToList();
 
                     //復原
                     foreach (var _closedPath in tempClosedPathList)
