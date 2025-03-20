@@ -584,12 +584,12 @@ namespace VMSystem
             }
             return tags;
         }
-        private static SemaphoreSlim removePathSemaphoreSlim = new SemaphoreSlim(1, 1);
+        private static SemaphoreSlim pathDynamicEditSemaphoreSlim = new SemaphoreSlim(1, 1);
         internal static async Task<(bool confirmed, MapPath path)> TryRemovePathDynamic(MapPoint fromPt, MapPoint toPt)
         {
             try
             {
-                await removePathSemaphoreSlim.WaitAsync();
+                await pathDynamicEditSemaphoreSlim.WaitAsync();
                 string pathID = $"{GetIndexOfPoint(fromPt)}_{GetIndexOfPoint(toPt)}";
                 var path = Map.Segments.FirstOrDefault(_path => _path.PathID == pathID);
                 if (path == null)
@@ -604,15 +604,16 @@ namespace VMSystem
             }
             finally
             {
-                removePathSemaphoreSlim.Release();
+                pathDynamicEditSemaphoreSlim.Release();
 
             }
         }
 
-        internal static bool AddPathDynamic(MapPath path)
+        internal static async Task<bool> AddPathDynamic(MapPath path)
         {
             try
             {
+                await pathDynamicEditSemaphoreSlim.WaitAsync();
                 var existPath = Map.Segments.FirstOrDefault(_path => _path.PathID == path.PathID);
                 if (existPath != null)
                     Map.Segments.Remove(existPath);
@@ -622,6 +623,10 @@ namespace VMSystem
             catch (Exception ex)
             {
                 return false;
+            }
+            finally
+            {
+                pathDynamicEditSemaphoreSlim.Release();
             }
         }
 

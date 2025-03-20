@@ -230,13 +230,15 @@ namespace VMSystem.Dispatch
             var stored = TempRemovedMapPathes.FirstOrDefault(store => store.Item1 == waitingVehicle);
             if (stored == null)
                 return;
-
-            MapPath pathToResotre = stored.Item2;
-            if (StaMap.AddPathDynamic(pathToResotre))
+            _ = Task.Factory.StartNew(async () =>
             {
-                TempRemovedMapPathes.Remove(stored);
-                NotifyServiceHelper.SUCCESS($"{waitingVehicle.Name} 與在設備中的車輛解除互相等待! 重新開啟路徑(ID= {pathToResotre.PathID})");
-            }
+                MapPath pathToResotre = stored.Item2;
+                if (await StaMap.AddPathDynamic(pathToResotre))
+                {
+                    TempRemovedMapPathes.Remove(stored);
+                    NotifyServiceHelper.SUCCESS($"{waitingVehicle.Name} 與在設備中的車輛解除互相等待! 重新開啟路徑(ID= {pathToResotre.PathID})");
+                }
+            });
         }
 
         internal static MapPoint GetParkableStationOfCurrentRegion(IAGV agvToPark)

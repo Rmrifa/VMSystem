@@ -58,6 +58,8 @@ namespace VMSystem.Dispatch
 
         public static void StartVehiclesQueueingOrderMonitor()
         {
+            if (!TrafficControlCenter.TrafficControlParameters.Experimental.OrderTransfer.TransferQueueingOrderOfAGV)
+                return;
             queueingOrderMonitor.StartMonitoring();
         }
         public static void StopVehiclesQueueingOrderMonitor()

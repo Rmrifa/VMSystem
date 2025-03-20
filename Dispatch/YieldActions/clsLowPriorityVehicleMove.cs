@@ -72,7 +72,7 @@ namespace VMSystem.Dispatch.YieldActions
                 MapPoint pointOfLPV = currentTaskOfLPV.AGVCurrentMapPoint;
                 MapPoint pointOfHPV = currentTaskOfHPV.AGVCurrentMapPoint;
                 List<MapPoint> cannotStopPoints = new List<MapPoint>();
-
+                List<MapPath> tempClosedPathList = new List<MapPath>();
                 try
                 {
                     var constrainsOfHPVPath = StaMap.Map.Points.Values.Where(pt => !pt.Enable).ToList();
@@ -97,7 +97,6 @@ namespace VMSystem.Dispatch.YieldActions
                     //先動態關閉高優先權預計路線的反向路徑
                     var reversedPathOfHPVOptPath = pathPredictOfHPV.Reverse().ToList();
 
-                    List<MapPath> tempClosedPathList = new List<MapPath>();
 
                     for (int i = 0; i < reversedPathOfHPVOptPath.Count; i++)
                     {
@@ -135,11 +134,6 @@ namespace VMSystem.Dispatch.YieldActions
 
                     List<List<MapPoint>> pathes = PathGenTasks.Select(tk => tk.Result).Where(path => path.Any()).ToList();
 
-                    //復原
-                    foreach (var _closedPath in tempClosedPathList)
-                    {
-                        StaMap.AddPathDynamic(_closedPath);
-                    }
 
                     if (pathes.All(path => path == null))
                     {
@@ -219,6 +213,14 @@ namespace VMSystem.Dispatch.YieldActions
                     //_LowProrityVehicle = _oriHPV;
                     //_HightPriorityVehicle = _oriLPV;
                     //return DetermineStopMapPoint(out pathToStopPoint);
+                }
+                finally
+                {
+                    //復原
+                    foreach (var _closedPath in tempClosedPathList)
+                    {
+                        await StaMap.AddPathDynamic(_closedPath);
+                    }
                 }
 
                 List<MapPoint> _GetConstrainsOfHPVFuturePath()

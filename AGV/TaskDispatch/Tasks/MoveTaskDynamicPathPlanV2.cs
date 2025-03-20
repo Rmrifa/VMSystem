@@ -296,6 +296,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 Agv.NavigationState.AvoidActionState.AvoidFailFlag = true;
                                 Agv.NavigationState.IsWaitingConflicSolve = false;
                                 subStage = Stage;
+                                await CycleStopRequestAsync();
+                                await WaitAGVNotRunning();
+                                _previsousTrajectorySendToAGV.Clear();
+                                searchStartPt = Agv.currentMapPoint;
+                                _finalMapPoint = finalMapPoint;
                                 continue;
                             }
                             try
@@ -409,7 +414,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
 
                             SecondaryPathSearching = false;
-                            RestoreClosedPathes();
+                            await RestoreClosedPathes();
                             if (subStage != VehicleMovementStage.AvoidPath && subStage != VehicleMovementStage.AvoidPath_Park)
                                 Agv.NavigationState.AvoidActionState.Reset();
                             Agv.NavigationState.IsWaitingConflicSolve = false;
@@ -702,7 +707,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     {
                         noPathFoundsteadyStopWatch.Start();
                         UpdateStateDisplayMessage($"No Path Found..Analyzing...");
-                        RestoreClosedPathes();
+                        await RestoreClosedPathes();
                         Agv.NavigationState.currentConflicToAGV = OtherAGV.FirstOrDefault(agv => agv.NavigationState.currentConflicToAGV?.Name == Agv.Name);
                         GetVehicleBlockedPath(_finalMapPoint, out IAGV? conflicVehicle);
                         Agv.NavigationState.currentConflicToAGV = conflicVehicle;
@@ -807,7 +812,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 DispatchCenter.OnPtPassableBecausePartsReplaceFinish -= EQFinishPartsReplacedHandler;
                 StaMap.OnPointsDisabled -= HandlePointsChangeToDisabled;
                 Agv.NavigationState.StateReset();
-                RestoreClosedPathes();
+                await RestoreClosedPathes();
                 InvokeTaskDoneEvent();
             }
 
@@ -933,13 +938,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             await SendTaskToAGV(finalMapPoint);
         }
 
-        private bool RestoreClosedPathes()
+        private async Task<bool> RestoreClosedPathes()
         {
             if (tempClosePathList.Any())
             {
                 foreach (var path in tempClosePathList)
                 {
-                    StaMap.AddPathDynamic(path);
+                    await StaMap.AddPathDynamic(path);
                 }
                 tempClosePathList.Clear();
                 return true;
@@ -953,7 +958,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             if (Agv.NavigationState.CurrentConflicRegion == null)
             {
-                RestoreClosedPathes();
+                await RestoreClosedPathes();
                 return false;
             }
             var startPtOfPathClose = Agv.NavigationState.CurrentConflicRegion.StartPoint;
