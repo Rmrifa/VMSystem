@@ -82,7 +82,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     if (isIDReadFail)
                     {
                         cstIdReadState = ID_READ_STATE.Failure;
-                        newInstallID = isTrayTypeCargo ? await AGVSConfigulator.GetTrayUnknownFlowID() : await AGVSConfigulator.GetRackUnknownFlowID();
+                        string agvCstIDReadVal = Agv.states.CSTID == null || !Agv.states.CSTID.Any() ? "" : Agv.states.CSTID[0];
+                        bool isAgvHasVirtualID = agvCstIDReadVal.ToLower().Contains("un");
+                        if (isAgvHasVirtualID)
+                            newInstallID = agvCstIDReadVal;
+                        else
+                            newInstallID = isTrayTypeCargo ? await AGVSConfigulator.GetTrayUnknownFlowID() : await AGVSConfigulator.GetRackUnknownFlowID();
                     }
                     else // misbatch
                     {

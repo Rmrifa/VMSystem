@@ -181,11 +181,15 @@ namespace VMSystem.Controllers
 
         //api/VmsManager/OnlineMode
         [HttpGet("CarrierVirtualID")]
-        public async Task<IActionResult> GetCarrierVirtualID(string AGVName, AGV_TYPE Model = AGV_TYPE.Any)
+        public async Task<IActionResult> GetCarrierVirtualID(string AGVName, AGV_TYPE Model = AGV_TYPE.Any, CST_TYPE CstType = CST_TYPE.Tray)
         {
             if (VMSManager.GetAGVByName(AGVName, out var agv))
             {
                 var virtual_id = $"UN{DateTime.Now.ToString("yyMMddHHmmssfff")}";
+                if (CstType == CST_TYPE.Tray)
+                    virtual_id = await AGVSConfigulator.GetTrayUnknownFlowID();
+                else if (CstType == CST_TYPE.Rack)
+                    virtual_id = await AGVSConfigulator.GetRackUnknownFlowID();
                 return Ok(new clsCarrierVirtualIDResponseWebAPI
                 {
                     TimeStamp = DateTime.Now,

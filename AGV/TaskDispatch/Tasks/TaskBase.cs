@@ -635,7 +635,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         else
                         {
                             result.continuetask = false;
-                            bool isIDReadFail = Agv.states.CSTID == null || !Agv.states.CSTID.Any() || Agv.states.CSTID[0].ToLower() == "error" || Agv.states.CSTID[0].ToLower() == "trayunknow";
+                            string agvCstIDReadVal = Agv.states.CSTID == null || !Agv.states.CSTID.Any() ? "" : Agv.states.CSTID[0];
+                            List<string> readFailKeywords = new List<string> { "error", "trayunknow", "un" };
+                            bool isIDReadFail = readFailKeywords.Any(keyword => agvCstIDReadVal.ToLower().Contains(keyword));
                             result.alarmCode = isIDReadFail ? ALARMS.UNLOAD_BUT_CARGO_ID_READ_FAIL : ALARMS.UNLOAD_BUT_CARGO_ID_NOT_MATCHED;
                         }
                     }
