@@ -936,7 +936,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             await StartNavigation(finalMapPoint);
         }
 
-        private async Task<bool> RestoreClosedPathes()
+        protected async Task<bool> RestoreClosedPathes()
         {
             if (tempClosePathList.Any())
             {
@@ -952,7 +952,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
 
         private List<MapPath> tempClosePathList = new List<MapPath>();
-        private async Task<bool> DynamicClosePath()
+        protected async Task<bool> DynamicClosePath()
         {
             if (Agv.NavigationState.CurrentConflicRegion == null)
             {

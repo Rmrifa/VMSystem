@@ -68,7 +68,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 bool _isReturnDestineIsSearchStartPt = dispatchCenterReturnPath != null && dispatchCenterReturnPath.Count() == 1 &&
                                                                        dispatchCenterReturnPath.Last().TagNumber == searchStartPt.TagNumber;
                                 bool _isAGVCurrentPtIsDestine = Agv.currentMapPoint.TagNumber == finalMapPoint.TagNumber;
-                                if (dispatchCenterReturnPath == null|| (!_isAGVCurrentPtIsDestine && _isReturnDestineIsSearchStartPt))
+                                if (dispatchCenterReturnPath == null || (!_isAGVCurrentPtIsDestine && _isReturnDestineIsSearchStartPt))
                                 {
 
                                     if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
@@ -96,12 +96,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             catch (NoPathForNavigatorException ex)
                             {
                             }
+                            catch (RotatingOnSpinForbidPtException ex)
+                            {
+                                await DynamicClosePath();
+                            }
                             finally
                             {
                                 try
                                 {
                                     DispatchCenter.pathDispatchLock.Release();
-
                                 }
                                 catch (Exception ex)
                                 {
@@ -155,7 +158,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         case NAVIGATION_STATE.DispatchTaskToVehicleProcess:
                             try
                             {
-
+                                await RestoreClosedPathes();
                                 noPathGetTimer.Reset();
                                 if (!StaMap.RegistPoint(Agv.Name, dispatchCenterReturnPath, out string msg))
                                 {
@@ -318,7 +321,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             catch (Exception ex)
             {
-
+                throw;
             }
             finally
             {
