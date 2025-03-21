@@ -80,7 +80,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         bool CycleStopByWaitingRegionIsEnterable = false;
         bool SecondaryPathSearching = false;
         bool SecondaryPathFound = false;
-        private async Task SendTaskToAGV(MapPoint _finalMapPoint)
+        protected virtual async Task StartNavigation(MapPoint _finalMapPoint)
         {
             LogInfoAsync($"Start SendTaskToAGV .{Agv.Name}-.Destine Goal={_finalMapPoint.TagNumber}");
             await StaMap.UnRegistPointsOfAGVRegisted(Agv);
@@ -109,8 +109,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     }
                 });
             }
-            ;
-
 
             try
             {
@@ -935,7 +933,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             finalMapPoint = this.OrderData.GetFinalMapPoint(this.Agv, this.Stage);
             DestineTag = finalMapPoint.TagNumber;
-            await SendTaskToAGV(finalMapPoint);
+            await StartNavigation(finalMapPoint);
         }
 
         private async Task<bool> RestoreClosedPathes()
@@ -1112,7 +1110,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
         }
 
-        private async Task<(bool, MapRegion nextRegion, MapPoint WaitingPoint, bool isGoWaitPointByNormalSegmentTravaling)> GetNextRegionWaitingPoint(List<MapRegion> regions)
+        protected async Task<(bool, MapRegion nextRegion, MapPoint WaitingPoint, bool isGoWaitPointByNormalSegmentTravaling)> GetNextRegionWaitingPoint(List<MapRegion> regions)
         {
 
             List<MapRegion> regionsFiltered = regions.Where(reg => reg.RegionType != MapRegion.MAP_REGION_TYPE.UNKNOWN && reg.Name != Agv.currentMapPoint.GetRegion()?.Name).ToList();
@@ -1236,7 +1234,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
         }
 
-        private bool IsPathPassMuiltRegions(MapPoint startMapPoint, MapPoint finalMapPoint, out List<MapRegion> regions, out MapRegion NextRegion)
+        protected bool IsPathPassMuiltRegions(MapPoint startMapPoint, MapPoint finalMapPoint, out List<MapRegion> regions, out MapRegion NextRegion)
         {
             NextRegion = null;
             MapRegion currentRegion = Agv.currentMapPoint.GetRegion();
@@ -1259,7 +1257,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
         }
 
-        private bool IsTaskAborted()
+        protected bool IsTaskAborted()
         {
             return (IsTaskCanceled || Agv.online_state == clsEnums.ONLINE_STATE.OFFLINE || Agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING || Agv.main_state == clsEnums.MAIN_STATUS.DOWN);
         }

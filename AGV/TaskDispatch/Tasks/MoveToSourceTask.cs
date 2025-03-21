@@ -8,7 +8,7 @@ using AGVSystemCommonNet6.Microservices.ResponseModel;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
-    public class MoveToSourceTask : MoveTaskDynamicPathPlanV2
+    public class MoveToSourceTask : MoveTaskDynamicPathPlanV3
     {
         public MoveToSourceTask()
         {

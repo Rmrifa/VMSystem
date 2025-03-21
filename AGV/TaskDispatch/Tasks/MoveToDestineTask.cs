@@ -11,7 +11,7 @@ using VMSystem.AGV.TaskDispatch.OrderHandler.DestineChangeWokers;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
-    public class MoveToDestineTask : MoveTaskDynamicPathPlanV2
+    public class MoveToDestineTask : MoveTaskDynamicPathPlanV3
     {
         public MoveToDestineTask() : base()
         {

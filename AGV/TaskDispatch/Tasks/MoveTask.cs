@@ -24,6 +24,23 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 {
     public abstract class MoveTask : TaskBase
     {
+        public enum NAVIGATION_STATE
+        {
+            Pendding,
+            Start,
+            GetPath,
+            GoPassibleRegionWaitingPoint,
+            DispatchTaskToVehicleProcess,
+            WaitingVehicleArriveDestine,
+            WaitingVehicleArriveRegionWaitingPoint,
+            WaitingVehicleArriveAvoidPoint,
+            CycleStopReplan,
+            Avoid,
+            Completed
+        }
+
+        public NAVIGATION_STATE CurrentNavigationState { get; protected set; } = NAVIGATION_STATE.Pendding;
+
         public MoveTask() : base() { }
         protected MoveTask(IAGV Agv, clsTaskDto orderData) : base(Agv, orderData)
         {
@@ -32,6 +49,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
         }
         public List<List<MapPoint>> TaskSequenceList { get; private set; } = new List<List<MapPoint>>();
+
 
         /// <summary>
         /// 交管檢查點集合
