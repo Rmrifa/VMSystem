@@ -11,6 +11,11 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
                 return null;
 
             IAGV logProrityAGV = deadlockedVehicles.First(v => v.Name != highProrityAGV.Name);
+
+            if (logProrityAGV.NavigationState.AvoidActionState.AvoidFailFlag)
+            {
+                return null;
+            }
             return new PrioritySolverResult
             {
                 highPriorityVehicle = highProrityAGV,

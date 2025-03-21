@@ -132,6 +132,11 @@ namespace VMSystem.Dispatch.YieldActions
 
                     Task.WaitAll(PathGenTasks.ToArray());
 
+                    //復原
+                    foreach (var _closedPath in tempClosedPathList)
+                    {
+                        await StaMap.AddPathDynamic(_closedPath);
+                    }
                     List<List<MapPoint>> pathes = PathGenTasks.Select(tk => tk.Result).Where(path => path.Any()).ToList();
 
 
@@ -216,11 +221,6 @@ namespace VMSystem.Dispatch.YieldActions
                 }
                 finally
                 {
-                    //復原
-                    foreach (var _closedPath in tempClosedPathList)
-                    {
-                        await StaMap.AddPathDynamic(_closedPath);
-                    }
                 }
 
                 List<MapPoint> _GetConstrainsOfHPVFuturePath()

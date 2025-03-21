@@ -13,6 +13,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 {
     public class MoveTaskDynamicPathPlanV3 : MoveTaskDynamicPathPlanV2
     {
+        MapPoint nextWaitingRegionPassablePoint;
+
         public MoveTaskDynamicPathPlanV3()
         {
         }
@@ -67,9 +69,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 bool _isReturnDestineIsSearchStartPt = dispatchCenterReturnPath != null && dispatchCenterReturnPath.Count() == 1 &&
                                                                        dispatchCenterReturnPath.Last().TagNumber == searchStartPt.TagNumber;
-                                bool _isAGVCurrentPtIsDestine = Agv.currentMapPoint.TagNumber == finalMapPoint.TagNumber;
+
+                                bool _isAGVCurrentPtIsDestine = _IsArriveFinalDestine(Agv.currentMapPoint.TagNumber);
+
                                 if (dispatchCenterReturnPath == null || (!_isAGVCurrentPtIsDestine && _isReturnDestineIsSearchStartPt))
                                 {
+                                    if (subStage == VehicleMovementStage.AvoidPath)
+                                        Agv.NavigationState.AvoidActionState.AvoidFailFlag = true;
 
                                     if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
                                     {
@@ -87,14 +93,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             Agv.NavigationState.IsWaitingConflicSolve = true;
 
                                     }
-
-
                                 }
                                 else
                                     CurrentNavigationState = NAVIGATION_STATE.GoPassibleRegionWaitingPoint;
                             }
                             catch (NoPathForNavigatorException ex)
                             {
+                                await RestoreClosedPathes();
                             }
                             catch (RotatingOnSpinForbidPtException ex)
                             {
@@ -139,10 +144,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                             else
                             {
-                                (bool conofirmed, MapRegion nextRegion, MapPoint waitingPoint, bool isGoWaitPointByNormalTravaling) = await GetNextRegionWaitingPoint(regions);
+                                (bool conofirmed, MapRegion nextRegion, nextWaitingRegionPassablePoint, bool isGoWaitPointByNormalTravaling) = await GetNextRegionWaitingPoint(regions);
                                 if (conofirmed)
                                 {
-                                    tempDestine = waitingPoint;
+                                    tempDestine = nextWaitingRegionPassablePoint;
                                     subStage = VehicleMovementStage.Traveling_To_Region_Wait_Point;
                                     Agv.NavigationState.RegionControlState.NextToGoRegion = nextRegion;
                                     searchStartPt = await ReplanWork("前往區域等待點");
@@ -168,7 +173,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
 
                                 var newTraj = PathFinder.GetTrajectory(dispatchCenterReturnPath.ToList());
-
+                                if (IsNewPathBeenSendPreviouse(_previsousTrajectorySendToAGV, newTraj))
+                                {
+                                    CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveDestine;
+                                    break;
+                                }
                                 if (IsNewPathRollBackToLastPath(_previsousTrajectorySendToAGV, newTraj))
                                 {
                                     searchStartPt = await ReplanWork($"Path Reverse.");
@@ -198,16 +207,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     Agv.NavigationState.UpdateNavigationPoints(nextPathB);
                                 }
                                 Agv.NavigationState.IsWaitingConflicSolve = false;
-                                if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
-                                    CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveRegionWaitingPoint;
-                                else if (subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
-                                {
-                                    Agv.NavigationState.currentConflicToAGV = null;
-                                    CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveAvoidPoint;
-                                    waitReachAvoidPtTimer.Restart();
-                                }
-                                else
-                                    CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveDestine;
+
+                                CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveDestine;
+                                break;
+                            }
+                            catch (PathNotDefinedException ex)
+                            {
+                                await ReplanWork(ex.Message);
+                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                 break;
                             }
                             finally
@@ -222,39 +229,26 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                         case NAVIGATION_STATE.WaitingVehicleArriveDestine:
 
+                            NAVIGATION_STATE nextNavigationState = GetNextNavigationStateWhenWaitingVehicleArriveDestine(subStage);
+
                             bool _IsArriveFinalDesine = Agv.currentMapPoint.TagNumber == finalMapPoint.TagNumber;
                             bool _IsTempDestineIsFinalGoal = Agv.currentMapPoint.TagNumber == _previsousTrajectorySendToAGV.Last().Point_ID;
-
-                            if (_IsArriveFinalDesine)
+                            if (nextNavigationState == NAVIGATION_STATE.Completed)
                             {
                                 await WaitAGVNotRunning();
-                                CurrentNavigationState = NAVIGATION_STATE.Completed;
-                            }
-                            else
-                            {
-
-                                if (_IsTempDestineIsFinalGoal)
+                                if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
                                 {
-                                    CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                    CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveRegionWaitingPoint;
                                     break;
                                 }
-
-                                int previousTagOfTempDestine = -1;
-                                if (_previsousTrajectorySendToAGV.Any() && _previsousTrajectorySendToAGV.Count >= 2)
+                                if (subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
                                 {
-                                    previousTagOfTempDestine = _previsousTrajectorySendToAGV[_previsousTrajectorySendToAGV.Count - 2].Point_ID;
-                                    bool _IsArrivedGetPathAblePt = previousTagOfTempDestine == Agv.currentMapPoint.TagNumber;
-                                    bool _IsWillGoToFinalDestine = _previsousTrajectorySendToAGV.Last().Point_ID == finalMapPoint.TagNumber;
-                                    if (_IsArrivedGetPathAblePt && !_IsWillGoToFinalDestine)
-                                    {
-                                        searchStartPt = _previsousTrajectorySendToAGV.ToMapPoints().Last();
-                                        CurrentNavigationState = NAVIGATION_STATE.GetPath;
-                                        break;
-
-                                    }
+                                    CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveAvoidPoint;
+                                    break;
                                 }
                             }
-
+                            searchStartPt = _previsousTrajectorySendToAGV.ToMapPoints().Last();
+                            CurrentNavigationState = nextNavigationState;
                             //throw new TaskCanceledException();
                             break;
                         case NAVIGATION_STATE.WaitingVehicleArriveAvoidPoint:
@@ -340,6 +334,71 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             //return base.StartNavigation(_finalMapPoint);
         }
 
+        private bool _IsArriveFinalDestine(int refTag)
+        {
+            if (subStage == Stage)
+                return refTag == finalMapPoint.TagNumber;
+            else if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
+                return refTag == nextWaitingRegionPassablePoint.TagNumber;
+            else if (subStage == VehicleMovementStage.AvoidPath)
+                return refTag == Agv.NavigationState.AvoidActionState.AvoidPt.TagNumber;
+            else if (subStage == VehicleMovementStage.AvoidPath_Park)
+                return refTag == Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine.TagNumber;
+            else
+                return false;
+        }
+        private NAVIGATION_STATE GetNextNavigationStateWhenWaitingVehicleArriveDestine(VehicleMovementStage subStage)
+        {
+
+
+            bool _IsTempDestineIsFinalGoal = Agv.currentMapPoint.TagNumber == _previsousTrajectorySendToAGV.Last().Point_ID;
+
+            if (_IsArriveFinalDestine(Agv.currentMapPoint.TagNumber))
+            {
+                return NAVIGATION_STATE.Completed;
+            }
+            else
+            {
+
+                if (_IsTempDestineIsFinalGoal)
+                    return NAVIGATION_STATE.GetPath;
+
+
+                int previousTagOfTempDestine = -1;
+                if (_previsousTrajectorySendToAGV.Any() && _previsousTrajectorySendToAGV.Count >= 2)
+                {
+                    previousTagOfTempDestine = _previsousTrajectorySendToAGV[_previsousTrajectorySendToAGV.Count - 2].Point_ID;
+                    bool _IsArrivedGetPathAblePt = previousTagOfTempDestine == Agv.currentMapPoint.TagNumber;
+                    bool _IsWillGoToFinalDestine = _IsArriveFinalDestine(_previsousTrajectorySendToAGV.Last().Point_ID);
+                    if (_IsArrivedGetPathAblePt && !_IsWillGoToFinalDestine)
+                        return NAVIGATION_STATE.GetPath;
+                    return NAVIGATION_STATE.WaitingVehicleArriveDestine;
+                }
+                else
+                    return NAVIGATION_STATE.WaitingVehicleArriveDestine;
+            }
+        }
+
+        private bool IsNewPathBeenSendPreviouse(IEnumerable<clsMapPoint> previsousTrajectorySendToAGV, IEnumerable<clsMapPoint> newTraj)
+        {
+            if (!previsousTrajectorySendToAGV.Any() || previsousTrajectorySendToAGV.Count() < 2)
+                return false;
+
+            if (!newTraj.Any() || newTraj.Count() < 2)
+                return false;
+            int lasetTrajCount = previsousTrajectorySendToAGV.Count();
+            int newTragCount = newTraj.Count();
+
+            if (lasetTrajCount != newTragCount)
+                return false;
+
+            for (int i = 0; i < newTragCount; i++)
+            {
+                if (previsousTrajectorySendToAGV.ToList()[i].Point_ID != newTraj.ToList()[i].Point_ID)
+                    return false;
+            }
+            return true;
+        }
         private bool IsNewPathRollBackToLastPath(IEnumerable<clsMapPoint> previsousTrajectorySendToAGV, IEnumerable<clsMapPoint> newTraj)
         {
             if (!previsousTrajectorySendToAGV.Any() || previsousTrajectorySendToAGV.Count() < 2)

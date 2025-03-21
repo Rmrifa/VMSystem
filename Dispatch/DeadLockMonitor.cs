@@ -171,6 +171,8 @@ namespace VMSystem.Dispatch
                 if (toAvoidVehicle == null && !solverResult.IsAvoidUseParkablePort)
                 {
                     NotifyServiceHelper.WARNING($"原避讓車-{solverResult.lowPriorityVehicle?.Name} 避讓失敗，轉為 {solverResult.highPriorityVehicle?.Name} 避讓");
+                    solverResult.lowPriorityVehicle.NavigationState.AvoidActionState.AvoidFailFlag = true;
+                    solverResult.highPriorityVehicle.NavigationState.AvoidActionState.AvoidFailFlag = false;
                     lowPriorityWork = new clsLowPriorityVehicleMove(solverResult.highPriorityVehicle, solverResult.lowPriorityVehicle);
                     toAvoidVehicle = await lowPriorityWork.StartSolve();
                 }
