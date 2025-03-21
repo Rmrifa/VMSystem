@@ -39,7 +39,19 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             Completed
         }
 
-        public NAVIGATION_STATE CurrentNavigationState { get; protected set; } = NAVIGATION_STATE.Pendding;
+        private NAVIGATION_STATE _CurrentNavigationState = NAVIGATION_STATE.Pendding;
+        public NAVIGATION_STATE CurrentNavigationState
+        {
+            get => _CurrentNavigationState;
+            set
+            {
+                if (_CurrentNavigationState != value)
+                {
+                    _CurrentNavigationState = value;
+                    UpdateMoveStateMessage($"::{value}");
+                }
+            }
+        }
 
         public MoveTask() : base() { }
         protected MoveTask(IAGV Agv, clsTaskDto orderData) : base(Agv, orderData)

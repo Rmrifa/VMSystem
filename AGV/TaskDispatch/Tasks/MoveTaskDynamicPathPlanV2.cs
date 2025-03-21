@@ -1261,7 +1261,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             return (IsTaskCanceled || Agv.online_state == clsEnums.ONLINE_STATE.OFFLINE || Agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING || Agv.main_state == clsEnums.MAIN_STATUS.DOWN);
         }
-        private async void Agv_OnMapPointChanged(object? sender, int tagNumber)
+        protected async void Agv_OnMapPointChanged(object? sender, int tagNumber)
         {
             _ = Task.Run(async () =>
               {
