@@ -1233,7 +1233,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return currentRegion.Name == nextDestineRegionOfInRegionVehicle.Name || region.Name == nextDestineRegionOfInRegionVehicle.Name;
             }
         }
-
+        protected bool IsPathPassMuiltRegions(List<MapPoint> nextPath, out List<MapRegion> regions, out MapRegion NextRegion)
+        {
+            regions = nextPath.Select(pt => pt.GetRegion()).ToList();
+            NextRegion = regions.FirstOrDefault(reg => reg.RegionType != MapRegion.MAP_REGION_TYPE.UNKNOWN && reg.Name != Agv.currentMapPoint.GetRegion().Name);
+            return NextRegion != null;
+        }
         protected bool IsPathPassMuiltRegions(MapPoint startMapPoint, MapPoint finalMapPoint, out List<MapRegion> regions, out MapRegion NextRegion)
         {
             NextRegion = null;

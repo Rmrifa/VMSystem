@@ -8,6 +8,7 @@ using VMSystem.Extensions;
 using VMSystem.Dispatch.Regions;
 using System.Diagnostics;
 using AGVSystemCommonNet6.Exceptions;
+using VMSystem.TrafficControl;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -42,6 +43,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 bool isHighProrityOrder = OrderData.IsHighestPriorityTask;
                 Stopwatch noPathGetTimer = Stopwatch.StartNew();
                 Stopwatch waitReachAvoidPtTimer = Stopwatch.StartNew();
+                Stopwatch waitRegionEnterableTimer = new Stopwatch();
                 MapPoint searchStartPt = Agv.currentMapPoint;
                 Agv.NavigationState.StateReset();
                 subStage = Stage;
@@ -86,6 +88,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         searchStartPt = await ReplanWork("Avoid but no path again.");
                                         tempDestine = finalMapPoint;
                                         subStage = Stage;
+
+                                        if (Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
+                                        {
+                                            Agv.NavigationState.AvoidActionState.AvoidFailFlag = true;
+                                        }
+
                                         CurrentNavigationState = NAVIGATION_STATE.GetPath;
 
                                         break;
@@ -164,25 +172,33 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             break;
                         case NAVIGATION_STATE.GoPassibleRegionWaitingPoint:
 
-                            if (isHighProrityOrder)
+
+                            //if (isHighProrityOrder || !IsPathPassMuiltRegions(Agv.currentMapPoint, tempDestine, out List<MapRegion> regions, out _))
+                            if (isHighProrityOrder || !IsPathPassMuiltRegions(dispatchCenterReturnPath.ToList(), out List<MapRegion> regions, out MapRegion nexRegion))
                                 CurrentNavigationState = NAVIGATION_STATE.DispatchTaskToVehicleProcess;
-                            if (!IsPathPassMuiltRegions(Agv.currentMapPoint, tempDestine, out List<MapRegion> regions, out _))
-                            {
-                                CurrentNavigationState = NAVIGATION_STATE.DispatchTaskToVehicleProcess;
-                            }
                             else
                             {
-                                (bool conofirmed, MapRegion nextRegion, nextWaitingRegionPassablePoint, bool isGoWaitPointByNormalTravaling) = await GetNextRegionWaitingPoint(regions);
+                                (bool conofirmed, MapRegion nextRegion, MapPoint _nextWaitingRegionPassablePoint, bool isGoWaitPointByNormalTravaling) = await GetNextRegionWaitingPoint(regions);
                                 if (conofirmed)
                                 {
+                                    nextWaitingRegionPassablePoint = _nextWaitingRegionPassablePoint;
+                                    try
+                                    {
+                                        DispatchCenter.pathDispatchLock.Release();
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                    }
                                     tempDestine = nextWaitingRegionPassablePoint;
                                     subStage = VehicleMovementStage.Traveling_To_Region_Wait_Point;
                                     Agv.NavigationState.RegionControlState.NextToGoRegion = nextRegion;
                                     searchStartPt = await ReplanWork("前往區域等待點");
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
+
                                 }
                                 else
                                 {
+                                    subStage = Stage;
                                     CurrentNavigationState = NAVIGATION_STATE.DispatchTaskToVehicleProcess;
                                 }
                             }
@@ -307,22 +323,32 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                             break;
                         case NAVIGATION_STATE.WaitingVehicleArriveRegionWaitingPoint:
+                            waitRegionEnterableTimer.Start();
                             bool isAGVArriveWaitingPoint = tempDestine.TagNumber == Agv.currentMapPoint.TagNumber && Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN;
                             var regionWaitingForPassOrIn = Agv.NavigationState.RegionControlState.NextToGoRegion;
                             if (isAGVArriveWaitingPoint)
                             {
                                 Agv.NavigationState.ResetNavigationPoints();
+                                //Agv.NavigationState.currentConflicToAGV = RegionManager.RegionsStates[regionWaitingForPassOrIn].BookingRegionVehicles.
                                 UpdateStateDisplayMessage($"等待-{regionWaitingForPassOrIn.Name}可進入或通過");
                             }
                             await Task.Delay(1000);
-                            if (RegionManager.RegionsStates[regionWaitingForPassOrIn].IsEnterable)
+                            bool isWaitTimeout = waitRegionEnterableTimer.Elapsed.Seconds > 10;
+                            var regionState = RegionManager.RegionsStates[regionWaitingForPassOrIn];
+                            if (regionState.IsEnterable || isWaitTimeout)
                             {
+                                if (isWaitTimeout)
+                                {
+                                    //var inRegionAgv = regionState.BookingRegionVehicles.FirstOrDefault();
+                                    //var registerName = inRegionAgv != null ? inRegionAgv.Name : "SYSTEM";
+                                    //StaMap.RegistPoint(registerName, regionState.Region.GetPointsInRegion(), out string msg);
+                                }
+                                waitRegionEnterableTimer.Reset();
                                 searchStartPt = await ReplanWork("Region Is Enterable");
                                 tempDestine = finalMapPoint;
                                 subStage = Stage;
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;
                             }
-
                             break;
                         case NAVIGATION_STATE.CycleStopReplan:
 
@@ -375,22 +401,31 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         private bool _IsArriveFinalDestine(int refTag)
         {
-            if (subStage == Stage)
-                return refTag == finalMapPoint.TagNumber;
-            else if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
-                return refTag == nextWaitingRegionPassablePoint.TagNumber;
-            else if (subStage == VehicleMovementStage.AvoidPath)
-                return refTag == Agv.NavigationState.AvoidActionState.AvoidPt.TagNumber;
-            else if (subStage == VehicleMovementStage.AvoidPath_Park)
-                return refTag == Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine.TagNumber;
-            else
-                return false;
+            try
+            {
+
+                if (subStage == Stage)
+                    return refTag == finalMapPoint.TagNumber;
+                else if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
+                    return refTag == nextWaitingRegionPassablePoint.TagNumber;
+                else if (subStage == VehicleMovementStage.AvoidPath)
+                    return refTag == Agv.NavigationState.AvoidActionState.AvoidPt.TagNumber;
+                else if (subStage == VehicleMovementStage.AvoidPath_Park)
+                    return refTag == Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine.TagNumber;
+                else
+                    return false;
+            }
+            catch (Exception ex)
+            {
+
+                throw;
+            }
         }
         private NAVIGATION_STATE GetNextNavigationStateWhenWaitingVehicleArriveDestine(VehicleMovementStage subStage)
         {
 
 
-            bool _IsTempDestineIsFinalGoal = Agv.currentMapPoint.TagNumber == _previsousTrajectorySendToAGV.Last().Point_ID;
+            bool _IsTempDestineIsFinalGoal = _previsousTrajectorySendToAGV.Any() && Agv.currentMapPoint.TagNumber == _previsousTrajectorySendToAGV.Last().Point_ID;
 
             if (_IsArriveFinalDestine(Agv.currentMapPoint.TagNumber))
             {
