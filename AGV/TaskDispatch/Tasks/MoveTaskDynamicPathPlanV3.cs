@@ -74,8 +74,22 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 if (dispatchCenterReturnPath == null || (!_isAGVCurrentPtIsDestine && _isReturnDestineIsSearchStartPt))
                                 {
+                                    try
+                                    {
+                                        DispatchCenter.pathDispatchLock.Release();
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                    }
                                     if (subStage == VehicleMovementStage.AvoidPath)
-                                        Agv.NavigationState.AvoidActionState.AvoidFailFlag = true;
+                                    {
+                                        searchStartPt = await ReplanWork("Avoid but no path again.");
+                                        tempDestine = finalMapPoint;
+                                        subStage = Stage;
+                                        CurrentNavigationState = NAVIGATION_STATE.GetPath;
+
+                                        break;
+                                    }
 
                                     if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
                                     {
@@ -100,20 +114,27 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             catch (NoPathForNavigatorException ex)
                             {
                                 await RestoreClosedPathes();
-                            }
-                            catch (RotatingOnSpinForbidPtException ex)
-                            {
-                                await DynamicClosePath();
-                            }
-                            finally
-                            {
                                 try
                                 {
                                     DispatchCenter.pathDispatchLock.Release();
                                 }
-                                catch (Exception ex)
+                                catch (Exception)
                                 {
                                 }
+                            }
+                            catch (RotatingOnSpinForbidPtException ex)
+                            {
+                                await DynamicClosePath();
+                                try
+                                {
+                                    DispatchCenter.pathDispatchLock.Release();
+                                }
+                                catch (Exception)
+                                {
+                                }
+                            }
+                            finally
+                            {
                             }
 
                             break;
@@ -129,8 +150,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
 
                             searchStartPt = await ReplanWork("Avoid..");
+                            var predictionToGoalPath = await DispatchCenter.MoveToDestineDispatchRequest(Agv, searchStartPt, finalMapPoint, OrderData, Stage, GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY, false);
+                            DispatchCenter.pathDispatchLock.Release();
+                            if (predictionToGoalPath != null)
+                            {
+                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                break;
+                            }
                             subStage = VehicleMovementStage.AvoidPath;
-                            tempDestine = Agv.NavigationState.AvoidActionState.AvoidPt;
+                            tempDestine = Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine;
                             CurrentNavigationState = NAVIGATION_STATE.GetPath;
                             await Task.Delay(500);
                             break;
@@ -163,6 +191,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         case NAVIGATION_STATE.DispatchTaskToVehicleProcess:
                             try
                             {
+                                Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
+                                Agv.NavigationState.IsWaitingConflicSolve = false;
                                 await RestoreClosedPathes();
                                 noPathGetTimer.Reset();
                                 if (!StaMap.RegistPoint(Agv.Name, dispatchCenterReturnPath, out string msg))
@@ -213,7 +243,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                             catch (PathNotDefinedException ex)
                             {
-                                await ReplanWork(ex.Message);
+                                searchStartPt = await ReplanWork(ex.Message);
+                                tempDestine = finalMapPoint;
+                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                break;
+                            }
+                            catch (Exception ex)
+                            {
+                                searchStartPt = await ReplanWork(ex.Message);
+                                tempDestine = finalMapPoint;
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                 break;
                             }
@@ -262,6 +300,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 waitReachAvoidPtTimer.Reset();
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
                                 searchStartPt = await ReplanWork("Arrive Avoid Pt and replan to final goal");
+                                await Task.Delay(5000);
                                 subStage = Stage;
                                 tempDestine = finalMapPoint;
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;

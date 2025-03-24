@@ -135,7 +135,10 @@ namespace VMSystem.Dispatch.YieldActions
                     //復原
                     foreach (var _closedPath in tempClosedPathList)
                     {
-                        await StaMap.AddPathDynamic(_closedPath);
+                        if (!await StaMap.AddPathDynamic(_closedPath))
+                        {
+
+                        }
                     }
                     List<List<MapPoint>> pathes = PathGenTasks.Select(tk => tk.Result).Where(path => path.Any()).ToList();
 

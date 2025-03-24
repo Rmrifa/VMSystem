@@ -481,7 +481,9 @@ namespace VMSystem.TrafficControl
         {
             CannotReachHistoryPoints.Clear();
             IsParkToWIPButNoPathToGo = IsAvoidRaising = false;
+            AvoidFailFlag = false;
             AvoidPt = null;
+            //AvoidToPtMoveDestine = null;
         }
     }
 
