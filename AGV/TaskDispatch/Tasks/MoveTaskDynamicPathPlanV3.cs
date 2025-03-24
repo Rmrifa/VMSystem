@@ -412,7 +412,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         public override void UpdateMoveStateMessage(string msg)
         {
-            string _prefix = CurrentNavigationState == NAVIGATION_STATE.Pendding ? "" : $"[{CurrentNavigationState}_{subStage}]";
+            string _prefix = CurrentNavigationState == NAVIGATION_STATE.Pendding ? "" : $"[{_navigationStateDescription}_{subStage}]";
 
             base.UpdateMoveStateMessage(_prefix + msg);
         }

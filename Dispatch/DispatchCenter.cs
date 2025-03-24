@@ -422,7 +422,7 @@ namespace VMSystem.Dispatch
                 {
                     TaskBase? vehicleRunningTask = vehicle.CurrentRunningTask();
                     _conflicRegion = null;
-                    List<IAGV> otherDispatingVehicle = otherAGV.SkipWhile(agv => agv.currentMapPoint.IsChargeAble() && agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING).ToList();
+                    List<IAGV> otherDispatingVehicle = otherAGV.SkipWhile(agv => agv.currentMapPoint.IsChargeAble() ).ToList();
                     var _nextPath = vehicle.NavigationState.NextNavigtionPointsForPathCalculation;
 
                     if (_nextPath.DistinctBy(p => p.TagNumber).Count() == 1 && !WillRotationAtCurrentPointConflicTo(vehicle, order, stage, _nextPath, otherAGV)) //原地

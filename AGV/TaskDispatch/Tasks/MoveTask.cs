@@ -40,6 +40,49 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
 
         private NAVIGATION_STATE _CurrentNavigationState = NAVIGATION_STATE.Pendding;
+        protected string _navigationStateDescription
+        {
+            get
+            {
+                string description = _CurrentNavigationState.ToString();
+                switch (_CurrentNavigationState)
+                {
+                    case NAVIGATION_STATE.Pendding:
+                        break;
+                    case NAVIGATION_STATE.Start:
+                        break;
+                    case NAVIGATION_STATE.GetPath:
+                        description = "取得路線";
+                        break;
+                    case NAVIGATION_STATE.GoPassibleRegionWaitingPoint:
+                        description = "計算通行區";
+                        break;
+                    case NAVIGATION_STATE.DispatchTaskToVehicleProcess:
+                        description = "派送命令";
+                        break;
+                    case NAVIGATION_STATE.WaitingVehicleArriveDestine:
+                        description = "等待抵達目的地";
+                        break;
+                    case NAVIGATION_STATE.WaitingVehicleArriveRegionWaitingPoint:
+                        description = "等待抵達區域等待進入點";
+                        break;
+                    case NAVIGATION_STATE.WaitingVehicleArriveAvoidPoint:
+                        description = "等待抵達避讓點";
+                        break;
+                    case NAVIGATION_STATE.CycleStopReplan:
+                        break;
+                    case NAVIGATION_STATE.Avoid:
+                        description = "避讓流程";
+                        break;
+                    case NAVIGATION_STATE.Completed:
+                        break;
+                    default:
+                        break;
+                }
+
+                return description;
+            }
+        }
         public NAVIGATION_STATE CurrentNavigationState
         {
             get => _CurrentNavigationState;
