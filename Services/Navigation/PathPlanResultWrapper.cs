@@ -10,6 +10,8 @@ namespace VMSystem.Services.Navigation
         public List<MapPoint> conflicPoints { get; set; } = new List<MapPoint>();
         public List<IAGV> conflicVehicles { get; set; } = new List<IAGV>();
 
+        public double totalDistance { get; set; } = double.MaxValue;
+
         public List<MapPoint> movablePath
         {
             get

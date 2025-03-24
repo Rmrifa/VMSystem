@@ -84,10 +84,10 @@ namespace VMSystem.Dispatch.YieldActions
                     cannotStopPoints.AddRange(_LowProrityVehicle.GetCanNotReachMapPoints()); //加入不可抵達的點位們
                     cannotStopPoints = cannotStopPoints.Where(pt => !pt.IsAvoid).DistinctBy(pt => pt.TagNumber).ToList();
 
-                    var canStopPointCandicates = StaMap.Map.Points.Values.Where(pt => pt.StationType == MapPoint.STATION_TYPE.Normal &&
+                    var canStopPointCandicates = StaMap.Map.Points.Values.Where(pt => pt.TagNumber == finalPtOfLPV.TagNumber|| ( pt.StationType == MapPoint.STATION_TYPE.Normal &&
                                                                                      !pt.IsVirtualPoint &&
                                                                                      !pt.IsNotUseForAvoiding &&
-                                                                                     !cannotStopPoints.GetTagCollection().Contains(pt.TagNumber))
+                                                                                     !cannotStopPoints.GetTagCollection().Contains(pt.TagNumber)))
                                                                          .ToList();
 
                     canStopPointCandicates = canStopPointCandicates.Where(pt => pt.TagNumber != _LowProrityVehicle.currentMapPoint.TagNumber).ToList();
@@ -109,16 +109,16 @@ namespace VMSystem.Dispatch.YieldActions
                         }
                     }
 
-                    for (int i = 0; i < pathPredictOfLPV.Count(); i++)
-                    {
-                        var pathSegment = pathPredictOfLPV.Skip(i).Take(2).ToArray();
-                        if (pathSegment.Count() == 2)
-                        {
-                            var result = await StaMap.TryRemovePathDynamic(pathSegment[0], pathSegment[1]);
-                            if (result.confirmed)
-                                tempClosedPathList.Add(result.path);
-                        }
-                    }
+                    //for (int i = 0; i < pathPredictOfLPV.Count(); i++)
+                    //{
+                    //    var pathSegment = pathPredictOfLPV.Skip(i).Take(2).ToArray();
+                    //    if (pathSegment.Count() == 2)
+                    //    {
+                    //        var result = await StaMap.TryRemovePathDynamic(pathSegment[0], pathSegment[1]);
+                    //        if (result.confirmed)
+                    //            tempClosedPathList.Add(result.path);
+                    //    }
+                    //}
 
                     List<Task<List<MapPoint>>> PathGenTasks = new List<Task<List<MapPoint>>>();
                     canStopPointCandicates.ForEach(pt =>

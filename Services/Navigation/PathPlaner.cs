@@ -25,9 +25,9 @@ namespace VMSystem.Services.Navigation
 
             var pathFindOptionOfSecondayPath = new PathFinder.PathFinderOption
             {
-                Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
+                Algorithm = PathFinder.PathFinderOption.ALGORITHM.DFS,
                 OnlyNormalPoint = true,
-                Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
+                Strategy = PathFinder.PathFinderOption.STRATEGY.SHORST_DISTANCE,
                 ConstrainTags = _GetConstrainOfSecondaryPath(owner)
             };
             PathPlanResultWrapper? shortestPathResultWrapper = null;
@@ -45,7 +45,13 @@ namespace VMSystem.Services.Navigation
             try
             {
                 clsPathInfo secondaryPathReuslt = pathFinder.FindShortestPath(source, destine, pathFindOptionOfSecondayPath);
-                secondaryPathReusltWrapper = GetPathResultWrapper(secondaryPathReuslt, owner);
+
+                var pathes = pathFinder.FindPathes(source, destine, pathFindOptionOfSecondayPath);
+
+                List<PathPlanResultWrapper> warppers=pathes.Select(p => GetPathResultWrapper(p, owner)).Where(p=>p.conflicPoints.Count<2 && p.path.Count>1).OrderBy(p=>p.totalDistance).ToList();
+
+                secondaryPathReusltWrapper = warppers.FirstOrDefault();
+                //secondaryPathReusltWrapper = GetPathResultWrapper(secondaryPathReuslt, owner);
             }
             catch (Exception)
             {
@@ -72,9 +78,6 @@ namespace VMSystem.Services.Navigation
         private PathPlanResultWrapper GetPathResultWrapper(clsPathInfo pathInfo, IAGV owner)
         {
             var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).ToList();
-
-
-
             owner.NavigationState.UpdateNavigationPointsForPathCalculation(pathInfo.stations);
             var pathCoveryRegions = owner.NavigationState.NextPathOccupyRegionsForPathCalculation;
             List<MapRectangle> conflicPathRegion = new List<MapRectangle>();
@@ -83,7 +86,7 @@ namespace VMSystem.Services.Navigation
             {
                 foreach (var _agv in otherVehicles)
                 {
-                    var conflicRegion = _agv.NavigationState.NextPathOccupyRegions.FirstOrDefault(_pathRegion => _pathRegion.IsIntersectionTo(pathRegion));
+                    var conflicRegion = _agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.FirstOrDefault(_pathRegion => _pathRegion.IsIntersectionTo(pathRegion));
                     if (conflicRegion != null)
                     {
                         conflicVehicles.Add(_agv);
@@ -94,6 +97,7 @@ namespace VMSystem.Services.Navigation
             PathPlanResultWrapper resultWrapper = new PathPlanResultWrapper();
 
             resultWrapper.path = pathInfo.stations;
+            resultWrapper.totalDistance = pathInfo.total_travel_distance;
             resultWrapper.owner = owner;
             resultWrapper.conflicPoints = conflicPathRegion.SelectMany(rec => new MapPoint[2] { rec.StartPoint, rec.EndPoint }).DistinctBy(p => p.TagNumber).ToList();
             resultWrapper.conflicVehicles = conflicVehicles.DistinctBy(v => v.Name).ToList();

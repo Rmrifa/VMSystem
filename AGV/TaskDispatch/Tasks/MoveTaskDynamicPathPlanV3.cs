@@ -65,6 +65,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             //                                                                                                                     DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL;
                             try
                             {
+                                await DispatchCenter.pathDispatchLock.WaitAsync();
                                 PathPlaner planner = new PathPlaner();
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
 
@@ -119,7 +120,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                         if (noPathGetTimer.Elapsed.Seconds > 3)
                                         {
-                                            if (secondarySegmentPath != null && !secondary.conflicPoints.Any())
+                                            if (secondarySegmentPath != null && secondarySegmentPath.Count>1)
                                             {
                                                 dispatchCenterReturnPath = secondarySegmentPath;
                                                 CurrentNavigationState = NAVIGATION_STATE.GoPassibleRegionWaitingPoint;
