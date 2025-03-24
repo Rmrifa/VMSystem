@@ -9,6 +9,7 @@ using VMSystem.Dispatch.Regions;
 using System.Diagnostics;
 using AGVSystemCommonNet6.Exceptions;
 using VMSystem.TrafficControl;
+using VMSystem.Services.Navigation;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -51,8 +52,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 {
                     if (IsTaskAborted())
                         return;
-
-
                     switch (CurrentNavigationState)
                     {
                         case NAVIGATION_STATE.Pendding:
@@ -66,8 +65,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             //                                                                                                                     DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL;
                             try
                             {
-                                dispatchCenterReturnPath = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, searchStartPt, tempDestine, OrderData, Stage,
-                                                       DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, isNavigationLostTimeout));
+                                PathPlaner planner = new PathPlaner();
+                                (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
+
+                                var shorestSegmentPath = shorest?.movablePath;
+                                var secondarySegmentPath = secondary?.movablePath;
+
+                                dispatchCenterReturnPath = shorestSegmentPath;
+                                //dispatchCenterReturnPath = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, searchStartPt, tempDestine, OrderData, Stage,
+                                //                       DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, isNavigationLostTimeout));
 
                                 bool _isReturnDestineIsSearchStartPt = dispatchCenterReturnPath != null && dispatchCenterReturnPath.Count() == 1 &&
                                                                        dispatchCenterReturnPath.Last().TagNumber == searchStartPt.TagNumber;
@@ -112,7 +118,19 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         Agv.NavigationState.ResetNavigationPoints();
 
                                         if (noPathGetTimer.Elapsed.Seconds > 3)
-                                            Agv.NavigationState.IsWaitingConflicSolve = true;
+                                        {
+                                            if (secondarySegmentPath != null && !secondary.conflicPoints.Any())
+                                            {
+                                                dispatchCenterReturnPath = secondarySegmentPath;
+                                                CurrentNavigationState = NAVIGATION_STATE.GoPassibleRegionWaitingPoint;
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                Agv.NavigationState.currentConflicToAGV = secondary?.conflicVehicles.FirstOrDefault();
+                                                Agv.NavigationState.IsWaitingConflicSolve = true;
+                                            }
+                                        }
 
                                     }
                                 }
@@ -203,7 +221,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                             }
                             break;
-
                         case NAVIGATION_STATE.DispatchTaskToVehicleProcess:
                             try
                             {
@@ -351,7 +368,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                             break;
                         case NAVIGATION_STATE.CycleStopReplan:
-
                             break;
                         case NAVIGATION_STATE.Completed:
                             return;
