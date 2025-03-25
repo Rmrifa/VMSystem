@@ -29,7 +29,7 @@ namespace VMSystem.Services.Navigation
                 Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
                 OnlyNormalPoint = true,
                 Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
-                ConstrainTags = _GetConstrainOfSecondaryPath(owner)
+                ConstrainTags = _GetConstrainOfSecondaryPath(owner).Where(pt=>pt!=destine && pt!=source).ToList()
             };
             PathPlanResultWrapper? shortestPathResultWrapper = null;
             PathPlanResultWrapper? secondaryPathReusltWrapper = null;
