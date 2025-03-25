@@ -66,6 +66,9 @@ namespace VMSystem.Services.Navigation
 
             List<int> otherVehicleCurrentTags = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).Select(agv => agv.currentMapPoint.TagNumber).ToList();
             constrains.AddRange(otherVehicleCurrentTags);
+
+            List<int> registedTags=StaMap.RegistDictionary.Where(pair => pair.Value.RegisterAGVName != owner.Name).Select(p => p.Key).ToList();
+            constrains.AddRange(registedTags);
             return constrains;
         }
 
