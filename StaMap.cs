@@ -16,8 +16,8 @@ namespace VMSystem
     {
         public static MapCircleArea GetCircleArea(this MapPoint point, ref IAGV refAGv, double sizeRatio = 1)
         {
-            float length = (float)(refAGv.options.VehicleLength / 100.0 * sizeRatio);
-            float width = (float)(refAGv.options.VehicleWidth / 100.0 * sizeRatio);
+            float length = (float)(refAGv.NavigationState.lengthWithExpand * sizeRatio);
+            float width = (float)(refAGv.NavigationState.widthWithExpand * sizeRatio);
             return new MapCircleArea(length, width, new System.Drawing.PointF((float)point.X, (float)point.Y));
         }
 
@@ -448,7 +448,7 @@ namespace VMSystem
         {
             try
             {
-                if (agv.main_state == clsEnums.MAIN_STATUS.RUN)
+                if (agv.main_state == clsEnums.MAIN_STATUS.RUN && agv.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal)
                 {
                     logger.Warn($"{agv.Name} 狀態為RUN但嘗試解除註冊點 已禁止");
                     return false;

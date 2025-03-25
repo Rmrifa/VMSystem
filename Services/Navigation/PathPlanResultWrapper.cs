@@ -30,7 +30,7 @@ namespace VMSystem.Services.Navigation
                 if (index == 0)
                     return null;
 
-                var lastNonVirtualPt = path.Last(pt => !pt.IsVirtualPoint && path.IndexOf(pt) < index);
+                var lastNonVirtualPt = path.Last(pt => !pt.IsVirtualPoint && pt.SpinMode != 1 && path.IndexOf(pt) < index);
                 int indexOfLastNonVirtualPT = path.IndexOf(lastNonVirtualPt);
                 return GetPathToGoFirstTrafficControlPt(path.Take(indexOfLastNonVirtualPT + 1).ToList());
 

@@ -185,7 +185,7 @@ namespace VMSystem.Dispatch
                         StartPoint = _pathDetecting[0],
                         EndPoint = _pathDetecting[1]
                     };
-                    throw new RotatingOnSpinForbidPtException();
+                    throw new RotatingOnSpinForbidPtException(vehicle.NavigationState.CurrentConflicRegion);
                 }
                 else
                     return path;
@@ -422,7 +422,7 @@ namespace VMSystem.Dispatch
                 {
                     TaskBase? vehicleRunningTask = vehicle.CurrentRunningTask();
                     _conflicRegion = null;
-                    List<IAGV> otherDispatingVehicle = otherAGV.SkipWhile(agv => agv.currentMapPoint.IsChargeAble() ).ToList();
+                    List<IAGV> otherDispatingVehicle = otherAGV.SkipWhile(agv => agv.currentMapPoint.IsChargeAble()).ToList();
                     var _nextPath = vehicle.NavigationState.NextNavigtionPointsForPathCalculation;
 
                     if (_nextPath.DistinctBy(p => p.TagNumber).Count() == 1 && !WillRotationAtCurrentPointConflicTo(vehicle, order, stage, _nextPath, otherAGV)) //原地

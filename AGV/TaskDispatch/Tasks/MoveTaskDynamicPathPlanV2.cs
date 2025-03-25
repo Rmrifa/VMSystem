@@ -406,7 +406,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             {
                                 LogInfoAsync($"{Agv.Name} 偵測到原路線規劃有旋轉後會與其他車輛發生干涉的區域:{conflicRegion.ToString()}.(是否為起始位置:{(isConflicAtStartRotation ? $"YES,Point : {Agv.currentMapPoint.Graph.Display}" : "NO")})", false);
                                 Agv.NavigationState.CurrentConflicRegion = conflicRegion;
-                                await DynamicClosePath();
+                                await DynamicClosePath(conflicRegion);
                                 isRotationBackMove = isConflicAtStartRotation;
                                 continue;
                             }
@@ -698,7 +698,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         catch (Exception)
                         {
                         }
-                        DynamicClosePath();
+                        DynamicClosePath(Agv.NavigationState.CurrentConflicRegion);
                         continue;
                     }
                     catch (NoPathForNavigatorException ex)
@@ -952,37 +952,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
 
         private List<MapPath> tempClosePathList = new List<MapPath>();
-        protected async Task<bool> DynamicClosePath()
+        protected async Task<bool> DynamicClosePath(MapRectangle pathRect)
         {
-            if (Agv.NavigationState.CurrentConflicRegion == null)
-            {
-                await RestoreClosedPathes();
-                return false;
-            }
-            var startPtOfPathClose = Agv.NavigationState.CurrentConflicRegion.StartPoint;
-            var endPtOfPathClose = Agv.NavigationState.CurrentConflicRegion.EndPoint;
+            var startPtOfPathClose = pathRect.StartPoint;
+            var endPtOfPathClose = pathRect.EndPoint;
 
             bool isSinglePointDetected = startPtOfPathClose.TagNumber == endPtOfPathClose.TagNumber;
-            if (isSinglePointDetected)
-            {
-                //find all point has target to startPtOfPathClose
-                var points = StaMap.Map.Points.Where(keypair => keypair.Value.TargetNormalPoints().Any(tpt => tpt.TagNumber == startPtOfPathClose.TagNumber))
-                                              .Select(keypair => keypair.Value);
-                if (points.Any())
-                {
-                    bool _anyRemove = false;
-                    foreach (var pt in points)
-                    {
-                        _anyRemove = await RemovePathAsync(pt, startPtOfPathClose);
-                    }
-                    return _anyRemove;
-                }
-                else
-                {
-                    return false;
-                }
-            }
-
             return await RemovePathAsync(startPtOfPathClose, endPtOfPathClose);
             async Task<bool> RemovePathAsync(MapPoint startPt, MapPoint endPt)
             {

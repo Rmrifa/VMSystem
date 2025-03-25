@@ -143,7 +143,9 @@ namespace VMSystem.TrafficControl
                 List<MapRectangle> outputs = new List<MapRectangle>();
                 outputs.AddRange(NextPathOccupyRegions);
                 outputs.Add(Vehicle.AGVRealTimeGeometery);
-                outputs.Add(Vehicle.AGVCurrentPointGeometery);
+
+                if (Vehicle.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal)
+                    outputs.Add(Vehicle.AGVCurrentPointGeometery);
                 return outputs;
             }
         }

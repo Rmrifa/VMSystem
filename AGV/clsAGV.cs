@@ -13,6 +13,7 @@ using AGVSystemCommonNet6.GPMRosMessageNet.Messages;
 using AGVSystemCommonNet6.HttpTools;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
+using AGVSystemCommonNet6.MAP.YunTech;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.MCS;
 using AGVSystemCommonNet6.Microservices.VMS;
@@ -473,6 +474,27 @@ namespace VMSystem.AGV
                         logger.Info($"[{Name}]-Tag Location Change to {value.TagNumber} (Previous : {previousTag})");
 
 
+                        //if (value.StationType != STATION_TYPE.Normal)
+                        //{
+                        //    Task.Factory.StartNew(async () =>
+                        //    {
+                        //        List<clsPath> closedPathes = await TryClosePathesOfConflicMaybeAsync(value);
+                        //    });
+                        //}
+
+                        //if (value.StationType == STATION_TYPE.Normal && previousMapPoint.StationType != STATION_TYPE.Normal)
+                        //{
+                        //    Task.Factory.StartNew(async () =>
+                        //    {
+                        //        foreach (var item in closedPathByEntryWorkStation)
+                        //        {
+                        //            bool success = await StaMap.AddPathDynamic(item);
+
+                        //            logger.Trace($"動態復原因進入工作站點後而動態關閉的路徑:{item.ToString()}.結果:{(success ? "成功" : "失敗")}");
+                        //        }
+                        //    });
+                        //}
+
                         if (value.IsEquipment)
                         {
                             StaMap.RegistPoint(Name, value, out string _Registerrmsg);
@@ -534,6 +556,64 @@ namespace VMSystem.AGV
                     throw ex;
                 }
 
+            }
+        }
+        private List<MapPath> closedPathByEntryWorkStation = new List<MapPath>();
+
+        private async Task<List<clsPath>> TryClosePathesOfConflicMaybeAsync(MapPoint value)
+        {
+            if (value.StationType == STATION_TYPE.Normal)
+                return new List<clsPath>();
+
+            var targetsEntryPoints = value.TargetNormalPoints();
+            MapPoint entryPtRef = targetsEntryPoints.First();
+
+            double forwardAngleToWorkStation = Tools.CalculationForwardAngle(entryPtRef, value);
+            //180
+
+            List<int> indexOfEntryPoints = targetsEntryPoints.Select(pt => StaMap.GetIndexOfPoint(pt)).ToList();
+
+
+            var pathes = StaMap.Map.Segments.Where(path => indexOfEntryPoints.Contains(path.StartPtIndex) || indexOfEntryPoints.Contains(path.EndPtIndex));
+
+            var forwardAngleOfPathes = pathes.ToDictionary(path => path, path => _ForwardAngleOfPath(path));
+
+            var hasNonParellPathes = forwardAngleOfPathes.Where(pair => isPathForwardThetaParellToEq(pair.Value)).ToList();
+
+            foreach (var path in hasNonParellPathes)
+            {
+                MapPoint startPt = StaMap.GetPointByIndex(path.Key.StartPtIndex);
+                MapPoint endPt = StaMap.GetPointByIndex(path.Key.EndPtIndex);
+                if (startPt.StationType != STATION_TYPE.Normal || endPt.StationType != STATION_TYPE.Normal)
+                    continue;
+                var result = await StaMap.TryRemovePathDynamic(startPt, endPt);
+                if (result.confirmed)
+                {
+                    closedPathByEntryWorkStation.Add(path.Key);
+                }
+                logger.Trace($"進入工作站動態關閉的路徑:{path.ToString()}.結果:{(result.confirmed ? "成功" : "失敗")}");
+            }
+
+            List<clsPath> closedPathes = new List<clsPath>();
+
+
+
+            return closedPathes;
+
+
+            double _ForwardAngleOfPath(MapPath _path)
+            {
+                MapPoint startPt = StaMap.GetPointByIndex(_path.StartPtIndex);
+                MapPoint endPt = StaMap.GetPointByIndex(_path.EndPtIndex);
+                return Tools.CalculationForwardAngle(startPt, endPt);
+            }
+
+            bool isPathForwardThetaParellToEq(double forwardAngle)
+            {
+                bool IsParallel = Tools.IsParallel(forwardAngle, forwardAngleToWorkStation);
+                return IsParallel;
+                //double diffAngleToTPathOfWorkStation = Tools.CalculateTheateDiff(Math.Abs(forwardAngle), Math.Abs(forwardAngleToWorkStation));
+                //return diffAngleToTPathOfWorkStation > 45;
             }
         }
 
@@ -605,7 +685,9 @@ namespace VMSystem.AGV
                 double theta = states.Coordination.Theta;
                 double width = options.VehicleWidth / 100.0;
                 double length = options.VehicleLength / 100.0;
-                return Tools.CreateRectangle(x, y, theta, width, length);
+                var rect = Tools.CreateRectangle(x, y, theta, width, length);
+                rect.StartPoint = rect.EndPoint = currentMapPoint;
+                return rect;
             }
         }
         public int currentFloor { get; set; } = 1;

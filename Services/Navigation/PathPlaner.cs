@@ -29,7 +29,7 @@ namespace VMSystem.Services.Navigation
                 Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
                 OnlyNormalPoint = true,
                 Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
-                ConstrainTags = _GetConstrainOfSecondaryPath(owner).Where(pt=>pt!=destine && pt!=source).ToList()
+                ConstrainTags = _GetConstrainOfSecondaryPath(owner).Where(pt => pt != destine && pt != source).ToList()
             };
             PathPlanResultWrapper? shortestPathResultWrapper = null;
             PathPlanResultWrapper? secondaryPathReusltWrapper = null;
@@ -67,7 +67,7 @@ namespace VMSystem.Services.Navigation
             List<int> otherVehicleCurrentTags = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).Select(agv => agv.currentMapPoint.TagNumber).ToList();
             constrains.AddRange(otherVehicleCurrentTags);
 
-            List<int> registedTags=StaMap.RegistDictionary.Where(pair => pair.Value.RegisterAGVName != owner.Name).Select(p => p.Key).ToList();
+            List<int> registedTags = StaMap.RegistDictionary.Where(pair => pair.Value.RegisterAGVName != owner.Name).Select(p => p.Key).ToList();
             constrains.AddRange(registedTags);
             return constrains;
         }
@@ -89,7 +89,7 @@ namespace VMSystem.Services.Navigation
 
         private PathPlanResultWrapper GetPathResultWrapper(clsPathInfo pathInfo, IAGV owner)
         {
-            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).Where(agv=>!agv.currentMapPoint.IsChargeAble()).ToList();
+            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).ToList();
             owner.NavigationState.UpdateNavigationPointsForPathCalculation(pathInfo.stations);
             var pathCoveryRegions = owner.NavigationState.NextPathOccupyRegionsForPathCalculation;
             List<MapRectangle> conflicPathRegion = new List<MapRectangle>();

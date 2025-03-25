@@ -79,15 +79,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 await DispatchCenter.pathDispatchLock.WaitAsync();
                                 PathPlaner planner = new PathPlaner();
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
-
-                                if (GetPathChoise() == PATH_CHIOSE.SHOREST_PATH)
+                                var pathChise = GetPathChoise();
+                                if (pathChise == PATH_CHIOSE.SHOREST_PATH)
                                 {
-                                    currentPathPlanResultWrapper = shorest ?? currentPathPlanResultWrapper;
+                                    currentPathPlanResultWrapper = shorest;
                                     dispatchCenterReturnPath = isHighProrityOrder && !shorest.conflicPoints.Any() ? shorest.path : shorest?.movablePath;
                                 }
                                 else
                                 {
-                                    currentPathPlanResultWrapper = secondary ?? currentPathPlanResultWrapper;
+                                    currentPathPlanResultWrapper = secondary;
                                     dispatchCenterReturnPath = secondary?.movablePath;
                                 }
                                 //dispatchCenterReturnPath = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, searchStartPt, tempDestine, OrderData, Stage,
@@ -138,20 +138,29 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         if (noPathGetTimer.Elapsed.Seconds > 3)
                                         {
                                             searchStartPt = Agv.currentMapPoint;
+                                            await RestoreClosedPathes();
                                             if (currentPathPlanResultWrapper != null)
                                             {
                                                 Agv.NavigationState.currentConflicToAGV = currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
                                                 var conflicePt = currentPathPlanResultWrapper?.conflicPoints.FirstOrDefault(p => p.TagNumber != Agv.currentMapPoint.TagNumber);
-                                                Agv.NavigationState.IsWaitingConflicSolve = true;
                                                 UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 發生路徑衝突 (Pt:{conflicePt?.Graph.Display})");
+
+                                                if (Agv.NavigationState.currentConflicToAGV?.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal && currentPathPlanResultWrapper.conflicPoints.Count >= 2)
+                                                {
+                                                    await DynamicClosePath(Tools.GetPathRegionsWithRectangle(currentPathPlanResultWrapper.conflicPoints, 1, 1).First());
+                                                }
+
                                             }
                                             else
                                             {
+                                                Agv.NavigationState.currentConflicToAGV = OtherAGV.FirstOrDefault(v => v.NavigationState.currentConflicToAGV?.Name == Agv.Name);
                                                 UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.Graph.Display}.");
                                             }
-                                            await Task.Delay(300);
+                                            Agv.NavigationState.IsWaitingConflicSolve = true;
+
                                         }
 
+                                        await Task.Delay(500);
                                     }
                                 }
                                 else
@@ -159,7 +168,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     if (IsRotationAndForbidFirstMove(dispatchCenterReturnPath, out MapRectangle firstForwardPathRect))
                                     {
                                         Agv.NavigationState.CurrentConflicRegion = firstForwardPathRect;
-                                        throw new RotatingOnSpinForbidPtException();
+                                        LogInfoAsync($"{Agv.Name} 位於不可旋轉點但須先轉向，動態關閉路徑-{firstForwardPathRect.ToString()}", true);
+                                        throw new RotatingOnSpinForbidPtException(firstForwardPathRect);
+                                    }
+                                    if (IsRotationAndConflicToOtherVehicleAtWorkStations(dispatchCenterReturnPath, out List<MapRectangle> pathes))
+                                    {
+                                        LogInfoAsync($"{Agv.Name} 路徑上旋轉可能與工作站內AGV干涉，動態關閉路徑-{string.Join(";", pathes.Select(p => p.ToString()))}", true);
+                                        throw new RotatingOnSpinForbidPtException(pathes);
                                     }
                                     CurrentNavigationState = NAVIGATION_STATE.GoPassibleRegionWaitingPoint;
                                 }
@@ -177,7 +192,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                             catch (RotatingOnSpinForbidPtException ex)
                             {
-                                await DynamicClosePath();
+                                foreach (var item in ex.pathRectangles)
+                                {
+                                    await DynamicClosePath(item);
+                                }
                                 try
                                 {
                                     DispatchCenter.pathDispatchLock.Release();
@@ -203,13 +221,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
 
                             searchStartPt = await ReplanWork("Avoid..");
-                            var predictionToGoalPath = await DispatchCenter.MoveToDestineDispatchRequest(Agv, searchStartPt, finalMapPoint, OrderData, Stage, GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY, false);
-                            DispatchCenter.pathDispatchLock.Release();
-                            if (predictionToGoalPath != null)
-                            {
-                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
-                                break;
-                            }
                             subStage = VehicleMovementStage.AvoidPath;
                             tempDestine = Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine;
                             CurrentNavigationState = NAVIGATION_STATE.GetPath;
@@ -529,19 +540,60 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         public override void UpdateMoveStateMessage(string msg)
         {
-            string _prefix = CurrentNavigationState == NAVIGATION_STATE.Pendding ? "" : $"[{_navigationStateDescription}_{subStage}_{Agv.moveWeight}]";
-
-            base.UpdateMoveStateMessage(_prefix + msg);
+            if (Debugger.IsAttached)
+            {
+                string _prefix = CurrentNavigationState == NAVIGATION_STATE.Pendding ? "" : $"[{_navigationStateDescription}_{subStage}_{Agv.moveWeight}]";
+                base.UpdateMoveStateMessage(_prefix + msg);
+            }
+            else
+            {
+                base.UpdateMoveStateMessage(msg);
+            }
         }
 
         private PATH_CHIOSE GetPathChoise()
         {
+            if (subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
+                return PATH_CHIOSE.SECONDARY_PATH;
+
             if (VMSManager.IsHighProrityVehicle(Agv, out double weight))
                 return PATH_CHIOSE.SHOREST_PATH;
             else
                 return PATH_CHIOSE.SECONDARY_PATH;
         }
+        private bool IsRotationAndConflicToOtherVehicleAtWorkStations(IEnumerable<MapPoint>? path, out List<MapRectangle> conflicPathes)
+        {
 
+            conflicPathes = new List<MapRectangle>();
+            if (path != null && path.Any())
+            {
+                var _path = path.Where(pt => pt.TagNumber != finalMapPoint.TagNumber).ToList();
+                IAGV refAGV = this.Agv;
+                for (int i = 0; i < _path.Count; i++)
+                {
+                    var pathSegments = _path.Skip(i).Take(3).ToList();
+
+                    if (pathSegments.Count() == 3)
+                    {
+                        double forwardTheta1 = Tools.CalculationForwardAngle(pathSegments[0], pathSegments[1]);
+                        double forwardTheta2 = Tools.CalculationForwardAngle(pathSegments[1], pathSegments[2]);
+
+                        if (Tools.CalculateTheateDiff(forwardTheta1, forwardTheta2) >= 45)
+                        {
+                            var rotationArea = pathSegments[1].GetCircleArea(ref refAGV, 1);
+
+                            bool conflicToOtherAgv = OtherAGV.Where(agv => agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal).ToList().Any(agv => agv.AGVRealTimeGeometery.IsIntersectionTo(rotationArea));
+                            if (conflicToOtherAgv)
+                                conflicPathes.Add(Tools.GetPathRegionsWithRectangle(new List<MapPoint> { pathSegments[1], pathSegments[2] }, Agv.NavigationState.vehicleWidth, Agv.NavigationState.vehicleLength).First());
+                        }
+                    }
+
+                }
+
+            }
+
+            return conflicPathes.Any();
+        }
         private bool IsRotationAndForbidFirstMove(IEnumerable<MapPoint>? path, out MapRectangle firstPath)
         {
             firstPath = null;

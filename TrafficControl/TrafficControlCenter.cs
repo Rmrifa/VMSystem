@@ -275,12 +275,14 @@ namespace VMSystem.TrafficControl
                     args.WaitSignal.Reset();
                     args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;
                     args.Message = _waitMessage;
+                    await StaMap.UnRegistPointsOfAGVRegisted(_RaiseReqAGV);
                 }
                 else
                 {
                     await Task.Delay(200);
                     if (!StaMap.RegistPoint(_RaiseReqAGV.Name, entryPointOfWorkStation, out string _erMsg))
                     {
+                        await StaMap.UnRegistPointsOfAGVRegisted(_RaiseReqAGV);
                         NotifyServiceHelper.WARNING($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}尚不允許!:{_erMsg}");
                         _isNeedWait = true;
                         args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;

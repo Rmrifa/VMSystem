@@ -23,7 +23,6 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
         public StandardVehiclePriorityResolver() : base()
         {
             _priorityRules = new List<IPriorityRule>{
-                new HasAvoidFailRule(),
                 new BodyRotaionConflicRule(),
                 new CargoStatusCheckRule(),
                 new HighestPriorityTaskRule(),
@@ -41,7 +40,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
         protected override PrioritySolverResult? ResolveByWeight(IEnumerable<IAGV> DeadLockVehicles)
         {
             // 實作原本的權重計算邏輯...
-            Dictionary<IAGV, int> orderedByWeight = DeadLockVehicles.ToDictionary(v => v, v => CalculateWeights(v));
+            Dictionary<IAGV, double> orderedByWeight = DeadLockVehicles.ToDictionary(v => v, v => v.moveWeight);
             IEnumerable<IAGV> ordered = new List<IAGV>();
             if (orderedByWeight.First().Value == orderedByWeight.Last().Value)
             {

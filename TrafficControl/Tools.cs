@@ -474,7 +474,28 @@ namespace VMSystem.TrafficControl
             return CalculationForwardAngle(new PointF((float)startCoordination.X, (float)startCoordination.Y), new PointF((float)endCoordination.X, (float)endCoordination.Y));
         }
 
+        internal static bool IsParallel(double angle1, double angle2)
+        {
+            // 將角度歸一化至 [-180, 180]
+            angle1 = NormalizeAngle(angle1);
+            angle2 = NormalizeAngle(angle2);
 
+            // 計算角度差並取絕對值
+            double diff = Math.Abs(angle1 - angle2);
+
+            // 判斷是否平行 (差值為 0 或 180)
+            // 判斷是否平行 (差值接近 0 或 180，允許誤差範圍)
+            return diff <= 45 || Math.Abs(diff - 180) <= 45;
+        }
+
+        // 將角度標準化至 [-180, 180]
+        static double NormalizeAngle(double angle)
+        {
+            angle %= 360;
+            if (angle > 180) angle -= 360;
+            if (angle <= -180) angle += 360;
+            return angle;
+        }
         /// <summary>
         /// 搜尋會與指定點位干涉的AGV
         /// </summary>
