@@ -79,12 +79,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 if (GetPathChoise() == PATH_CHIOSE.SHOREST_PATH)
                                 {
-                                    currentPathPlanResultWrapper = shorest;
+                                    currentPathPlanResultWrapper = shorest ?? currentPathPlanResultWrapper;
                                     dispatchCenterReturnPath = isHighProrityOrder && !shorest.conflicPoints.Any() ? shorest.path : shorest?.movablePath;
                                 }
                                 else
                                 {
-                                    currentPathPlanResultWrapper = secondary;
+                                    currentPathPlanResultWrapper = secondary ?? currentPathPlanResultWrapper;
                                     dispatchCenterReturnPath = secondary?.movablePath;
                                 }
                                 //dispatchCenterReturnPath = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, searchStartPt, tempDestine, OrderData, Stage,
@@ -134,10 +134,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                         if (noPathGetTimer.Elapsed.Seconds > 3)
                                         {
-                                            Agv.NavigationState.currentConflicToAGV = currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
-                                            var conflicePt = currentPathPlanResultWrapper.conflicPoints.FirstOrDefault();
-                                            Agv.NavigationState.IsWaitingConflicSolve = true;
-                                            UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 發生路徑衝突 (Pt:{conflicePt?.Graph.Display})");
+                                            searchStartPt = Agv.currentMapPoint;
+                                            if (currentPathPlanResultWrapper != null)
+                                            {
+                                                Agv.NavigationState.currentConflicToAGV = currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
+                                                var conflicePt = currentPathPlanResultWrapper.conflicPoints.FirstOrDefault();
+                                                Agv.NavigationState.IsWaitingConflicSolve = true;
+                                                UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 發生路徑衝突 (Pt:{conflicePt?.Graph.Display})");
+                                            }
+                                            else
+                                            {
+                                                UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.Graph.Display}.");
+                                            }
                                             await Task.Delay(300);
                                         }
 

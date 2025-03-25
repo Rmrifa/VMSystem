@@ -55,12 +55,12 @@ namespace VMSystem.Services.Navigation
 
         private List<int> _GetConstrainOfShorestPath(IAGV owner)
         {
-            return owner.GetForbidPassTagByAGVModel().ToList();
+            return _GetNeverUsableConstrains(owner);
         }
         private List<int> _GetConstrainOfSecondaryPath(IAGV owner)
         {
             List<int> constrains = new List<int>();
-            var neverUnReachablePointTags = owner.GetForbidPassTagByAGVModel().ToList();
+            var neverUnReachablePointTags = _GetNeverUsableConstrains(owner);
             constrains.AddRange(neverUnReachablePointTags);
 
             List<int> otherVehicleCurrentTags = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).Select(agv => agv.currentMapPoint.TagNumber).ToList();
@@ -68,6 +68,20 @@ namespace VMSystem.Services.Navigation
             return constrains;
         }
 
+
+        private List<int> _GetNeverUsableConstrains(IAGV owner)
+        {
+            var neverUnReachablePointTags = owner.GetForbidPassTagByAGVModel().ToList();
+
+            var hasPtConstrainRegions = StaMap.Map.Regions.Where(reg => reg.PathOnlyUseForTagsWhenVehicleFromOutsideRegion.Any());
+            int destineTag = owner.CurrentRunningTask().DestineTag;
+            var agvCurrnetRegion = owner.currentMapPoint.GetRegion();
+            var canNotPassToRegions = hasPtConstrainRegions.Where(reg => reg.Name != agvCurrnetRegion.Name && !reg.PathOnlyUseForTagsWhenVehicleFromOutsideRegion.Contains(destineTag));
+
+            neverUnReachablePointTags.AddRange(canNotPassToRegions.SelectMany(reg => reg.GetPointsInRegion().Select(pt => pt.TagNumber)));
+
+            return neverUnReachablePointTags;
+        }
 
         private PathPlanResultWrapper GetPathResultWrapper(clsPathInfo pathInfo, IAGV owner)
         {

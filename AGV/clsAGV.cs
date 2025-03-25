@@ -624,6 +624,7 @@ namespace VMSystem.AGV
 
                 ACTION_TYPE orderAction = this.taskDispatchModule.OrderHandler.OrderAction;
                 bool isHighProrityOrder = this.taskDispatchModule.OrderHandler.OrderData.IsHighestPriorityTask;
+                var orderStartTime = this.taskDispatchModule.OrderHandler.OrderData.StartTime;
                 if (orderAction == ACTION_TYPE.Carry)
                 {
                     var stage = this.CurrentRunningTask()?.Stage;
@@ -638,11 +639,14 @@ namespace VMSystem.AGV
                     _weight += 500;
                 else if (orderAction == ACTION_TYPE.Unload)
                     _weight += 490;
+                else if (orderAction == ACTION_TYPE.None)
+                    _weight += 250;
                 else if (orderAction == ACTION_TYPE.Charge)
                     _weight += 200;
 
                 if (isHighProrityOrder)
                     _weight += 100000000;
+                _weight += (DateTime.Now - orderStartTime).TotalSeconds;
                 return _weight;
             }
         }
