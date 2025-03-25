@@ -704,6 +704,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             Stopwatch stopwatch = Stopwatch.StartNew();
             logger.Trace($"Start wait AGV Not Running..Begin Status={Agv.main_state}.(Trigger by :{message})");
             await Task.Delay(100);
+
+            if(Agv.main_state!= clsEnums.MAIN_STATUS.RUN)
+            {
+                await Task.Delay(500);
+            }
+
             while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
             {
                 if (stopwatch.Elapsed.Seconds > 3)

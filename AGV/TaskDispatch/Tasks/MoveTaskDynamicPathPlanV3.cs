@@ -138,7 +138,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             if (currentPathPlanResultWrapper != null)
                                             {
                                                 Agv.NavigationState.currentConflicToAGV = currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
-                                                var conflicePt = currentPathPlanResultWrapper.conflicPoints.FirstOrDefault();
+                                                var conflicePt = currentPathPlanResultWrapper?.conflicPoints.FirstOrDefault(p=>p.TagNumber!=Agv.currentMapPoint.TagNumber);
                                                 Agv.NavigationState.IsWaitingConflicSolve = true;
                                                 UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 發生路徑衝突 (Pt:{conflicePt?.Graph.Display})");
                                             }
