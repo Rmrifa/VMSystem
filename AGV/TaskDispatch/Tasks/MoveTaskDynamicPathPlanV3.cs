@@ -11,6 +11,7 @@ using AGVSystemCommonNet6.Exceptions;
 using VMSystem.TrafficControl;
 using VMSystem.Services.Navigation;
 using VMSystem.VMS;
+using AGVSystemCommonNet6.MAP.Geometry;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -138,7 +139,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             if (currentPathPlanResultWrapper != null)
                                             {
                                                 Agv.NavigationState.currentConflicToAGV = currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
-                                                var conflicePt = currentPathPlanResultWrapper?.conflicPoints.FirstOrDefault(p=>p.TagNumber!=Agv.currentMapPoint.TagNumber);
+                                                var conflicePt = currentPathPlanResultWrapper?.conflicPoints.FirstOrDefault(p => p.TagNumber != Agv.currentMapPoint.TagNumber);
                                                 Agv.NavigationState.IsWaitingConflicSolve = true;
                                                 UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 發生路徑衝突 (Pt:{conflicePt?.Graph.Display})");
                                             }
@@ -152,7 +153,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     }
                                 }
                                 else
+                                {
+                                    if (IsRotationAndForbidFirstMove(dispatchCenterReturnPath, out MapRectangle firstForwardPathRect))
+                                    {
+                                        Agv.NavigationState.CurrentConflicRegion = firstForwardPathRect;
+                                        throw new RotatingOnSpinForbidPtException();
+                                    }
                                     CurrentNavigationState = NAVIGATION_STATE.GoPassibleRegionWaitingPoint;
+                                }
                             }
                             catch (NoPathForNavigatorException ex)
                             {
@@ -530,6 +538,33 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return PATH_CHIOSE.SHOREST_PATH;
             else
                 return PATH_CHIOSE.SECONDARY_PATH;
+        }
+
+        private bool IsRotationAndForbidFirstMove(IEnumerable<MapPoint>? path, out MapRectangle firstPath)
+        {
+            firstPath = null;
+            if (path != null && path.Count() > 1 && Agv.currentMapPoint.TagNumber == path.First().TagNumber && path.First().SpinMode == 1)
+            {
+                List<MapPoint> _pathDetecting = path.ToList();
+                //檢查是否當前位置是否為不可旋轉點且轉向下一個目標需旋轉
+                double agvCurrentAngle = Agv.states.Coordination.Theta;
+                //行駛至下一個點的朝向角
+                double forwardAngleToNextPoint = Tools.CalculationForwardAngle(_pathDetecting[0], _pathDetecting[1]);
+                double angleToTurn = Tools.CalculateTheateDiff(agvCurrentAngle, forwardAngleToNextPoint);
+                if (angleToTurn > 45)
+                {
+                    firstPath = new AGVSystemCommonNet6.MAP.Geometry.MapRectangle()
+                    {
+                        StartPoint = _pathDetecting[0],
+                        EndPoint = _pathDetecting[1]
+                    };
+                    return true;
+                }
+                else
+                    return false;
+            }
+            else
+                return false;
         }
     }
 }
