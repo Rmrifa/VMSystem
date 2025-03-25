@@ -15,7 +15,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
                 return null;
             var highPriorityVehicle = RotationConflicToOther;
             var lowPriorityVehicle = deadlockedVehicles.FilterOutAGVFromCollection(highPriorityVehicle).First();
-            return new PrioritySolverResult()
+            return new PrioritySolverResult(this)
             {
                 lowPriorityVehicle = lowPriorityVehicle,
                 highPriorityVehicle = highPriorityVehicle,

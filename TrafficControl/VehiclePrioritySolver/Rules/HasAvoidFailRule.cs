@@ -16,7 +16,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
             {
                 return null;
             }
-            return new PrioritySolverResult
+            return new PrioritySolverResult(this)
             {
                 highPriorityVehicle = highProrityAGV,
                 lowPriorityVehicle = logProrityAGV,

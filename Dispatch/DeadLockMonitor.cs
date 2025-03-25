@@ -152,6 +152,10 @@ namespace VMSystem.Dispatch
                 solverResult = DeterminPriorityOfVehicles(DeadLockVehicles);
                 if (solverResult == null || solverResult.lowPriorityVehicle == null || solverResult.highPriorityVehicle == null)
                     return null;
+
+                string? solverName = solverResult.ruleBase?.GetType().Name;
+                NotifyServiceHelper.WARNING($"{(string.IsNullOrEmpty(solverName)? "依權重": solverName)} 避讓規則已觸發");
+
                 if (solverResult.IsAvoidUseParkablePort)
                 {
                     clsAvoidWithParkablePort avoidAction = new clsAvoidWithParkablePort(solverResult.lowPriorityVehicle, solverResult.highPriorityVehicle);

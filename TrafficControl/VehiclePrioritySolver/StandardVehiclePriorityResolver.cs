@@ -29,7 +29,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
                 new HighestPriorityTaskRule(),
                 new WaitingForEnterRegionRule(),
                 new ForkLiftParkingRule(),
-                new DestinationBlockingRule()
+                //new DestinationBlockingRule()
             };
         }
 
@@ -50,7 +50,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
             }
             else
                 ordered = orderedByWeight.OrderBy(kp => kp.Value).Select(kp => kp.Key);
-            return new PrioritySolverResult
+            return new PrioritySolverResult(null)
             {
                 lowPriorityVehicle = ordered.First(),
                 highPriorityVehicle = ordered.Last(),

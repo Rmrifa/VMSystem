@@ -19,7 +19,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
             NotifyServiceHelper.INFO($"無載貨車輛-{lowPriorityVehicle.Name} 應優先避讓給載貨車輛-{highPriorityVehicle.Name}");
 
 
-            return new PrioritySolverResult()
+            return new PrioritySolverResult(this)
             {
                 lowPriorityVehicle = lowPriorityVehicle,
                 highPriorityVehicle = highPriorityVehicle,

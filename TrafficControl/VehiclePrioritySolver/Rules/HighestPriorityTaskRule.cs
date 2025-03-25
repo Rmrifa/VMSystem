@@ -12,7 +12,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
                 return null;
 
             var lowPriorityVehicle = deadlockedVehicles.First(agv => agv != superOrderVehicle);
-            return new PrioritySolverResult()
+            return new PrioritySolverResult(this)
             {
                 lowPriorityVehicle = lowPriorityVehicle,
                 highPriorityVehicle = superOrderVehicle,

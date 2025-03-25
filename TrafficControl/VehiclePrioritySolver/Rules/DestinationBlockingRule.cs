@@ -20,7 +20,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
             var _lowPAGV = deadlockedVehicles.First(agv => _IsAnyAGVInNearbyOfDestineOfOthers(agv));
             var _highPAGV = deadlockedVehicles.First(agv => agv != _lowPAGV);
             NotifyServiceHelper.INFO($"{_lowPAGV.Name} 位於其他車輛任務終點或鄰近點.應優先避讓");
-            return new PrioritySolverResult
+            return new PrioritySolverResult(this)
             {
                 lowPriorityVehicle = _lowPAGV,
                 highPriorityVehicle = _highPAGV,

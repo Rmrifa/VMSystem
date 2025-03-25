@@ -32,7 +32,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
 
             IAGV HighPriortyAGV = deadlockedVehicles.First(v => v != forkAGV);
             NotifyServiceHelper.INFO($"叉車-{forkAGV.Name}應優先避讓至WIP PORT");
-            return new PrioritySolverResult
+            return new PrioritySolverResult(this)
             {
                 highPriorityVehicle = HighPriortyAGV,
                 lowPriorityVehicle = forkAGV,

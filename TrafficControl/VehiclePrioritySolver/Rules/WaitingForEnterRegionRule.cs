@@ -17,7 +17,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
             ForkLiftParkingRule forkLiftParkingRule = new ForkLiftParkingRule();
             PrioritySolverResult? parkToRackPrioty = forkLiftParkingRule.ResolvePriority(new List<IAGV>() { lowPriorityVehicle, highPriorityVehicle });
 
-            return new PrioritySolverResult()
+            return new PrioritySolverResult(this)
             {
                 lowPriorityVehicle = lowPriorityVehicle,
                 highPriorityVehicle = highPriorityVehicle,
