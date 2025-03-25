@@ -1,4 +1,5 @@
-﻿using AGVSystemCommonNet6.MAP;
+﻿using AGVSystemCommonNet6;
+using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
@@ -85,7 +86,7 @@ namespace VMSystem.Services.Navigation
 
         private PathPlanResultWrapper GetPathResultWrapper(clsPathInfo pathInfo, IAGV owner)
         {
-            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).ToList();
+            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).Where(agv=>!agv.currentMapPoint.IsChargeAble()).ToList();
             owner.NavigationState.UpdateNavigationPointsForPathCalculation(pathInfo.stations);
             var pathCoveryRegions = owner.NavigationState.NextPathOccupyRegionsForPathCalculation;
             List<MapRectangle> conflicPathRegion = new List<MapRectangle>();
