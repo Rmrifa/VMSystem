@@ -10,12 +10,19 @@ using System.Diagnostics;
 using AGVSystemCommonNet6.Exceptions;
 using VMSystem.TrafficControl;
 using VMSystem.Services.Navigation;
+using VMSystem.VMS;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
     public class MoveTaskDynamicPathPlanV3 : MoveTaskDynamicPathPlanV2
     {
         MapPoint nextWaitingRegionPassablePoint;
+
+        private enum PATH_CHIOSE
+        {
+            SHOREST_PATH,
+            SECONDARY_PATH
+        }
 
         public MoveTaskDynamicPathPlanV3()
         {
@@ -39,7 +46,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 Agv.NavigationState.ResetNavigationPoints();
                 //
                 bool isNavigationLostTimeout = false;
-                IEnumerable<MapPoint> dispatchCenterReturnPath = null;
+                IEnumerable<MapPoint>? dispatchCenterReturnPath = null;
                 MapPoint tempDestine = _finalMapPoint;
                 bool isHighProrityOrder = OrderData.IsHighestPriorityTask;
                 Stopwatch noPathGetTimer = Stopwatch.StartNew();
@@ -48,6 +55,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 MapPoint searchStartPt = Agv.currentMapPoint;
                 Agv.NavigationState.StateReset();
                 subStage = Stage;
+                PathPlanResultWrapper? currentPathPlanResultWrapper = null;
                 while (true)
                 {
                     if (IsTaskAborted())
@@ -69,10 +77,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 PathPlaner planner = new PathPlaner();
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
 
-                                var shorestSegmentPath = shorest?.movablePath;
-                                var secondarySegmentPath = secondary?.movablePath;
-
-                                dispatchCenterReturnPath = shorestSegmentPath;
+                                if (GetPathChoise() == PATH_CHIOSE.SHOREST_PATH)
+                                {
+                                    currentPathPlanResultWrapper = shorest;
+                                    dispatchCenterReturnPath = isHighProrityOrder && !shorest.conflicPoints.Any() ? shorest.path : shorest?.movablePath;
+                                }
+                                else
+                                {
+                                    currentPathPlanResultWrapper = secondary;
+                                    dispatchCenterReturnPath = secondary?.movablePath;
+                                }
                                 //dispatchCenterReturnPath = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, searchStartPt, tempDestine, OrderData, Stage,
                                 //                       DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, isNavigationLostTimeout));
 
@@ -120,17 +134,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                         if (noPathGetTimer.Elapsed.Seconds > 3)
                                         {
-                                            if (secondarySegmentPath != null && secondarySegmentPath.Count>1)
-                                            {
-                                                dispatchCenterReturnPath = secondarySegmentPath;
-                                                CurrentNavigationState = NAVIGATION_STATE.GoPassibleRegionWaitingPoint;
-                                                break;
-                                            }
-                                            else
-                                            {
-                                                Agv.NavigationState.currentConflicToAGV = secondary?.conflicVehicles.FirstOrDefault();
-                                                Agv.NavigationState.IsWaitingConflicSolve = true;
-                                            }
+                                            Agv.NavigationState.currentConflicToAGV = currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
+                                            var conflicePt = currentPathPlanResultWrapper.conflicPoints.FirstOrDefault();
+                                            Agv.NavigationState.IsWaitingConflicSolve = true;
+                                            UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 發生路徑衝突 (Pt:{conflicePt?.Graph.Display})");
+                                            await Task.Delay(300);
                                         }
 
                                     }
@@ -503,9 +511,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         public override void UpdateMoveStateMessage(string msg)
         {
-            string _prefix = CurrentNavigationState == NAVIGATION_STATE.Pendding ? "" : $"[{_navigationStateDescription}_{subStage}]";
+            string _prefix = CurrentNavigationState == NAVIGATION_STATE.Pendding ? "" : $"[{_navigationStateDescription}_{subStage}_{Agv.moveWeight}]";
 
             base.UpdateMoveStateMessage(_prefix + msg);
+        }
+
+        private PATH_CHIOSE GetPathChoise()
+        {
+            if (VMSManager.IsHighProrityVehicle(Agv, out double weight))
+                return PATH_CHIOSE.SHOREST_PATH;
+            else
+                return PATH_CHIOSE.SECONDARY_PATH;
         }
     }
 }

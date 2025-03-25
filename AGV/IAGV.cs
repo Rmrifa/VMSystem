@@ -111,6 +111,10 @@ namespace VMSystem.AGV
         event EventHandler OnAGVStatusDown;
 
         TaskExecuteHelper TaskExecuter { get; set; }
+        /// <summary>
+        /// 移動權重
+        /// </summary>
+        double moveWeight { get; }
     }
 
 }

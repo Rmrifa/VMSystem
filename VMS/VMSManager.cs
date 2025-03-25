@@ -677,5 +677,12 @@ namespace VMSystem.VMS
 
             return true;
         }
+
+        internal static bool IsHighProrityVehicle(IAGV agv, out double weight)
+        {
+            weight = agv.moveWeight;
+            var ordered = AllAGV.OrderByDescending(agv => agv.moveWeight).ToList();
+            return AllAGV.OrderByDescending(agv => agv.moveWeight).ToList().First().Name == agv.Name;
+        }
     }
 }

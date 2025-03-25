@@ -19,13 +19,13 @@ namespace VMSystem.Services.Navigation
             {
                 Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
                 OnlyNormalPoint = true,
-                Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
+                Strategy = PathFinder.PathFinderOption.STRATEGY.SHORST_DISTANCE,
                 ConstrainTags = _GetConstrainOfShorestPath(owner)
             };
 
             var pathFindOptionOfSecondayPath = new PathFinder.PathFinderOption
             {
-                Algorithm = PathFinder.PathFinderOption.ALGORITHM.DFS,
+                Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
                 OnlyNormalPoint = true,
                 Strategy = PathFinder.PathFinderOption.STRATEGY.SHORST_DISTANCE,
                 ConstrainTags = _GetConstrainOfSecondaryPath(owner)
@@ -45,13 +45,7 @@ namespace VMSystem.Services.Navigation
             try
             {
                 clsPathInfo secondaryPathReuslt = pathFinder.FindShortestPath(source, destine, pathFindOptionOfSecondayPath);
-
-                var pathes = pathFinder.FindPathes(source, destine, pathFindOptionOfSecondayPath);
-
-                List<PathPlanResultWrapper> warppers=pathes.Select(p => GetPathResultWrapper(p, owner)).Where(p=>p.conflicPoints.Count<2 && p.path.Count>1).OrderBy(p=>p.totalDistance).ToList();
-
-                secondaryPathReusltWrapper = warppers.FirstOrDefault();
-                //secondaryPathReusltWrapper = GetPathResultWrapper(secondaryPathReuslt, owner);
+                secondaryPathReusltWrapper = GetPathResultWrapper(secondaryPathReuslt, owner);
             }
             catch (Exception)
             {

@@ -611,6 +611,42 @@ namespace VMSystem.AGV
         public int currentFloor { get; set; } = 1;
         public string AgvIDStr => options.AGV_ID;
 
+        public double moveWeight
+        {
+            get
+            {
+                double _weight = 1;
+
+                bool isNotOnlineOrDown = main_state == MAIN_STATUS.DOWN || online_state == ONLINE_STATE.OFFLINE;
+                bool isExecutingOrder = this.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
+                if (!isExecutingOrder || isNotOnlineOrDown)
+                    return 0;
+
+                ACTION_TYPE orderAction = this.taskDispatchModule.OrderHandler.OrderAction;
+                bool isHighProrityOrder = this.taskDispatchModule.OrderHandler.OrderData.IsHighestPriorityTask;
+                if (orderAction == ACTION_TYPE.Carry)
+                {
+                    var stage = this.CurrentRunningTask()?.Stage;
+                    if (stage == VehicleMovementStage.Traveling_To_Source)
+                        _weight += 1050;
+                    else if (stage == VehicleMovementStage.WorkingAtSource || stage == VehicleMovementStage.Traveling_To_Destine)
+                        _weight += 1100;
+                    else
+                        _weight += 1000;
+                }
+                else if (orderAction == ACTION_TYPE.Load)
+                    _weight += 500;
+                else if (orderAction == ACTION_TYPE.Unload)
+                    _weight += 490;
+                else if (orderAction == ACTION_TYPE.Charge)
+                    _weight += 200;
+
+                if (isHighProrityOrder)
+                    _weight += 100000000;
+                return _weight;
+            }
+        }
+
         public async Task Run()
         {
             availabilityHelper = new AvailabilityHelper(Name);

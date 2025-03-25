@@ -542,7 +542,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         public override void UpdateMoveStateMessage(string msg)
         {
-            TrafficWaitingState.SetDisplayMessage($"{msg}");
+            TrafficWaitingState.SetDisplayMessage($"{msg}({Agv.moveWeight})");
         }
         protected abstract int GetSlotHeight();
         internal override void HandleAGVNavigatingFeedback(FeedbackData feedbackData)
