@@ -20,7 +20,7 @@ namespace VMSystem.Services.Navigation
             {
                 Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
                 OnlyNormalPoint = true,
-                Strategy = PathFinder.PathFinderOption.STRATEGY.SHORST_DISTANCE,
+                Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
                 ConstrainTags = _GetConstrainOfShorestPath(owner)
             };
 
@@ -28,7 +28,7 @@ namespace VMSystem.Services.Navigation
             {
                 Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
                 OnlyNormalPoint = true,
-                Strategy = PathFinder.PathFinderOption.STRATEGY.SHORST_DISTANCE,
+                Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
                 ConstrainTags = _GetConstrainOfSecondaryPath(owner)
             };
             PathPlanResultWrapper? shortestPathResultWrapper = null;
