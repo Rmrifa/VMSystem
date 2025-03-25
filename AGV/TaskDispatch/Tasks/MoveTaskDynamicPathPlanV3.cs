@@ -72,6 +72,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             await Task.Delay(100);
                             //DispatchCenter.GOAL_SELECT_METHOD goalSelectMethod = subStage != Stage ? DispatchCenter.GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY :
                             //                                                                                                                     DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL;
+                            if (subStage == Stage && tempDestine.TagNumber != finalMapPoint.TagNumber)
+                                tempDestine = finalMapPoint;
                             try
                             {
                                 await DispatchCenter.pathDispatchLock.WaitAsync();
