@@ -166,7 +166,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                                 else
                                 {
-                                    if (IsRotationAndForbidFirstMove(dispatchCenterReturnPath, out MapRectangle firstForwardPathRect))
+                                    if (IsRotationOnEntryPointHasWhenWorkStationHasVehicle(dispatchCenterReturnPath, out MapRectangle firstForwardPathRect))
+                                    {
+                                        LogInfoAsync($"{Agv.Name} 需轉向但位於有車輛停放的工作站進入點，動態關閉路徑-{firstForwardPathRect.ToString()}", true);
+
+                                        Agv.NavigationState.CurrentConflicRegion = firstForwardPathRect;
+                                        throw new RotatingOnSpinForbidPtException(firstForwardPathRect);
+                                    }
+                                    if (IsRotationAndForbidFirstMove(dispatchCenterReturnPath, out firstForwardPathRect))
                                     {
                                         Agv.NavigationState.CurrentConflicRegion = firstForwardPathRect;
                                         LogInfoAsync($"{Agv.Name} 位於不可旋轉點但須先轉向，動態關閉路徑-{firstForwardPathRect.ToString()}", true);
@@ -628,5 +635,44 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             else
                 return false;
         }
+
+
+        private bool IsRotationOnEntryPointHasWhenWorkStationHasVehicle(IEnumerable<MapPoint>? path, out MapRectangle firstPath)
+        {
+            firstPath = null;
+            if (path == null || !path.Any() || path.Count() < 2)
+                return false;
+
+            MapPoint firstPt = path.First();
+
+            bool isAgvLocatinFirstPt = Agv.currentMapPoint.TagNumber == firstPt.TagNumber;
+
+            if (!isAgvLocatinFirstPt)
+                return false;
+
+            var workStationPtTags = firstPt.TargetWorkSTationsPoints().ToList().Select(pt => pt.TagNumber).ToList();
+            var conflicVehilces = OtherAGV.Where(agv => workStationPtTags.Contains(agv.currentMapPoint.TagNumber))
+                    .Where(agv => agv.AGVCurrentPointGeometery.IsIntersectionTo(Agv.AGVRotaionGeometry)).ToList();
+            if (!conflicVehilces.Any())
+                return false;
+
+            List<MapPoint> _pathDetecting = path.ToList();
+            double agvCurrentAngle = Agv.states.Coordination.Theta;
+            double forwardAngleToNextPoint = Tools.CalculationForwardAngle(_pathDetecting[0], _pathDetecting[1]);
+            double angleToTurn = Tools.CalculateTheateDiff(agvCurrentAngle, forwardAngleToNextPoint);
+
+            bool willRotation = angleToTurn > 45;
+            if (!willRotation)
+                return false;
+
+            firstPath = new AGVSystemCommonNet6.MAP.Geometry.MapRectangle()
+            {
+                StartPoint = _pathDetecting[0],
+                EndPoint = _pathDetecting[1]
+            };
+            return true;
+        }
+
+
     }
 }
