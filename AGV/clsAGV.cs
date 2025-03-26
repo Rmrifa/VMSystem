@@ -711,25 +711,29 @@ namespace VMSystem.AGV
                 {
                     var stage = this.CurrentRunningTask()?.Stage;
                     if (stage == VehicleMovementStage.Traveling_To_Source)
-                        _weight += 1050;
+                        _weight += 6;
                     else if (stage == VehicleMovementStage.WorkingAtSource || stage == VehicleMovementStage.Traveling_To_Destine)
-                        _weight += 1100;
+                        _weight += 7;
                     else
-                        _weight += 1000;
+                        _weight += 5;
                 }
                 else if (orderAction == ACTION_TYPE.Load)
-                    _weight += 500;
+                    _weight += 4;
                 else if (orderAction == ACTION_TYPE.Unload)
-                    _weight += 490;
+                    _weight += 3;
                 else if (orderAction == ACTION_TYPE.None)
-                    _weight += 250;
+                    _weight += 2;
                 else if (orderAction == ACTION_TYPE.Charge)
-                    _weight += 200;
+                    _weight += 1;
+
+                if (states.Cargo_Status == 1)
+                    _weight *= 1.2;
 
                 if (isHighProrityOrder)
-                    _weight *= 2;
+                    _weight *= 1.3;
 
-                _weight += (DateTime.Now - orderStartTime).TotalSeconds;
+                _weight *= (double)currentMapPoint.PriorityOfTask;
+
                 return _weight;
             }
         }
