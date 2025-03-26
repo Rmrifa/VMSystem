@@ -57,6 +57,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 Agv.NavigationState.StateReset();
                 subStage = Stage;
                 PathPlanResultWrapper? currentPathPlanResultWrapper = null;
+                bool lastPtRgistFail = false;
                 while (true)
                 {
 
@@ -80,7 +81,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 await DispatchCenter.pathDispatchLock.WaitAsync();
                                 PathPlaner planner = new PathPlaner();
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
-                                var pathChise = GetPathChoise();
+                                var pathChise = lastPtRgistFail ? PATH_CHIOSE.SECONDARY_PATH : GetPathChoise();
                                 if (pathChise == PATH_CHIOSE.SHOREST_PATH)
                                 {
                                     currentPathPlanResultWrapper = shorest;
@@ -276,12 +277,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 noPathGetTimer.Reset();
                                 if (!StaMap.RegistPoint(Agv.Name, dispatchCenterReturnPath, out string msg))
                                 {
+                                    lastPtRgistFail = true;
                                     UpdateMoveStateMessage(msg);
                                     searchStartPt = await ReplanWork("註冊點位失敗");
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                     break;
                                 }
-
+                                lastPtRgistFail = false;
                                 var newTraj = PathFinder.GetTrajectory(dispatchCenterReturnPath.ToList());
                                 if (IsNewPathBeenSendPreviouse(_previsousTrajectorySendToAGV, newTraj))
                                 {

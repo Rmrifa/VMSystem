@@ -275,14 +275,14 @@ namespace VMSystem.TrafficControl
                     args.WaitSignal.Reset();
                     args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;
                     args.Message = _waitMessage;
-                    await StaMap.UnRegistPointsOfAGVRegisted(_RaiseReqAGV);
+                    await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
                 }
                 else
                 {
                     await Task.Delay(200);
                     if (!StaMap.RegistPoint(_RaiseReqAGV.Name, entryPointOfWorkStation, out string _erMsg))
                     {
-                        await StaMap.UnRegistPointsOfAGVRegisted(_RaiseReqAGV);
+                        await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
                         NotifyServiceHelper.WARNING($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}尚不允許!:{_erMsg}");
                         _isNeedWait = true;
                         args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;
@@ -431,6 +431,24 @@ namespace VMSystem.TrafficControl
             #endregion
         }
 
+        private static async Task UnLockRegistProcessWhenLeaveWorkStationReject(IAGV raiseReqAGV)
+        {
+            bool entryPtUnregist = TrafficControlParameters.Basic.UnLockEntryPointWhenParkAtEquipment;
+            if (entryPtUnregist)
+                await StaMap.UnRegistPointsOfAGVRegisted(raiseReqAGV);
+            else
+            {
+                List<int> keepRegistStateTags = new List<int>() { raiseReqAGV.currentMapPoint.TagNumber };
+                var entryPts = raiseReqAGV.currentMapPoint.TargetNormalPoints().Select(pt => pt.TagNumber).ToList();
+                keepRegistStateTags.AddRange(entryPts);
+                //除了當前位置跟進入點，以外全部解註冊
+                List<int> toUnRegistTags = StaMap.RegistDictionary.Where(pair => pair.Value.RegisterAGVName == raiseReqAGV.Name)
+                                            .Where(pair => !keepRegistStateTags.Contains(pair.Key))
+                                            .Select(pair => pair.Key).ToList();
+
+                await StaMap.UnRegistPoints(raiseReqAGV.Name, toUnRegistTags);
+            }
+        }
 
         public static List<TrafficControlCommander> TrafficEventCommanders = new List<TrafficControlCommander>();
         private static void OrderHandlerBase_OnBufferOrderStarted(object? sender, OrderHandlerBase.BufferOrderState bufferOrderState)

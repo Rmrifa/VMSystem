@@ -4,6 +4,7 @@ using AGVSystemCommonNet6.MAP.Geometry;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Extensions;
+using VMSystem.TrafficControl;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.MAP.PathFinder;
 
@@ -15,10 +16,10 @@ namespace VMSystem.Services.Navigation
         public async Task<(PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper)> GetPathPlanResult(IAGV owner, int source, int destine)
         {
             PathFinder pathFinder = new PathFinder();
-
+            var algorithm = TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm;
             var pathFindOptionOfShortestPath = new PathFinder.PathFinderOption
             {
-                Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
+                Algorithm = algorithm,
                 OnlyNormalPoint = true,
                 Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
                 ConstrainTags = _GetConstrainOfShorestPath(owner)
@@ -26,7 +27,7 @@ namespace VMSystem.Services.Navigation
 
             var pathFindOptionOfSecondayPath = new PathFinder.PathFinderOption
             {
-                Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
+                Algorithm = algorithm,
                 OnlyNormalPoint = true,
                 Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
                 ConstrainTags = _GetConstrainOfSecondaryPath(owner).Where(pt => pt != destine && pt != source).ToList()
