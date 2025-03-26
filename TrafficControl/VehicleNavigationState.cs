@@ -384,7 +384,7 @@ namespace VMSystem.TrafficControl
                 List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
                 output.AddRange(_pathPoints);
                 NextNavigtionPointsForPathCalculation = output.Where(pt => pt.TagNumber != 0).Distinct().ToList();
-                NextPathOccupyRegionsForPathCalculation = GeneratePathConverGeometry(NextNavigtionPointsForPathCalculation.ToList(), lengthWithExpand, widthWithExpand, vehicleLength, firstRotateSquareLen: vehicleLength, 15);
+                NextPathOccupyRegionsForPathCalculation = GeneratePathConverGeometry(NextNavigtionPointsForPathCalculation.ToList(), lengthWithExpand, widthWithExpand, rotateLen: lengthWithExpand, firstRotateSquareLen: lengthWithExpand, 15);
             }
             catch (Exception ex)
             {

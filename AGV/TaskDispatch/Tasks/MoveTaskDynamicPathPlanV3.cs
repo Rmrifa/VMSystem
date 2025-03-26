@@ -59,8 +59,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 PathPlanResultWrapper? currentPathPlanResultWrapper = null;
                 while (true)
                 {
+
                     if (IsTaskAborted())
-                        return;
+                        throw new TaskCanceledException();
                     switch (CurrentNavigationState)
                     {
                         case NAVIGATION_STATE.Pendding:
@@ -271,6 +272,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     UpdateMoveStateMessage(msg);
                                     searchStartPt = await ReplanWork("註冊點位失敗");
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                    break;
                                 }
 
                                 var newTraj = PathFinder.GetTrajectory(dispatchCenterReturnPath.ToList());
@@ -408,6 +410,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         case NAVIGATION_STATE.CycleStopReplan:
                             break;
                         case NAVIGATION_STATE.Completed:
+                            if (Agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN)
+                                throw new AGVStatusDownException();
                             return;
                         default:
                             break;
@@ -431,6 +435,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
                 UpdateStateDisplayMessage($"任務取消中");
                 await WaitAGVNotRunning();
+
+                if (Agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN)
+                    throw new AGVStatusDownException();
+                throw ex;
             }
             catch (Exception ex)
             {
