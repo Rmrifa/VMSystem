@@ -98,7 +98,7 @@ namespace VMSystem.AGV.TaskDispatch
             distanceOfVehicleMoveTo = distanceOfVehicleMoveTo.OrderBy(pair => GetDistanceWithWeightByCarrierExistRack(pair.Key.TagNumber, pair.Value))
                                                              .ToDictionary(pair => pair.Key, pair => pair.Value);
             distanceOfVehicleMoveTo = distanceOfVehicleMoveTo.ToDictionary(p => p.Key, p => IsAssignOrder(p.Key) || p.Key.IsAnyVehicleWillGoToRegionOfSpeficTag() ? p.Value * 1000000 : p.Value);
-            distanceOfVehicleMoveTo = distanceOfVehicleMoveTo.OrderBy(p => p.Value).ToDictionary(pair => pair.Key, pair => pair.Value);
+            distanceOfVehicleMoveTo = distanceOfVehicleMoveTo.OrderByDescending(p => p.Value).ToDictionary(pair => pair.Key, pair => pair.Value);
             parkableSpot = distanceOfVehicleMoveTo.FirstOrDefault().Key;
             return parkableSpot != null;
         }

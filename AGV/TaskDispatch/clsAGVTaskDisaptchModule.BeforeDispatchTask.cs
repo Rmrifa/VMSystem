@@ -142,7 +142,8 @@ namespace VMSystem.AGV
 
                 Dictionary<MapPoint, double> distance_of_destine = distanceCalculateReuslts.ToDictionary(obj => obj.Item1, obj => obj.Item2);
 
-                var ordered = distance_of_destine.OrderBy(kp => kp.Value);//距離從近至遠排序
+                //var ordered = distance_of_destine.OrderBy(kp => kp.Value);//距離從近至遠排序
+                var ordered = distance_of_destine.OrderByDescending(kp => kp.Value);//距離從遠至近排序
                 try
                 {
                     List<Task<(MapPoint, clsPathInfo)>> _findPathTasks = new();
