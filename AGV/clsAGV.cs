@@ -727,7 +727,8 @@ namespace VMSystem.AGV
                     _weight += 200;
 
                 if (isHighProrityOrder)
-                    _weight += 100000000;
+                    _weight *= 2;
+
                 _weight += (DateTime.Now - orderStartTime).TotalSeconds;
                 return _weight;
             }
