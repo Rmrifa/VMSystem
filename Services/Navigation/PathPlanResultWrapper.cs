@@ -16,31 +16,45 @@ namespace VMSystem.Services.Navigation
         {
             get
             {
-                if (path == null)
-                    return null;
-
-                if (!conflicPoints.Any())
-                    return GetPathToGoFirstTrafficControlPt(path);
-
-                MapPoint firstConsflicPt = path.FirstOrDefault(pt => conflicPoints.Select(p => p.TagNumber).Contains(pt.TagNumber));
-
-
-                int index = path.IndexOf(firstConsflicPt);
-
-                if (index == 0)
-                    return null;
-
-                var lastNonVirtualPt = path.Last(pt => !pt.IsVirtualPoint && pt.SpinMode != 1 && path.IndexOf(pt) < index);
-                int indexOfLastNonVirtualPT = path.IndexOf(lastNonVirtualPt);
-                return GetPathToGoFirstTrafficControlPt(path.Take(indexOfLastNonVirtualPT + 1).ToList());
-
-                List<MapPoint> GetPathToGoFirstTrafficControlPt(List<MapPoint> path)
+                try
                 {
-                    int index = path.Skip(1).ToList().FindIndex(p => p.IsTrafficCheckPoint);
-                    if (index < 0)
-                        return path;
-                    var ret = path.Take(index + 2).ToList();
-                    return ret;
+
+                    if (path == null || !path.Any())
+                        return null;
+
+                    if (!conflicPoints.Any())
+                        return GetPathToGoFirstTrafficControlPt(path);
+
+                    MapPoint? firstConsflicPt = path.FirstOrDefault(pt => conflicPoints.Select(p => p.TagNumber).ToList().Contains(pt.TagNumber));
+                    int index = path.IndexOf(firstConsflicPt);
+                    if (index == 0)
+                        return null;
+
+                    try
+                    {
+
+                        var lastNonVirtualPt = path.ToList().Last(pt => !pt.IsVirtualPoint && pt.SpinMode != 1 && path.IndexOf(pt) < index);
+                        int indexOfLastNonVirtualPT = path.IndexOf(lastNonVirtualPt);
+                        return GetPathToGoFirstTrafficControlPt(path.Take(indexOfLastNonVirtualPT + 1).ToList());
+
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        return path.Take(1).ToList();
+                    }
+                    List<MapPoint> GetPathToGoFirstTrafficControlPt(List<MapPoint> path)
+                    {
+                        int index = path.Skip(1).ToList().FindIndex(p => p.IsTrafficCheckPoint);
+                        if (index < 0)
+                            return path;
+                        var ret = path.Take(index + 2).ToList();
+                        return ret;
+                    }
+                }
+
+                catch (Exception ex)
+                {
+                    return null;
                 }
             }
         }
