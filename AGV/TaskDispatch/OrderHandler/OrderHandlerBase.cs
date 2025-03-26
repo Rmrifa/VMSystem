@@ -375,7 +375,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             await _HandleTaskStateFeedbackSemaphoreSlim.WaitAsync();
             try
             {
-               log($"{Agv.Name} 任務回報 (LastVisitedTag={Agv.states.Last_Visited_Node},Coordination={Agv.states.Coordination.ToString()})=> {feedbackData.ToJson( Formatting.None)}");
+                log($"{Agv.Name} 任務回報 (LastVisitedTag={Agv.states.Last_Visited_Node},Coordination={Agv.states.Coordination.ToString()})=> {feedbackData.ToJson(Formatting.None)}");
                 _ = Task.Run(async () =>
                 {
                     if (feedbackData.TaskStatus == TASK_RUN_STATUS.ACTION_FINISH)
@@ -469,7 +469,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
             TaskCancelledFlag = true;
             TaskCancelReason = reason;
-            RunningTask.CancelTask(hostAction);
+
+            bool noSendToAGV = TrafficControlCenter.TrafficControlParameters.Experimental.CycleStopWithoutSendCmdToAGV;
+            if (noSendToAGV || Debugger.IsAttached)
+                RunningTask.CancelTaskWithoutSendCycleStopToAGV(hostAction);
+            else
+                RunningTask.CancelTask(hostAction);
             _CurrnetTaskFinishResetEvent.Set();
             _WaitOtherVehicleLeaveFromPortCancelTokenSource?.Cancel();
             _UserAortOrderFlag = isManual;

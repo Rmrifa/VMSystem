@@ -442,7 +442,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             var result = await TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(pointNames);
             return (result.confirm, result.message, pointNames);
         }
-        public virtual async void CancelTask(string hostAction = "")
+        public virtual async Task CancelTask(string hostAction = "", bool sendCycleStopToAGV = true)
         {
             try
             {
@@ -472,7 +472,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 _TaskCancelTokenSource.Cancel();
                 IsTaskCanceled = true;
                 this.Dispose();
-                await SendCancelRequestToAGV();
+                if (sendCycleStopToAGV)
+                    await SendCancelRequestToAGV();
                 NavigationResume(isResumeByWaitTimeout: false);
             }
             catch (Exception ex)
@@ -484,6 +485,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             }
         }
+
+        public virtual async Task CancelTaskWithoutSendCycleStopToAGV(string hostAction = "")
+        {
+            await CancelTask(hostAction, false);
+        }
+
         Debouncer _SendCancleRequestToAGVDebouncer = new Debouncer();
         internal async Task SendCancelRequestToAGV()
         {
@@ -705,7 +712,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             logger.Trace($"Start wait AGV Not Running..Begin Status={Agv.main_state}.(Trigger by :{message})");
             await Task.Delay(100);
 
-            if(Agv.main_state!= clsEnums.MAIN_STATUS.RUN)
+            if (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
             {
                 await Task.Delay(500);
             }

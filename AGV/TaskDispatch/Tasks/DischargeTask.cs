@@ -164,12 +164,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return nextGoal.TargetNormalPoints().Any(pt => pt.GetRegion().Name == regionToReach.Name) || nextGoal.GetRegion().Name == regionToReach.Name;
             }
         }
-
-        public override void CancelTask(string hostAction = "")
-        {
-            base.CancelTask(hostAction);
-        }
-
         internal override bool CheckCargoStatus(out ALARMS alarmCode)
         {
             alarmCode = ALARMS.NONE;

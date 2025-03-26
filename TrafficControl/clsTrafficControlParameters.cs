@@ -121,7 +121,7 @@ namespace VMSystem.TrafficControl
             /// 訂單轉移參數配置
             /// </summary>
             public OrderTransferConfiguration OrderTransfer { get; set; } = new OrderTransferConfiguration();
-
+            public bool CycleStopWithoutSendCmdToAGV { get; set; } = false;
         }
     }
 

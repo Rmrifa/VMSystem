@@ -260,7 +260,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             return tags.Distinct().ToList();
         }
-        public override void CancelTask(string hostAction = "")
+        public override async Task CancelTask(string hostAction = "", bool sendCycleStopCmdToAGV = true)
         {
             if (MoveTaskEvent != null)
             {
@@ -268,7 +268,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 MoveTaskEvent.TrafficResponse.Wait_Traffic_Control_Finish_ResetEvent.Set();
             }
 
-            base.CancelTask(hostAction);
+            await base.CancelTask(hostAction, sendCycleStopCmdToAGV);
         }
         public override async Task SendTaskToAGV()
         {
