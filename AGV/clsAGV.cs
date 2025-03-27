@@ -87,7 +87,7 @@ namespace VMSystem.AGV
 
         private async Task HandleAlarmCodesReported()
         {
-            List<int> ignoreAlCodes = new List<int>() { 1110, 1120 };
+            List<int> ignoreAlCodes = new List<int>() { 1110, 1120, 1130, 1140 };
             while (true)
             {
                 await Task.Delay(1000);
