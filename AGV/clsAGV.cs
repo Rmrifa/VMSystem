@@ -703,8 +703,8 @@ namespace VMSystem.AGV
                 bool isExecutingOrder = this.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
 
                 bool isNotOnMainPath = currentMapPoint.StationType != STATION_TYPE.Normal;
-
-                if (!isExecutingOrder || isNotOnlineOrDown || isNotOnMainPath)
+                bool isWaitingForEnterPassRegion = NavigationState.RegionControlState.IsWaitingForEntryRegion;
+                if (!isExecutingOrder || isNotOnlineOrDown || isNotOnMainPath || isWaitingForEnterPassRegion)
                     return 0;
 
                 ACTION_TYPE orderAction = this.taskDispatchModule.OrderHandler.OrderAction;
