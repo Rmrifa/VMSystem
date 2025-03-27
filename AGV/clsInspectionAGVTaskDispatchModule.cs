@@ -22,7 +22,7 @@ namespace VMSystem.AGV
                     return (false, null, alarm_code);
                 }
 
-                List<MapPoint> exchangersPoints = StaMap.GetChargeableStations();
+                List<MapPoint> exchangersPoints = await StaMap.GetChargeableStations();
                 optimized_workstation = exchangersPoints.Count == 0 ? null : exchangersPoints.First();
                 alarm_code = optimized_workstation == null ? ALARMS.NO_AVAILABLE_BAT_EXCHANGER_USABLE : ALARMS.NONE;
                 return (optimized_workstation != null, optimized_workstation, alarm_code);

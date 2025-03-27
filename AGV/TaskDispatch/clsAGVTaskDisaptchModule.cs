@@ -18,6 +18,7 @@ using VMSystem.AGV.TaskDispatch;
 using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.AGV.TaskDispatch.OrderHandler.DestineChangeWokers;
 using VMSystem.AGV.TaskDispatch.Tasks;
+using VMSystem.Dispatch;
 using VMSystem.TrafficControl.Solvers;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.clsEnums;
@@ -154,7 +155,8 @@ namespace VMSystem.AGV
                         AlarmManagerCenter.RemoveAlarm(_charge_forbid_alarm.Result);
                     _charge_forbid_alarm = null;
 
-                    ParkStationSearch _parkStationSearcher = new ParkStationSearch();
+                    ParkStationSearch _parkStationSearcher = new ParkStationSearch(DispatchCenter.ChargeStationDispatchConfigs.DistanceOrderBy,
+                                                                                   onlyChargeStation: !DispatchCenter.ChargeStationDispatchConfigs.UseParkableBufferWhenBatteryLevelHigh);
                     try
                     {
                         await semaphore.WaitAsync();

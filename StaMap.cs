@@ -2,6 +2,7 @@
 using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
+using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Notify;
 using NLog;
 using System.Collections.Concurrent;
@@ -106,23 +107,15 @@ namespace VMSystem
             return chargeableStations;
         }
 
-        internal static List<MapPoint> GetChargeableStations(IAGV TargetAGV = null)
+        internal static async Task<List<MapPoint>> GetChargeableStations(IAGV TargetAGV = null)
         {
-            if (Map == null)
-                Download();
-
-            var chargeableStations = Map.Points.Values.Where(sta => sta.Enable && sta.IsChargeAble()).ToList();
             if (TargetAGV == null)
             {
+                var chargeableStations = Map.Points.Values.Where(sta => sta.Enable && sta.IsChargeAble()).ToList();
                 return chargeableStations;
             }
-            var AGVuseableChargePoint = StaMap.GetPointByTagNumber(TargetAGV.options.List_ChargeStation);
-            if (AGVuseableChargePoint.Count == 0)
-            {
-                return chargeableStations;
-            }
-            chargeableStations = chargeableStations.Intersect(AGVuseableChargePoint).ToList();
-            return chargeableStations;
+            var response = await AGVSSerivces.TRAFFICS.GetUseableChargeStationTags(TargetAGV.Name);
+            return response.usableChargeStationTags.Select(tag => StaMap.GetPointByTagNumber(tag)).Where(pt => pt.Enable).ToList();
         }
 
         internal static List<MapPoint> GetAvoidStations()

@@ -1,5 +1,7 @@
-﻿using AGVSystemCommonNet6.Alarm;
+﻿using AGVSystemCommonNet6;
+using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.Configuration;
+using AGVSystemCommonNet6.Configuration.Charge;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.DATABASE.BackgroundServices;
 using AGVSystemCommonNet6.HttpTools.ApiMiddlewares;
@@ -36,6 +38,9 @@ try
     _secsConfigsService.InitializeAsync();
 
     var builder = WebApplication.CreateBuilder(args);
+
+    InjectChargeConfigs(builder);
+
     builder.Logging.ClearProviders();
     builder.Logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Information);
     builder.Host.UseNLog();
@@ -111,6 +116,9 @@ try
 
     //add signalIR service
     builder.Services.AddSignalR().AddJsonProtocol(options => { options.PayloadSerializerOptions.PropertyNamingPolicy = null; });
+    // 將配置綁定到 AppSettings 類別
+    builder.Services.Configure<AppSettings>(builder.Configuration.GetSection("AppSettings"));
+
 
     var app = builder.Build();
     var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
@@ -163,4 +171,17 @@ catch (Exception ex)
 finally
 {
     LogManager.Shutdown();
+}
+
+static void InjectChargeConfigs(WebApplicationBuilder builder)
+{
+    string fileName = "ChargeConfiguration.json";
+    string jsonFIle = Path.Combine(AGVSConfigulator.ConfigsFilesFolder, fileName);
+    if (!File.Exists(jsonFIle))
+    {
+        File.WriteAllText(jsonFIle,new ChargeConfigs().ToJson());
+    }
+
+    builder.Configuration.SetBasePath(AGVSConfigulator.ConfigsFilesFolder).AddJsonFile(fileName, optional: false, reloadOnChange: true);
+    builder.Services.Configure<ChargeStationOrderConfig>(builder.Configuration.GetSection("ChargeStationDispatch"));
 }

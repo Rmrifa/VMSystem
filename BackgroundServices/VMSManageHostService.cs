@@ -1,7 +1,10 @@
 ﻿
 using AGVSystemCommonNet6.Configuration;
+using AGVSystemCommonNet6.Configuration.Charge;
 using AGVSystemCommonNet6.DATABASE;
+using Microsoft.Extensions.Options;
 using VMSystem.AGV.TaskDispatch.OrderHandler;
+using VMSystem.Dispatch;
 using VMSystem.VMS;
 
 namespace VMSystem.BackgroundServices
@@ -11,11 +14,13 @@ namespace VMSystem.BackgroundServices
         IServiceProvider serviceProvider;
         AGVSDbContext dbContext;
         SECSConfigsService secsConfigService;
-        public VMSManageHostService(IServiceScopeFactory scopeFactory)
+        public VMSManageHostService(IServiceScopeFactory scopeFactory,IOptions<ChargeStationOrderConfig> ChargeStationDispatchOptions)
         {
             serviceProvider = scopeFactory.CreateScope().ServiceProvider;
             dbContext = serviceProvider.GetRequiredService<AGVSDbContext>();
             secsConfigService = serviceProvider.GetRequiredService<SECSConfigsService>();
+
+            DispatchCenter.ChargeStationDispatchConfigs = ChargeStationDispatchOptions.Value;
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)

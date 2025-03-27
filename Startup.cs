@@ -45,6 +45,7 @@ namespace VMSystem
 
             AGVSConfigulator.Init(configRootFolder);
             PartsAGVSHelper.LoadParameters("C:\\AGVS\\PartConnection.json");
+            string chargeConfigFilePath = Path.Combine(configRootFolder, $"ChargeConfiguration.json");
         }
 
         internal static void ConsoleInit()
