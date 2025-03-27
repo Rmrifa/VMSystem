@@ -9,6 +9,7 @@ using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.VMS;
 using AGVSystemCommonNet6.Notify;
+using System.Diagnostics;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl;
 using VMSystem.TrafficControl.ConflicDetection;
@@ -542,7 +543,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         public override void UpdateMoveStateMessage(string msg)
         {
-            TrafficWaitingState.SetDisplayMessage($"{msg}({Agv.moveWeight})");
+            string _subMsg = Debugger.IsAttached ? $"\r\n(isWaitingForLeaveWorkStation:{Agv.IsWaitingLeaveWorkstationNow()},b:{Agv.NavigationState.WorkStationMoveState.ToString()})\"" : "";
+            TrafficWaitingState.SetDisplayMessage($"{msg}{_subMsg}");
         }
         protected abstract int GetSlotHeight();
         internal override void HandleAGVNavigatingFeedback(FeedbackData feedbackData)

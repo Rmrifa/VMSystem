@@ -139,5 +139,10 @@ namespace VMSystem.Extensions
             return agv.currentMapPoint.GetMoveToDistance(tag);
         }
 
+        public static bool IsWaitingLeaveWorkstationNow(this IAGV agv)
+        {
+            bool _isAgvWaitingForLeaveWorkStation = agv.currentMapPoint?.StationType != MapPoint.STATION_TYPE.Normal && agv.NavigationState.IsWaitingForLeaveWorkStation;
+            return _isAgvWaitingForLeaveWorkStation;
+        }
     }
 }

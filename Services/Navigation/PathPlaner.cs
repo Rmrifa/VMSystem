@@ -1,6 +1,7 @@
 ﻿using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
+using System.Drawing;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Extensions;
@@ -102,6 +103,13 @@ namespace VMSystem.Services.Navigation
                     var conflicRegion = _agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.FirstOrDefault(_pathRegion => _pathRegion.IsIntersectionTo(pathRegion));
                     if (conflicRegion != null)
                     {
+                        bool isConflicPtIsAGVCurrentTag = pathRegion.StartPoint.TagNumber == pathRegion.EndPoint.TagNumber && pathRegion.StartPoint.TagNumber == owner.currentMapPoint.TagNumber;
+                        // 如果衝突的車輛正在等待退出工作站，旋轉若不會與其當前站點的body region干涉，也是做不干涉
+                        if (isConflicPtIsAGVCurrentTag && !isRotationConclifTo(owner, _agv))
+                        {
+                            continue;
+                        }
+
                         conflicVehicles.Add(_agv);
                         conflicPathRegion.Add(pathRegion);
                     }
@@ -115,6 +123,16 @@ namespace VMSystem.Services.Navigation
             resultWrapper.conflicPoints = conflicPathRegion.SelectMany(rec => new MapPoint[2] { rec.StartPoint, rec.EndPoint }).DistinctBy(p => p.TagNumber).ToList();
             resultWrapper.conflicVehicles = conflicVehicles.DistinctBy(v => v.Name).ToList();
             return resultWrapper;
+        }
+
+        private bool isRotationConclifTo(IAGV checkRotationAgv, IAGV refAgv)
+        {
+            double sideLen = checkRotationAgv.NavigationState.lengthWithExpand;
+            var rotationRegion = Tools.CreateSquare(new PointF(), sideLen);
+
+            bool isConflic = refAgv.AGVCurrentPointGeometery.IsIntersectionTo(rotationRegion);
+
+            return isConflic;
         }
     }
 

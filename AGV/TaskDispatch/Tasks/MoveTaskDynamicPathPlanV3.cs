@@ -109,6 +109,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     catch (Exception ex)
                                     {
                                     }
+
+                                    if (_isReturnDestineIsSearchStartPt)
+                                    {
+                                        List<MapPoint> _path = currentPathPlanResultWrapper.path.ToList();
+                                        if (IsRotationOnEntryPointHasWhenWorkStationHasVehicle(currentPathPlanResultWrapper.path, out MapRectangle firstForwardPathRect))
+                                        {
+                                            LogInfoAsync($"{Agv.Name} 需轉向但位於有車輛停放的工作站進入點，動態關閉路徑-{firstForwardPathRect.ToString()}", true);
+                                            Agv.NavigationState.CurrentConflicRegion = firstForwardPathRect;
+                                            throw new RotatingOnSpinForbidPtException(firstForwardPathRect);
+                                        }
+                                    }
+
                                     if (subStage == VehicleMovementStage.AvoidPath)
                                     {
                                         searchStartPt = await ReplanWork("Avoid but no path again.");
@@ -557,15 +569,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         public override void UpdateMoveStateMessage(string msg)
         {
+            string subMsg = string.Empty;
             if (Debugger.IsAttached)
-            {
-                string _prefix = CurrentNavigationState == NAVIGATION_STATE.Pendding ? "" : $"[{_navigationStateDescription}_{subStage}_{Agv.moveWeight}]";
-                base.UpdateMoveStateMessage(_prefix + msg);
-            }
-            else
-            {
-                base.UpdateMoveStateMessage(msg);
-            }
+                subMsg = CurrentNavigationState == NAVIGATION_STATE.Pendding ? "" : $"\r\n[{_navigationStateDescription}_{subStage}_isWaitingForLeaveWorkStation :{Agv.IsWaitingLeaveWorkstationNow()}]";
+            base.UpdateMoveStateMessage($"{msg}{subMsg}");
         }
 
         private PATH_CHIOSE GetPathChoise()
@@ -584,8 +591,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             conflicPathes = new List<MapRectangle>();
             if (path != null && path.Any())
             {
-                var _path = path.Where(pt => pt.TagNumber != finalMapPoint.TagNumber).ToList();
+                var _path = path.ToList();
                 IAGV refAGV = this.Agv;
+                //first spin
+
                 for (int i = 0; i < _path.Count; i++)
                 {
                     var pathSegments = _path.Skip(i).Take(3).ToList();
@@ -610,6 +619,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
 
             return conflicPathes.Any();
+
+
+
         }
         private bool IsRotationAndForbidFirstMove(IEnumerable<MapPoint>? path, out MapRectangle firstPath)
         {
