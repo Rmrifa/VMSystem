@@ -719,7 +719,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
             {
-                if (stopwatch.Elapsed.Seconds > 3)
+                if (stopwatch.Elapsed.TotalSeconds > 3)
                 {
                     string logMsg = $"Waiting for {Agv.Name} main status not RUN...({message})";
                     NotifyServiceHelper.WARNING(logMsg);

@@ -79,9 +79,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             try
                             {
                                 await DispatchCenter.pathDispatchLock.WaitAsync();
-                                PathPlaner planner = new PathPlaner();
+                                bool noPathTooLong = noPathGetTimer.Elapsed.TotalSeconds > 30;
+
+                                PathPlaner planner = new PathPlaner(new PathPlaner.PlanerOptions
+                                {
+                                    SecondaryPathConstrainIncloudePathesOccupied = noPathTooLong
+                                });
+
+
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
-                                var pathChise = lastPtRgistFail ? PATH_CHIOSE.SECONDARY_PATH : GetPathChoise();
+                                var pathChise = lastPtRgistFail || noPathTooLong ? PATH_CHIOSE.SECONDARY_PATH : GetPathChoise();
                                 if (pathChise == PATH_CHIOSE.SHOREST_PATH)
                                 {
                                     currentPathPlanResultWrapper = shorest;
@@ -149,7 +156,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     {
                                         Agv.NavigationState.ResetNavigationPoints();
 
-                                        if (noPathGetTimer.Elapsed.Seconds > 3)
+                                        if (noPathGetTimer.Elapsed.TotalSeconds > 3)
                                         {
                                             searchStartPt = Agv.currentMapPoint;
                                             await RestoreClosedPathes();
@@ -388,7 +395,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             MapPoint avoidPt = Agv.NavigationState.AvoidActionState.AvoidPt;
 
                             bool isAGVArriveAvoidPoint = avoidPt?.TagNumber == Agv.currentMapPoint.TagNumber && Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN;
-                            bool isGoToAvoidPtButConflic = Agv.NavigationState.currentConflicToAGV != null && waitReachAvoidPtTimer.Elapsed.Seconds > 10;
+                            bool isGoToAvoidPtButConflic = Agv.NavigationState.currentConflicToAGV != null && waitReachAvoidPtTimer.Elapsed.TotalSeconds > 10;
                             if (isAGVArriveAvoidPoint || isGoToAvoidPtButConflic)
                             {
                                 waitReachAvoidPtTimer.Reset();
@@ -411,7 +418,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 UpdateStateDisplayMessage($"等待-{regionWaitingForPassOrIn.Name}可進入或通過");
                             }
                             await Task.Delay(1000);
-                            bool isWaitTimeout = waitRegionEnterableTimer.Elapsed.Seconds > 10;
+                            bool isWaitTimeout = waitRegionEnterableTimer.Elapsed.TotalSeconds > 10;
                             var regionState = RegionManager.RegionsStates[regionWaitingForPassOrIn];
                             if (regionState.IsEnterable || isWaitTimeout)
                             {

@@ -585,6 +585,16 @@ namespace VMSystem
             return tags;
         }
         private static SemaphoreSlim pathDynamicEditSemaphoreSlim = new SemaphoreSlim(1, 1);
+
+
+
+        internal static async Task<bool> TryRemovePathDynamic(MapPath path)
+        {
+            var startPt = StaMap.GetPointByIndex(path.StartPtIndex);
+            var endPt = StaMap.GetPointByIndex(path.EndPtIndex);
+            (bool confirmed, MapPath rmPath) = await TryRemovePathDynamic(startPt, endPt);
+            return confirmed;
+        }
         internal static async Task<(bool confirmed, MapPath path)> TryRemovePathDynamic(MapPoint fromPt, MapPoint toPt)
         {
             try

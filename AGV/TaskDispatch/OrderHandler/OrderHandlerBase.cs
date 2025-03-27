@@ -471,7 +471,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             TaskCancelReason = reason;
 
             bool noSendToAGV = TrafficControlCenter.TrafficControlParameters.Experimental.CycleStopWithoutSendCmdToAGV;
-            if (noSendToAGV || Debugger.IsAttached)
+            if (noSendToAGV)
                 RunningTask.CancelTaskWithoutSendCycleStopToAGV(hostAction);
             else
                 RunningTask.CancelTask(hostAction);

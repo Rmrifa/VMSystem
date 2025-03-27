@@ -128,7 +128,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 return;
                             }
                             TrafficWaitingState.SetStatusWaitingConflictPointRelease(new List<int>(), $"等待{(conflicAGVList.Any() ? $"與 {string.Join(",", conflicAGVList.Select(agv => agv.Name))} 之" : "")}路徑干涉解除");
-                            if (timer.Elapsed.Seconds < 5)
+                            if (timer.Elapsed.TotalSeconds < 5)
                             {
                                 await Task.Delay(1000);
                                 continue;

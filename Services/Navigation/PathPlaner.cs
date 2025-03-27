@@ -13,6 +13,17 @@ namespace VMSystem.Services.Navigation
 {
     public class PathPlaner
     {
+        public class PlanerOptions
+        {
+            public bool SecondaryPathConstrainIncloudePathesOccupied = false;
+        }
+
+        public readonly PlanerOptions options;
+
+        public PathPlaner(PlanerOptions options = null)
+        {
+            this.options = options ?? new PlanerOptions();
+        }
 
         public async Task<(PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper)> GetPathPlanResult(IAGV owner, int source, int destine)
         {
@@ -45,13 +56,32 @@ namespace VMSystem.Services.Navigation
             {
 
             }
+            List<MapPath> _ocuupiedPathByOtherVehicles = new List<MapPath>();
+
             try
             {
+                if (options.SecondaryPathConstrainIncloudePathesOccupied)
+                {
+                    //其他車輛目前佔據的路線動態關閉
+                    _ocuupiedPathByOtherVehicles = GetPathesOcuupiedByOtherVehicles(owner);
+                    foreach (var _path in _ocuupiedPathByOtherVehicles)
+                        await StaMap.TryRemovePathDynamic(_path);
+                }
+
                 clsPathInfo secondaryPathReuslt = pathFinder.FindShortestPath(source, destine, pathFindOptionOfSecondayPath);
                 secondaryPathReusltWrapper = GetPathResultWrapper(secondaryPathReuslt, owner);
+
             }
             catch (Exception)
             {
+            }
+            finally
+            {
+                //復原關閉路徑
+                foreach (var _path in _ocuupiedPathByOtherVehicles)
+                {
+                    await StaMap.AddPathDynamic(_path);
+                }
             }
             return (shortestPathResultWrapper, secondaryPathReusltWrapper);
         }
@@ -71,6 +101,7 @@ namespace VMSystem.Services.Navigation
 
             List<int> registedTags = StaMap.RegistDictionary.Where(pair => pair.Value.RegisterAGVName != owner.Name).Select(p => p.Key).ToList();
             constrains.AddRange(registedTags);
+
             return constrains;
         }
 
@@ -133,6 +164,34 @@ namespace VMSystem.Services.Navigation
             bool isConflic = refAgv.AGVCurrentPointGeometery.IsIntersectionTo(rotationRegion);
 
             return isConflic;
+        }
+
+        private List<MapPath> GetPathesOcuupiedByOtherVehicles(IAGV owner)
+        {
+            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).ToList();
+            List<MapPath> allPathes = StaMap.Map.Segments;
+            List<MapPath> ocuupiedPathes = otherVehicles.SelectMany(vehicle =>
+            {
+                int currentTag = vehicle.currentMapPoint.TagNumber;
+
+                int currentTagIndex = StaMap.GetIndexOfPoint(vehicle.currentMapPoint);
+
+                List<MapPath> pathOcuupied = allPathes.Where(path => path.StartPtIndex == currentTagIndex || path.EndPtIndex == currentTagIndex).ToList();
+                return pathOcuupied;
+            }).ToList();
+
+            //車體佔據
+            var otherVehicleRealTimesGeo = otherVehicles.Select(v => v.AGVRealTimeGeometery).ToList();
+            var pathOcuppiedByAgvGeo = allPathes.ToDictionary(path => path, path =>
+            {
+                var formPt = StaMap.GetPointByIndex(path.StartPtIndex);
+                var toPt = StaMap.GetPointByIndex(path.EndPtIndex);
+                return Tools.GetPathRegionsWithRectangle(new List<MapPoint>() { formPt, toPt }, owner.NavigationState.vehicleWidth, owner.NavigationState.vehicleLength);
+            }).Where(pair => otherVehicleRealTimesGeo.Any(geo => geo.IsIntersectionTo(pair.Value.First())))
+                .Select(pair => pair.Key).ToList();
+            ocuupiedPathes.AddRange(pathOcuppiedByAgvGeo);
+            ocuupiedPathes= ocuupiedPathes.DistinctBy(p=>p.PathID).ToList();
+            return ocuupiedPathes;
         }
     }
 
