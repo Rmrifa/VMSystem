@@ -701,7 +701,10 @@ namespace VMSystem.AGV
 
                 bool isNotOnlineOrDown = main_state == MAIN_STATUS.DOWN || online_state == ONLINE_STATE.OFFLINE;
                 bool isExecutingOrder = this.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
-                if (!isExecutingOrder || isNotOnlineOrDown)
+
+                bool isNotOnMainPath = currentMapPoint.StationType != STATION_TYPE.Normal;
+
+                if (!isExecutingOrder || isNotOnlineOrDown || isNotOnMainPath)
                     return 0;
 
                 ACTION_TYPE orderAction = this.taskDispatchModule.OrderHandler.OrderAction;

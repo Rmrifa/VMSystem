@@ -175,6 +175,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             else
                                             {
                                                 Agv.NavigationState.currentConflicToAGV = OtherAGV.FirstOrDefault(v => v.NavigationState.currentConflicToAGV?.Name == Agv.Name);
+                                                Agv.NavigationState.currentConflicToAGV = Agv.NavigationState.currentConflicToAGV ?? shorest?.conflicVehicles.FirstOrDefault();
                                                 UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.Graph.Display}.");
                                             }
                                             Agv.NavigationState.IsWaitingConflicSolve = true;
