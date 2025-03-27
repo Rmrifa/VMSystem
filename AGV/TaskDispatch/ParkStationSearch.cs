@@ -1,6 +1,7 @@
 ﻿
 using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
+using AGVSystemCommonNet6.Configuration.Charge;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.MAP;
 using System.Threading;
@@ -13,7 +14,7 @@ namespace VMSystem.AGV.TaskDispatch
 {
     public class ParkStationSearch
     {
-
+        public readonly bool onlyChargeStation = true;
         internal IAGV agv { get; private set; }
         private List<IAGV> otherVehicles => VMSManager.AllAGV.FilterOutAGVFromCollection(this.agv).ToList();
         internal class ParkStationSearchResult
@@ -23,6 +24,12 @@ namespace VMSystem.AGV.TaskDispatch
             internal ACTION_TYPE ActionType { get; set; } = ACTION_TYPE.Charge;
         }
 
+        ChargeStationOrderConfig.ORDER_BY_DISTANCE DistanceChoise = ChargeStationOrderConfig.ORDER_BY_DISTANCE.Nearest;
+        public ParkStationSearch(ChargeStationOrderConfig.ORDER_BY_DISTANCE distanceChoise = ChargeStationOrderConfig.ORDER_BY_DISTANCE.Nearest, bool onlyChargeStation = true)
+        {
+            this.DistanceChoise = distanceChoise;
+            this.onlyChargeStation = onlyChargeStation;
+        }
 
         internal async Task<ParkStationSearchResult> FindStationToPark(IAGV agv)
         {
@@ -34,13 +41,16 @@ namespace VMSystem.AGV.TaskDispatch
             try
             {
                 this.agv = agv;
-                if (IsForceChargeState())
+                if (onlyChargeStation || IsForceChargeState())
                     return autoSearchChargeResult;
 
                 List<MapPoint> points = new List<MapPoint>();
-                List<MapPoint> parkablePoints = StaMap.GetParkableStations().Where(pt => pt.StationType != MapPoint.STATION_TYPE.Normal).ToList();
-                points.AddRange(parkablePoints);
-                points.AddRange(StaMap.GetChargeableStations(agv).ToList());
+                if (agv.model == clsEnums.AGV_TYPE.FORK)
+                {
+                    List<MapPoint> parkablePoints = StaMap.GetParkableStations().Where(pt => pt.Enable && pt.StationType != MapPoint.STATION_TYPE.Normal).ToList();
+                    points.AddRange(parkablePoints);
+                }
+                points.AddRange( await StaMap.GetChargeableStations(agv));
 
                 if (!points.Any() || !TryFindNearestParkableSpot(points, out MapPoint parkableSpot))
                     return autoSearchChargeResult;
@@ -98,7 +108,12 @@ namespace VMSystem.AGV.TaskDispatch
             distanceOfVehicleMoveTo = distanceOfVehicleMoveTo.OrderBy(pair => GetDistanceWithWeightByCarrierExistRack(pair.Key.TagNumber, pair.Value))
                                                              .ToDictionary(pair => pair.Key, pair => pair.Value);
             distanceOfVehicleMoveTo = distanceOfVehicleMoveTo.ToDictionary(p => p.Key, p => IsAssignOrder(p.Key) || p.Key.IsAnyVehicleWillGoToRegionOfSpeficTag() ? p.Value * 1000000 : p.Value);
-            distanceOfVehicleMoveTo = distanceOfVehicleMoveTo.OrderByDescending(p => p.Value).ToDictionary(pair => pair.Key, pair => pair.Value);
+
+            if (DistanceChoise == ChargeStationOrderConfig.ORDER_BY_DISTANCE.Farest)
+                distanceOfVehicleMoveTo = distanceOfVehicleMoveTo.OrderByDescending(p => p.Value).ToDictionary(pair => pair.Key, pair => pair.Value);
+            else if (DistanceChoise == ChargeStationOrderConfig.ORDER_BY_DISTANCE.Nearest)
+                distanceOfVehicleMoveTo = distanceOfVehicleMoveTo.OrderBy(p => p.Value).ToDictionary(pair => pair.Key, pair => pair.Value);
+
             parkableSpot = distanceOfVehicleMoveTo.FirstOrDefault().Key;
             return parkableSpot != null;
         }

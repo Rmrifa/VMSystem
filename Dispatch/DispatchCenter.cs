@@ -1,5 +1,6 @@
 ﻿using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.AGVDispatch;
+using AGVSystemCommonNet6.Configuration.Charge;
 using AGVSystemCommonNet6.Exceptions;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
@@ -33,6 +34,8 @@ namespace VMSystem.Dispatch
 
         internal static SemaphoreSlim pathDispatchLock = new SemaphoreSlim(1, 1);
         internal static List<int> TagListOfWorkstationInPartsReplacing { get; private set; } = new List<int>();
+        public static ChargeStationOrderConfig ChargeStationDispatchConfigs { get; internal set; }
+
         internal static List<int> TagListOfInFrontOfPartsReplacingWorkstation = new List<int>();
         public static DeadLockMonitor TrafficDeadLockMonitor = new DeadLockMonitor();
         /// <summary>

@@ -66,7 +66,7 @@ namespace VMSystem.AGV
                     workstations = StaMap.GetParkableStations();
                 if (action == ACTION_TYPE.Charge || action == ACTION_TYPE.DeepCharge)
                 {
-                    workstations = StaMap.GetChargeableStations(this.agv);
+                    workstations =await StaMap.GetChargeableStations(this.agv);
                     var response = await AGVSSerivces.TRAFFICS.GetUseableChargeStationTags(this.agv.Name);
                     Console.WriteLine(stopwatch.Elapsed.TotalMilliseconds);
                     stopwatch.Restart();
