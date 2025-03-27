@@ -102,6 +102,7 @@ namespace VMSystem.Dispatch.QueueingOrder
         private string GetBetterVehicleToTransferOrder(clsTaskDto queueingOrder, IAGV orderOwnVehicle)
         {
             List<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(orderOwnVehicle)
+                                                        .Where(vehicle => vehicle.model == orderOwnVehicle.model)
                                                         .Where(vehicle => vehicle.online_state == AGVSystemCommonNet6.clsEnums.ONLINE_STATE.ONLINE)
                                                         .Where(vehicle => vehicle.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN)
                                                         .ToList();
