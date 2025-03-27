@@ -27,7 +27,7 @@ namespace VMSystem.BackgroundServices
             {
                 while (true)
                 {
-                    await Task.Delay(200);
+                    await Task.Delay(400);
                     object data = new object();
                     try
                     {
