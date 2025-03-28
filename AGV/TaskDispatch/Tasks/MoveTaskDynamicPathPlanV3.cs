@@ -78,7 +78,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 tempDestine = finalMapPoint;
                             try
                             {
-                                bool noPathTooLong = noPathGetTimer.Elapsed.TotalSeconds > 30;
+                                bool noPathTooLong = noPathGetTimer.Elapsed.TotalSeconds > 60;
 
                                 PathPlaner planner = new PathPlaner(new PathPlaner.PlanerOptions
                                 {
@@ -393,7 +393,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 waitReachAvoidPtTimer.Reset();
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
                                 searchStartPt = await ReplanWork("Arrive Avoid Pt and replan to final goal");
-                                await Task.Delay(5000);
+                                await Task.Delay(1000);
                                 subStage = Stage;
                                 tempDestine = finalMapPoint;
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;
