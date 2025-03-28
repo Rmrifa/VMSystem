@@ -10,6 +10,7 @@ using RosSharp.RosBridgeClient.MessageTypes.Geometry;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using VMSystem.Dispatch;
 using VMSystem.Dispatch.Regions;
 using VMSystem.Extensions;
 using VMSystem.VMS;
@@ -22,6 +23,7 @@ namespace VMSystem.AGV
 
         private static SemaphoreSlim autoSearchSemaphoreSlim = new SemaphoreSlim(1, 1);
 
+        private bool FindFarestCharge => DispatchCenter.ChargeStationDispatchConfigs.DistanceOrderBy == AGVSystemCommonNet6.Configuration.Charge.ChargeStationOrderConfig.ORDER_BY_DISTANCE.Farest;
         /// <summary>
         /// 
         /// </summary>
@@ -142,8 +144,8 @@ namespace VMSystem.AGV
 
                 Dictionary<MapPoint, double> distance_of_destine = distanceCalculateReuslts.ToDictionary(obj => obj.Item1, obj => obj.Item2);
 
-                //var ordered = distance_of_destine.OrderBy(kp => kp.Value);//距離從近至遠排序
-                var ordered = distance_of_destine.OrderByDescending(kp => kp.Value);//距離從遠至近排序
+                var ordered = FindFarestCharge? distance_of_destine.OrderByDescending(kp => kp.Value)
+                                                : distance_of_destine.OrderBy(kp => kp.Value);
                 try
                 {
                     List<Task<(MapPoint, clsPathInfo)>> _findPathTasks = new();
