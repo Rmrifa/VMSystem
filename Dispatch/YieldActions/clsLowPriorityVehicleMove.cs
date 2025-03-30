@@ -54,7 +54,6 @@ namespace VMSystem.Dispatch.YieldActions
 
         internal async Task<MapPoint> DetermineStopMapPoint()
         {
-            Stopwatch sw = Stopwatch.StartNew();
             IAGV toAvoidVehicle = _LowProrityVehicle;
             //最後不可停留的點位 : 優先車輛的最短路徑, 當前已被註冊的點位 虛擬點 禁制點 禁止避讓點
             List<MapPoint> cannotAvoidPartToPoints = new List<MapPoint>();
@@ -64,45 +63,73 @@ namespace VMSystem.Dispatch.YieldActions
 
             var predicPathRegionOfHPV = Tools.GetPathRegionsWithRectangle(shorestPathInfoOfHighPVehicle.path, _HightPriorityVehicle.NavigationState.widthWithExpand, _HightPriorityVehicle.NavigationState.lengthWithExpand);
             cannotAvoidPartToPoints.AddRange(shorestPathInfoOfHighPVehicle.path);
+
+            //被設置不可抵達的點位
+            cannotAvoidPartToPoints.AddRange(toAvoidVehicle.GetCanNotReachMapPoints());
             //已被註冊
-            var registedPts = StaMap.RegistDictionary.Where(pair => pair.Value.RegisterAGVName != _LowProrityVehicle.Name).Select(pair => StaMap.GetPointByTagNumber(pair.Key)).ToList();
-            cannotAvoidPartToPoints.AddRange(registedPts);
+            cannotAvoidPartToPoints.AddRange(StaMap.RegistDictionary.Where(pair => pair.Value.RegisterAGVName != _LowProrityVehicle.Name)
+                                                                    .Select(pair => StaMap.GetPointByTagNumber(pair.Key)));
 
-            List<MapPoint> usablePoints = StaMap.Map.Points.Values.Where(pt => !pt.IsVirtualPoint && pt.Enable && !pt.IsNotUseForAvoiding && !cannotAvoidPartToPoints.GetTagCollection().Contains(pt.TagNumber))
-                                                                   .Where(pt=>pt.CalculateDistance(toAvoidVehicle.currentMapPoint)<=10).ToList();
+            List<int> tagListOfCannotAvoidPortTo = cannotAvoidPartToPoints.GetTagCollection().ToList();
 
-            List<Task<PathPlanResultWrapper>> getPathTasks = usablePoints.Select(ptCandidate =>
+            //5->10->15->20 
+            List<double> distanceThres = new List<double> { 5, 20, 35, 50 };
+            List<List<MapPoint>>? pathesCandidates = new List<List<MapPoint>>();
+            double lastSearchThres = 0;
+            foreach (var thres in distanceThres)
             {
-                return Task.Run(async () =>
+                List<MapPoint> usablePoints = StaMap.Map.Points.Values.Where(pt => _isPtInSearchableRange(pt, lastSearchThres, thres) && !pt.IsVirtualPoint && pt.Enable && !pt.IsNotUseForAvoiding &&
+                                                                                    !tagListOfCannotAvoidPortTo.Contains(pt.TagNumber))
+                                                                      .ToList();
+
+                bool _isPtInSearchableRange(MapPoint pt, double rangeFrom, double rangeTo)
                 {
-                    try
-                    {
-                        (var shorest, var seconadry) = await planer.GetPathPlanResult(_LowProrityVehicle, _LowProrityVehicle.currentMapPoint.TagNumber, ptCandidate.TagNumber);
-                        return seconadry;
-                    }
-                    catch (Exception)
-                    {
-                        return null;
-                    }
-                });
-            }).ToList();
+                    double distance = pt.CalculateDistance(toAvoidVehicle.currentMapPoint);
+                    return distance >= rangeFrom && distance <= rangeTo;
+                }
 
-           var results = await Task.WhenAll(getPathTasks.ToArray());
+                Stopwatch sw = Stopwatch.StartNew();
+                List<Task<PathPlanResultWrapper?>> getPathTasks = usablePoints.Select(ptCandidate =>
+                   _ = Task.Run(async () =>  // 明確啟動異步任務
+                   {
+                       try
+                       {
+                           var (_, secondary) = await planer.GetPathPlanResult(_LowProrityVehicle, _LowProrityVehicle.currentMapPoint.TagNumber, ptCandidate.TagNumber);
+                           return secondary;
+                       }
+                       catch
+                       {
+                           return null;
+                       }
+                   })
+               ).ToList();
 
+                var results = await Task.WhenAll(getPathTasks.ToArray());
+                Console.WriteLine($"計算避讓點花費(範圍:thres{thres}) Step1_:{sw.Elapsed.TotalSeconds}秒");
+                sw.Restart();
+                var wrappersOrdered = results.Where(pathWrapper => pathWrapper != null && !pathWrapper.conflicPoints.Any() && pathWrapper.path.Any())
+                                                               .OrderBy(p => p.totalDistance);
+                var _pathesCandidates = wrappersOrdered.Select(pathwr => pathwr.movablePath)
+                                                               .Where(path => path.Count > 0 && predicPathRegionOfHPV.All(reg => !reg.IsIntersectionTo(path.Last().GetCircleArea(ref toAvoidVehicle))))
+                                                               .ToList();
+                sw.Stop();
+                Console.WriteLine($"計算避讓點花費 Step2:{sw.Elapsed.TotalSeconds}秒");
+                if (!_pathesCandidates.Any())
+                {
+                    lastSearchThres = thres;
+                    continue;
+                }
+                else
+                {
+                    pathesCandidates = _pathesCandidates;
+                    break;
+                }
 
-            List<List<MapPoint>>? pathesCandidates = results.Where(pathWrapper => pathWrapper != null && !pathWrapper.conflicPoints.Any() && pathWrapper.path.Any())
-                                                            .OrderBy(p => p.totalDistance)
-                                                            .Select(pathwr => pathwr?.movablePath)
-                                                            .Where(path => path.Any())
-                                                            .Where(pathwr => predicPathRegionOfHPV.All(reg => !reg.IsIntersectionTo(pathwr.Last().GetCircleArea(ref toAvoidVehicle))))
-                                                            .ToList();
-            sw.Stop();
-            Console.WriteLine($"計算避讓點花費 :{sw.Elapsed.TotalSeconds}秒");
-            if (pathesCandidates.Any())
-                return pathesCandidates.First().Last();
-            else
+            }
+
+            if (!pathesCandidates.Any())
                 return null;
-
+            return pathesCandidates.First().Last();
         }
 
     }
