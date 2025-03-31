@@ -3,6 +3,7 @@ using AGVSystemCommonNet6;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using AGVSystemCommonNet6.MAP;
+using VMSystem.Extensions;
 
 namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
 {

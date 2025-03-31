@@ -10,45 +10,10 @@ using VMSystem.AGV;
 using VMSystem.Dispatch.Regions;
 using VMSystem.TrafficControl;
 using VMSystem.VMS;
+using VMSystem.Extensions;
 
 namespace VMSystem
 {
-    public static class MapExtensions
-    {
-        public static MapCircleArea GetCircleArea(this MapPoint point, ref IAGV refAGv, double sizeRatio = 1)
-        {
-            float length = (float)(refAGv.NavigationState.lengthWithExpand * sizeRatio);
-            float width = (float)(refAGv.NavigationState.widthWithExpand * sizeRatio);
-            return new MapCircleArea(length, width, new System.Drawing.PointF((float)point.X, (float)point.Y));
-        }
-
-        /// <summary>
-        /// 取得點位所在的區域
-        /// </summary>
-        /// <param name="pt"></param>
-        /// <returns></returns>
-        public static MapRegion GetRegion(this MapPoint pt)
-        {
-            return pt.GetRegion(StaMap.Map);
-        }
-
-
-        /// <summary>
-        /// 是否與XY軸線平行
-        /// </summary>
-        /// <returns></returns>
-        public static double closestAxisAngle(this double angle)
-        {
-            List<double> axisAngles = new List<double>() { 0, 90, 180, -180, -90 };
-            var ThetaDiffofAxis = axisAngles.ToDictionary(axisAngle => axisAngle, axisAngle => Tools.CalculateTheateDiff(axisAngle, angle));
-
-            ThetaDiffofAxis = ThetaDiffofAxis.OrderBy(pair => pair.Value).ToDictionary(p => p.Key, p => p.Value);
-
-            return ThetaDiffofAxis.First().Key;
-
-        }
-
-    }
     public class StaMap
     {
         public static Map Map { get; set; }

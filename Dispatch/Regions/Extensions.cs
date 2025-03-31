@@ -1,5 +1,6 @@
 ﻿using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.MAP;
+using VMSystem.Extensions;
 
 namespace VMSystem.Dispatch.Regions
 {
