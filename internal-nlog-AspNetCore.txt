@@ -24,3 +24,75 @@
 2024-08-23 16:22:00.3839 Info Shutdown() called. Logger closing...
 2024-08-23 16:22:00.3839 Info Closing old configuration.
 2024-08-23 16:22:00.4122 Info Logger has been closed down.
+2025-03-31 14:18:50.5938 Info Registered target NLog.Targets.FileTarget(Name=each-logger)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-each-logger)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.FileTarget(Name=taskDispatch)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-taskDispatch)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.FileTarget(Name=vehicle-state)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-vehicle-state)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.ConsoleTarget(Name=console-log)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.FileTarget(Name=efcore)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-efcore)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.FileTarget(Name=all-in-one)
+2025-03-31 14:18:50.6089 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-all-in-one)
+2025-03-31 14:18:50.6278 Info Registered target NLog.Targets.FileTarget(Name=each-logger)
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-each-logger)
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.FileTarget(Name=taskDispatch)
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-taskDispatch)
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.FileTarget(Name=vehicle-state)
+2025-03-31 14:18:50.6338 Info NLog, Version=5.0.0.0, Culture=neutral, PublicKeyToken=5120e14c03d0593c. File version: 5.3.2.2526. Product version: 5.3.2+8d52d4f3fcdbd84beae3442e1fdc8125598ed81f. GlobalAssemblyCache: False
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-vehicle-state)
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.ConsoleTarget(Name=console-log)
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.FileTarget(Name=efcore)
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-efcore)
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.FileTarget(Name=all-in-one)
+2025-03-31 14:18:50.6306 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-all-in-one)
+2025-03-31 14:18:50.6500 Info Validating config: Targets=6, ConfigItems=118, FilePath=D:\SourceCode\VMSystem\bin\Debug\net6.0\NLog.config
+2025-03-31 14:18:50.6514 Info NLog, Version=5.0.0.0, Culture=neutral, PublicKeyToken=5120e14c03d0593c. File version: 5.3.2.2526. Product version: 5.3.2+8d52d4f3fcdbd84beae3442e1fdc8125598ed81f. GlobalAssemblyCache: False
+2025-03-31 14:18:50.6685 Info Configuration initialized.
+2025-03-31 14:18:50.6727 Info Validating config: Targets=6, ConfigItems=118, FilePath=D:\SourceCode\VMSystem\bin\Debug\net6.0\NLog.config
+2025-03-31 14:18:50.6890 Info Configuration initialized.
+2025-03-31 14:18:51.0396 Info Registered target NLog.Targets.FileTarget(Name=each-logger)
+2025-03-31 14:18:51.0396 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-each-logger)
+2025-03-31 14:18:51.0543 Info Registered target NLog.Targets.FileTarget(Name=taskDispatch)
+2025-03-31 14:18:51.0543 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-taskDispatch)
+2025-03-31 14:18:51.0729 Info Registered target NLog.Targets.FileTarget(Name=vehicle-state)
+2025-03-31 14:18:51.0857 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-vehicle-state)
+2025-03-31 14:18:51.1065 Info Registered target NLog.Targets.ConsoleTarget(Name=console-log)
+2025-03-31 14:18:51.1065 Info Registered target NLog.Targets.FileTarget(Name=efcore)
+2025-03-31 14:18:51.1136 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-efcore)
+2025-03-31 14:18:51.1136 Info Registered target NLog.Targets.FileTarget(Name=all-in-one)
+2025-03-31 14:18:51.1136 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-all-in-one)
+2025-03-31 14:18:51.1591 Info NLog, Version=5.0.0.0, Culture=neutral, PublicKeyToken=5120e14c03d0593c. File version: 5.3.2.2526. Product version: 5.3.2+8d52d4f3fcdbd84beae3442e1fdc8125598ed81f. GlobalAssemblyCache: False
+2025-03-31 14:18:51.1728 Info Validating config: Targets=6, ConfigItems=118, FilePath=D:\SourceCode\VMSystem\bin\Debug\net6.0\NLog.config
+2025-03-31 14:18:51.2409 Info Configuration initialized.
+2025-03-31 14:18:53.7806 Info Validating config: Targets=6, ConfigItems=118, FilePath=D:\SourceCode\VMSystem\bin\Debug\net6.0\NLog.config
+2025-03-31 14:18:53.8377 Info Validating config: Targets=6, ConfigItems=118, FilePath=D:\SourceCode\VMSystem\bin\Debug\net6.0\NLog.config
+2025-03-31 14:18:53.9421 Info Shutdown() called. Logger closing...
+2025-03-31 14:18:53.9421 Info Closing old configuration.
+2025-03-31 14:18:53.9429 Info Shutdown() called. Logger closing...
+2025-03-31 14:18:53.9429 Info Closing old configuration.
+2025-03-31 14:18:53.9421 Info Logger has been closed down.
+2025-03-31 14:18:53.9597 Info Logger has been closed down.
+2025-03-31 14:18:54.0403 Info Validating config: Targets=6, ConfigItems=118, FilePath=D:\SourceCode\VMSystem\bin\Debug\net6.0\NLog.config
+2025-03-31 14:18:54.0921 Info Shutdown() called. Logger closing...
+2025-03-31 14:18:54.0921 Info Closing old configuration.
+2025-03-31 14:18:54.1136 Info Logger has been closed down.
+2025-03-31 14:19:05.4696 Info Registered target NLog.Targets.FileTarget(Name=each-logger)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-each-logger)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.FileTarget(Name=taskDispatch)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-taskDispatch)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.FileTarget(Name=vehicle-state)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-vehicle-state)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.ConsoleTarget(Name=console-log)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.FileTarget(Name=efcore)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-efcore)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.FileTarget(Name=all-in-one)
+2025-03-31 14:19:05.4720 Info Registered target NLog.Targets.Wrappers.AsyncTargetWrapper(Name=async-all-in-one)
+2025-03-31 14:19:05.4720 Info NLog, Version=5.0.0.0, Culture=neutral, PublicKeyToken=5120e14c03d0593c. File version: 5.3.2.2526. Product version: 5.3.2+8d52d4f3fcdbd84beae3442e1fdc8125598ed81f. GlobalAssemblyCache: False
+2025-03-31 14:19:05.4968 Info Validating config: Targets=6, ConfigItems=118, FilePath=D:\SourceCode\VMSystem\bin\Debug\net6.0\NLog.config
+2025-03-31 14:19:05.5096 Info Configuration initialized.
+2025-03-31 14:19:07.0764 Info Validating config: Targets=6, ConfigItems=118, FilePath=D:\SourceCode\VMSystem\bin\Debug\net6.0\NLog.config
+2025-03-31 14:19:07.1888 Info Shutdown() called. Logger closing...
+2025-03-31 14:19:07.1888 Info Closing old configuration.
+2025-03-31 14:19:07.2003 Info Logger has been closed down.
