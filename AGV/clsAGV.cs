@@ -472,29 +472,6 @@ namespace VMSystem.AGV
                         OnMapPointChanged?.Invoke(this, value.TagNumber);
                         int previousTag = (int)(previousMapPoint?.TagNumber);
                         logger.Info($"[{Name}]-Tag Location Change to {value.TagNumber} (Previous : {previousTag})");
-
-
-                        //if (value.StationType != STATION_TYPE.Normal)
-                        //{
-                        //    Task.Factory.StartNew(async () =>
-                        //    {
-                        //        List<clsPath> closedPathes = await TryClosePathesOfConflicMaybeAsync(value);
-                        //    });
-                        //}
-
-                        //if (value.StationType == STATION_TYPE.Normal && previousMapPoint.StationType != STATION_TYPE.Normal)
-                        //{
-                        //    Task.Factory.StartNew(async () =>
-                        //    {
-                        //        foreach (var item in closedPathByEntryWorkStation)
-                        //        {
-                        //            bool success = await StaMap.AddPathDynamic(item);
-
-                        //            logger.Trace($"動態復原因進入工作站點後而動態關閉的路徑:{item.ToString()}.結果:{(success ? "成功" : "失敗")}");
-                        //        }
-                        //    });
-                        //}
-
                         if (value.IsEquipment)
                         {
                             StaMap.RegistPoint(Name, value, out string _Registerrmsg);
@@ -515,8 +492,6 @@ namespace VMSystem.AGV
                                     logger.Error(ex);
                                 }
                             });
-
-
                         }
 
                         StaMap.RegistPoint(Name, value, out string Registerrmsg);
