@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.MAP;
+using AGVSystemCommonNet6.MAP.Geometry;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Extensions;
@@ -55,6 +56,7 @@ namespace VMSystem.Dispatch.YieldActions
         internal async Task<MapPoint> DetermineStopMapPoint()
         {
             IAGV toAvoidVehicle = _LowProrityVehicle;
+            IAGV highProrityVehicle = _HightPriorityVehicle;
             //最後不可停留的點位 : 優先車輛的最短路徑, 當前已被註冊的點位 虛擬點 禁制點 禁止避讓點
             List<MapPoint> cannotAvoidPartToPoints = new List<MapPoint>();
             PathPlaner planer = new PathPlaner();
@@ -62,6 +64,9 @@ namespace VMSystem.Dispatch.YieldActions
             (var shorestPathInfoOfHighPVehicle, var secondaryPathInfoOfHighPVehicle) = await planer.GetPathPlanResult(_HightPriorityVehicle, _HightPriorityVehicle.currentMapPoint.TagNumber, destineOfHighPVehicle);
 
             var predicPathRegionOfHPV = Tools.GetPathRegionsWithRectangle(shorestPathInfoOfHighPVehicle.path, _HightPriorityVehicle.NavigationState.widthWithExpand, _HightPriorityVehicle.NavigationState.lengthWithExpand);
+
+            MapCircleArea lastRotationAreaOfHpv = shorestPathInfoOfHighPVehicle.path.Last().GetCircleArea(ref highProrityVehicle);
+
             cannotAvoidPartToPoints.AddRange(shorestPathInfoOfHighPVehicle.path);
 
             //被設置不可抵達的點位
@@ -78,8 +83,10 @@ namespace VMSystem.Dispatch.YieldActions
             double lastSearchThres = 0;
             foreach (var thres in distanceThres)
             {
-                List<MapPoint> usablePoints = StaMap.Map.Points.Values.Where(pt => _isPtInSearchableRange(pt, lastSearchThres, thres) && !pt.IsVirtualPoint && pt.Enable && !pt.IsNotUseForAvoiding &&
+                List<MapPoint> usablePoints = StaMap.Map.Points.Values.Where(pt =>pt.StationType== MapPoint.STATION_TYPE.Normal && !pt.IsVirtualPoint && pt.Enable && !pt.IsNotUseForAvoiding && _isPtInSearchableRange(pt, lastSearchThres, thres)  &&
                                                                                     !tagListOfCannotAvoidPortTo.Contains(pt.TagNumber))
+                                                                       .Where(pt => _isStopRotationNOTConflicToHighPAGV(pt))  
+                                                                      .DistinctBy(pt=>pt.TagNumber)
                                                                       .ToList();
 
                 bool _isPtInSearchableRange(MapPoint pt, double rangeFrom, double rangeTo)
@@ -87,7 +94,10 @@ namespace VMSystem.Dispatch.YieldActions
                     double distance = pt.CalculateDistance(toAvoidVehicle.currentMapPoint);
                     return distance >= rangeFrom && distance <= rangeTo;
                 }
-
+                bool _isStopRotationNOTConflicToHighPAGV(MapPoint pt)
+                {
+                    return !pt.GetCircleArea(ref toAvoidVehicle,1).IsIntersectionTo(lastRotationAreaOfHpv);
+                }
                 Stopwatch sw = Stopwatch.StartNew();
                 List<Task<PathPlanResultWrapper?>> getPathTasks = usablePoints.Select(ptCandidate =>
                    _ = Task.Run(async () =>  // 明確啟動異步任務
@@ -108,9 +118,12 @@ namespace VMSystem.Dispatch.YieldActions
                 Console.WriteLine($"計算避讓點花費(範圍:thres{thres}) Step1_:{sw.Elapsed.TotalSeconds}秒");
                 sw.Restart();
                 var wrappersOrdered = results.Where(pathWrapper => pathWrapper != null && !pathWrapper.conflicPoints.Any() && pathWrapper.path.Any())
-                                                               .OrderBy(p => p.totalDistance);
-                var _pathesCandidates = wrappersOrdered.Select(pathwr => pathwr.movablePath)
-                                                               .Where(path => path.Count > 0 && predicPathRegionOfHPV.All(reg => !reg.IsIntersectionTo(path.Last().GetCircleArea(ref toAvoidVehicle))))
+                                                               .OrderBy(p => p.totalDistance)
+                                                               .Select(p => p.path)
+                                                               .Where(path=>path!=null);
+                var _pathesCandidates = wrappersOrdered.Where(path => path!=null).ToList()
+                                                               .Where(path =>path.Last().TagNumber!= toAvoidVehicle.currentMapPoint.TagNumber && path.Count > 0)
+                                                               .Where(path =>predicPathRegionOfHPV.All(reg => !reg.IsIntersectionTo(path.Last().GetCircleArea(ref toAvoidVehicle))))
                                                                .ToList();
                 sw.Stop();
                 Console.WriteLine($"計算避讓點花費 Step2:{sw.Elapsed.TotalSeconds}秒");

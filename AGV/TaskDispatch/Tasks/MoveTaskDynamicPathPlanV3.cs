@@ -165,7 +165,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             {
                                                 Agv.NavigationState.currentConflicToAGV = currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
                                                 var conflicePt = currentPathPlanResultWrapper?.conflicPoints.FirstOrDefault(p => p.TagNumber != Agv.currentMapPoint.TagNumber);
-                                                UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 發生路徑衝突 (Pt:{conflicePt?.Graph.Display})");
+                                                UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 發生路徑衝突 (Pt:{conflicePt?.TagNumber})");
 
                                                 if (Agv.NavigationState.currentConflicToAGV?.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal && currentPathPlanResultWrapper.conflicPoints.Count >= 2)
                                                 {
@@ -177,7 +177,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             {
                                                 Agv.NavigationState.currentConflicToAGV = shorest?.conflicVehicles.FirstOrDefault();
                                                 Agv.NavigationState.currentConflicToAGV = Agv.NavigationState.currentConflicToAGV ?? OtherAGV.FirstOrDefault(v => v.NavigationState.currentConflicToAGV?.Name == Agv.Name);
-                                                UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.Graph.Display}.");
+                                                UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.TagNumber}.");
                                             }
                                             Agv.NavigationState.IsWaitingConflicSolve = true;
 

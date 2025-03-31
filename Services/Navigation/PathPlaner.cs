@@ -159,7 +159,7 @@ namespace VMSystem.Services.Navigation
         private bool isRotationConclifTo(IAGV checkRotationAgv, IAGV refAgv)
         {
             double sideLen = checkRotationAgv.NavigationState.lengthWithExpand;
-            var rotationRegion = Tools.CreateSquare(new PointF(), sideLen);
+            var rotationRegion = Tools.CreateSquare(checkRotationAgv.currentMapPoint, sideLen);
 
             bool isConflic = refAgv.AGVCurrentPointGeometery.IsIntersectionTo(rotationRegion);
 
@@ -190,7 +190,7 @@ namespace VMSystem.Services.Navigation
             }).Where(pair => otherVehicleRealTimesGeo.Any(geo => geo.IsIntersectionTo(pair.Value.First())))
                 .Select(pair => pair.Key).ToList();
             ocuupiedPathes.AddRange(pathOcuppiedByAgvGeo);
-            ocuupiedPathes= ocuupiedPathes.DistinctBy(p=>p.PathID).ToList();
+            ocuupiedPathes = ocuupiedPathes.DistinctBy(p => p.PathID).ToList();
             return ocuupiedPathes;
         }
     }
