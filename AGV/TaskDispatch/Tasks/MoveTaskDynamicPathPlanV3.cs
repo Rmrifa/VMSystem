@@ -87,7 +87,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
 
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
-                                var pathChise = lastPtRgistFail || noPathTooLong ? PATH_CHIOSE.SECONDARY_PATH : GetPathChoise();
+                                var pathChise = noPathTooLong ? PATH_CHIOSE.SECONDARY_PATH : GetPathChoise();
                                 if (pathChise == PATH_CHIOSE.SHOREST_PATH)
                                 {
                                     currentPathPlanResultWrapper = shorest;

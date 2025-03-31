@@ -240,14 +240,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     OnReleaseEntryPointRequesting?.Invoke(this, request);
                     if (request.Accept)
                     {
-                        (bool confirmed, string errMsg) = await StaMap.UnRegistPoint(Agv.Name, EntryPoint.TagNumber);
-                        if (confirmed)
-                        {
-                            _log = $"AGV {Agv.Name} 解除入口點註冊=> {EntryPoint.Graph.Display}";
-                            LogInfoAsync(_log, true);
-                            Agv.NavigationState.ResetNavigationPoints();
+                        //僅移除沒有被設置於當前設備點為註冊點的 tag
+                        var registedPointsOfCurrentWorkstationPt = Agv.currentMapPoint.GetRegistPoints().ToList();
+                        registedPointsOfCurrentWorkstationPt.Add(Agv.currentMapPoint);
+                        var cannotUnregistedTags = registedPointsOfCurrentWorkstationPt.GetTagCollection().ToList();
+                        var toUnregistedPoints = Agv.GetRegistedPoints().Where(point => !cannotUnregistedTags.Contains(point.TagNumber));
 
-                        }
+                        await StaMap.UnRegistPoints(Agv.Name, toUnregistedPoints.GetTagCollection().ToList(), false, false);
+                        //(bool confirmed, string errMsg) = await StaMap.UnRegistPoint(Agv.Name, EntryPoint.TagNumber);
+                        _log = $"AGV {Agv.Name} 解除註冊=> {string.Join(",", toUnregistedPoints.Select(pt => pt.Graph.Display))}";
+                        LogInfoAsync(_log, true);
+                        Agv.NavigationState.ResetNavigationPoints();
                     }
                     else
                     {

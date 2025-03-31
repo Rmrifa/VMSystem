@@ -11,6 +11,7 @@ using VMSystem.Dispatch.Regions;
 using VMSystem.TrafficControl;
 using VMSystem.VMS;
 using VMSystem.Extensions;
+using System.Collections.Generic;
 
 namespace VMSystem
 {
@@ -225,26 +226,27 @@ namespace VMSystem
                     //logger.Trace($"{Name} Regist Tag {TagNumber}");
                     return true;
                 }
-                if (RegistDictionary.ContainsKey(TagNumber))
-                {
-                    string registerName = RegistDictionary[TagNumber].RegisterAGVName;
-                    bool _success = registerName == Name;
-                    if (!_success)
-                        error_message = $"Tag {TagNumber} is registed by [{registerName}]";
-                    return _success;
-                }
-                else
-                {
-                    mapPoint.RegistInfo = new clsPointRegistInfo(Name);
-                    bool registSuccess = RegistDictionary.TryAdd(TagNumber, mapPoint.RegistInfo);
-                    if (registSuccess)
-                        logger.Trace($"{Name} Regist Tag {TagNumber}");
-                    else
-                    {
 
+
+                List<MapPoint> toRegistMapPoints = new List<MapPoint> { mapPoint };
+                toRegistMapPoints.AddRange(mapPoint.GetRegistPoints().ToList());
+                foreach (var mpt in toRegistMapPoints)
+                {
+                    bool _IsPtRegisted = _IsPtRegistedByOthers(mpt, Name);
+                    if (_IsPtRegisted && mpt.TagNumber == mapPoint.TagNumber)
+                    {
+                        error_message = $"{mapPoint.Graph.Display} is Registed...";
+                        return false;
                     }
-                    return registSuccess;
+
+                    if (!_IsPtRegisted)
+                    {
+                        mpt.RegistInfo = new clsPointRegistInfo(Name);
+                        bool _registSuccess = RegistDictionary.TryAdd(mpt.TagNumber, mpt.RegistInfo);
+                    }
+
                 }
+                return true;
             }
             catch (Exception ex)
             {
@@ -259,22 +261,31 @@ namespace VMSystem
             }
 
         }
+
+        private static bool _IsPtRegistedByOthers(MapPoint mpt, string name)
+        {
+            if (!RegistDictionary.TryGetValue(mpt.TagNumber, out clsPointRegistInfo registInfo))
+                return false;
+
+            return registInfo?.RegisterAGVName != name;
+        }
+
         internal static async Task<(bool success, string error_message)> UnRegistPointBySystem(MapPoint mapPoint)
         {
             return await UnRegistPoint("System", mapPoint, true);
         }
 
-        internal static async Task<(bool success, string error_message)> UnRegistPoints(string Name, IEnumerable<int> TagNumbers, bool isBySystem = false)
+        internal static async Task<(bool success, string error_message)> UnRegistPoints(string Name, IEnumerable<int> TagNumbers, bool isBySystem = false, bool UnRegistAddictionRegistPt = true)
         {
             foreach (var tag in TagNumbers)
             {
-                await UnRegistPoint(Name, tag, isBySystem);
+                await UnRegistPoint(Name, tag, isBySystem, UnRegistAddictionRegistPt);
             }
             return (true, "");
         }
         private static SemaphoreSlim _unregistSemaphore = new SemaphoreSlim(1, 1);
         private static SemaphoreSlim _registSemaphore = new SemaphoreSlim(1, 1);
-        internal static async Task<(bool success, string error_message)> UnRegistPoint(string Name, int TagNumber, bool IsBySystem = false)
+        internal static async Task<(bool success, string error_message)> UnRegistPoint(string Name, int TagNumber, bool IsBySystem = false, bool UnRegistAddictionRegistPt = true)
         {
             try
             {
@@ -292,37 +303,27 @@ namespace VMSystem
                     logger.Trace($"{Name} UnRegist Tag {TagNumber}");
                     return (true, "");
                 }
-                if (RegistDictionary.ContainsKey(TagNumber))
-                {
-                    var error_message = "";
-                    string registerName = RegistDictionary[TagNumber].RegisterAGVName;
-                    bool allow_remove = registerName == Name;
-                    if (allow_remove)
-                    {
-                        mapPoint.RegistInfo = new clsPointRegistInfo();
-                        if (RegistDictionary.Remove(TagNumber, out var _))
-                        {
-                            TrafficControl.PartsAGVSHelper.UnRegistStationRequestToAGVS(new List<string>() { mapPoint.Graph.Display });
-                            logger.Trace($"{Name} UnRegist Tag {TagNumber}");
-                        }
-                        else
-                        {
 
-                        }
-                    }
-                    else
-                    {
-                        error_message = $"Tag {TagNumber} cannont be unregisted because it registed by [{registerName}]";
-                        logger.Trace($"{Name} UnRegist Tag {TagNumber} Fail: {error_message}");
-                    }
+                bool isUnregistPtIsAGVCurrentPtRegisted = agv.currentMapPoint.GetRegistPoints().GetTagCollection().Contains(mapPoint.TagNumber);
 
-                    return (allow_remove, error_message);
-                }
-                else
+                List<MapPoint> toUnregistMapPoints = new List<MapPoint> { };
+
+                if (!isUnregistPtIsAGVCurrentPtRegisted)
+                    toUnregistMapPoints.Add(mapPoint);
+                var currentNavigationTags = agv.NavigationState.NextNavigtionPoints.GetTagCollection().ToList();
+
+                if (UnRegistAddictionRegistPt)
+                    toUnregistMapPoints.AddRange(mapPoint.GetRegistPoints().Where(pt => !currentNavigationTags.Contains(pt.TagNumber)).ToList());
+
+                foreach (var item in toUnregistMapPoints)
                 {
-                    logger.Trace($"{Name} UnRegist Tag {TagNumber}");
-                    return (true, "");
+                    if (!_IsPtRegistedByOthers(item, Name) && RegistDictionary.TryRemove(item.TagNumber, out clsPointRegistInfo info))
+                    {
+                        item.RegistInfo = new clsPointRegistInfo();
+                    }
                 }
+
+                return (true, "");
             }
             catch (Exception ex)
             {
@@ -339,9 +340,9 @@ namespace VMSystem
 
         }
 
-        internal static async Task<(bool success, string error_message)> UnRegistPoint(string Name, MapPoint mapPoint, bool IsBySystem = false)
+        internal static async Task<(bool success, string error_message)> UnRegistPoint(string Name, MapPoint mapPoint, bool IsBySystem = false, bool UnRegistAddictionRegistPt = true)
         {
-            return await UnRegistPoint(Name, mapPoint.TagNumber, IsBySystem);
+            return await UnRegistPoint(Name, mapPoint.TagNumber, IsBySystem, UnRegistAddictionRegistPt);
         }
 
         internal static bool CheckTagExistOnMap(int currentTag)
@@ -413,7 +414,10 @@ namespace VMSystem
                 }
                 int agvLastVisitTag = agv.currentMapPoint.TagNumber;
                 List<int> tagsToUnregist = new List<int>();
-                var allRegistedPtOfAGV = RegistDictionary.Where(pt => pt.Value.RegisterAGVName == agv.Name);
+
+                var currentPointRegistedsPtTags = agv.currentMapPoint.GetRegistPoints().GetTagCollection();
+
+                var allRegistedPtOfAGV = RegistDictionary.Where(pt => pt.Value.RegisterAGVName == agv.Name && !currentPointRegistedsPtTags.Contains(pt.Key));
                 tagsToUnregist = allRegistedPtOfAGV.Where(pt => pt.Key != agvLastVisitTag)
                                                    .Select(pt => pt.Key)
                                                    .ToList();

@@ -45,5 +45,10 @@ namespace VMSystem.Controllers
                 message = result.message
             });
         }
+        [HttpGet("GetRegistState")]
+        public async Task<IActionResult> GetRegistState()
+        {
+            return Ok(StaMap.RegistDictionary.Select(pair => new { tag = pair.Key, register = pair.Value.RegisterAGVName }).ToList());
+        }
     }
 }

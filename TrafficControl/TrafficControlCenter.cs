@@ -304,47 +304,47 @@ namespace VMSystem.TrafficControl
 
                         MapCircleArea rotationArea = entryPointOfWorkStation.GetCircleArea(ref args.Agv, 1.05);
 
-                        List<int> addictionRegistedTags = StaMap.Map.Points.Values.Where(pt => pt.StationType == STATION_TYPE.Normal)
-                                                                                  .Where(pt => rotationArea.IsIntersectionTo(pt.GetCircleArea(ref args.Agv, 1)))
-                                                                                  .Select(pt => pt.TagNumber).ToList();
-                        addictionRegistedTags = addictionRegistedTags.Distinct().OrderBy(t => t).ToList();
+                        //List<int> addictionRegistedTags = StaMap.Map.Points.Values.Where(pt => pt.StationType == STATION_TYPE.Normal)
+                        //                                                          .Where(pt => rotationArea.IsIntersectionTo(pt.GetCircleArea(ref args.Agv, 1)))
+                        //                                                          .Select(pt => pt.TagNumber).ToList();
+                        //addictionRegistedTags = addictionRegistedTags.Distinct().OrderBy(t => t).ToList();
 
-                        foreach (var tag in addictionRegistedTags)
-                        {
-                            bool registedResult = await _RegistTask();
+                        //foreach (var tag in addictionRegistedTags)
+                        //{
+                        //    bool registedResult = await _RegistTask();
 
-                            if (!registedResult)
-                            {
-                                _ = Task.Run(async () =>
-                                {
-                                    NotifyServiceHelper.SUCCESS($"Regist Tag {tag} fail. Start retry...");
-                                    while (!await _RegistTask())
-                                    {
-                                        try
-                                        {
-                                            await Task.Delay(100, cts.Token);
-                                        }
-                                        catch (Exception)
-                                        {
-                                            NotifyServiceHelper.INFO($"Regist Tag {tag} retry process is canceled!");
-                                            return;
-                                        }
-                                    }
+                        //    if (!registedResult)
+                        //    {
+                        //        _ = Task.Run(async () =>
+                        //        {
+                        //            NotifyServiceHelper.SUCCESS($"Regist Tag {tag} fail. Start retry...");
+                        //            while (!await _RegistTask())
+                        //            {
+                        //                try
+                        //                {
+                        //                    await Task.Delay(100, cts.Token);
+                        //                }
+                        //                catch (Exception)
+                        //                {
+                        //                    NotifyServiceHelper.INFO($"Regist Tag {tag} retry process is canceled!");
+                        //                    return;
+                        //                }
+                        //            }
 
-                                    NotifyServiceHelper.SUCCESS($"Regist Tag {tag} retry success!");
+                        //            NotifyServiceHelper.SUCCESS($"Regist Tag {tag} retry success!");
 
-                                });
-                            }
+                        //        });
+                        //    }
 
-                            async Task<bool> _RegistTask()
-                            {
-                                return StaMap.RegistPoint(_RaiseReqAGV.Name, new List<int> { tag }, out _);
-                            }
-                        }
+                        //    async Task<bool> _RegistTask()
+                        //    {
+                        //        return StaMap.RegistPoint(_RaiseReqAGV.Name, new List<int> { tag }, out _);
+                        //    }
+                        //}
 
 
-                        logger.Info($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}已許可! 額外註冊點:{string.Join(",", addictionRegistedTags)}");
-                        NotifyServiceHelper.SUCCESS($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}已許可! 額外註冊點:{string.Join(",", addictionRegistedTags)}");
+                        //logger.Info($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}已許可! 額外註冊點:{string.Join(",", addictionRegistedTags)}");
+                        //NotifyServiceHelper.SUCCESS($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}已許可! 額外註冊點:{string.Join(",", addictionRegistedTags)}");
                         _RaiseReqAGV.NavigationState.UpdateNavigationPoints(_navingPointsForbid);
                         (_RaiseReqAGV.CurrentRunningTask() as LoadUnloadTask)?.UpdateEQActionMessageDisplay();
                         args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.OK;

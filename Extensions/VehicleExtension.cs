@@ -144,5 +144,11 @@ namespace VMSystem.Extensions
             bool _isAgvWaitingForLeaveWorkStation = agv.currentMapPoint?.StationType != MapPoint.STATION_TYPE.Normal && agv.NavigationState.IsWaitingForLeaveWorkStation;
             return _isAgvWaitingForLeaveWorkStation;
         }
+
+        public static List<MapPoint> GetRegistedPoints(this IAGV agv)
+        {
+            return StaMap.GetAllRegistedPointsByName(agv.Name);
+        }
+
     }
 }
