@@ -67,17 +67,8 @@ namespace VMSystem.Controllers
             string msg = string.Empty;
             if (VMSManager.TryGetAGV(agv_name, out IAGV agv))
             {
-                if (agv.options.Simulation)
-                {
-                    agv.AgvSimulation.CancelTask();
-                    agv.online_state = ONLINE_STATE.OFFLINE;
-                    agv.states.AGV_Status = MAIN_STATUS.IDLE;
-                }
-                else
-                {
-                    bool online_success = agv.AGVOfflineFromAGVS(out msg);
-                }
-                return Ok(new { ReturnCode = 0, Message = msg });
+                bool online_success = agv.AGVOfflineFromAGVS(out msg);
+                return Ok(new { ReturnCode = online_success ? 0 : 2, Message = msg });
             }
             else
             {

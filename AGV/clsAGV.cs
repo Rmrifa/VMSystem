@@ -935,7 +935,25 @@ namespace VMSystem.AGV
                 return true;
             }
 
+            //檢查AGV是否在執行任務中
+
+            bool isAgvExecutingOrdering = main_state == MAIN_STATUS.RUN || taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
+
+            if (isAgvExecutingOrdering)
+            {
+                message = $"{Name} 正在執行任務中無法請求下線";
+                return false;
+            }
+
             online_mode_req = ONLINE_STATE.OFFLINE;
+            if (options.Simulation)
+            {
+                AgvSimulation.CancelTask();
+                online_state = ONLINE_STATE.OFFLINE;
+                states.AGV_Status = MAIN_STATUS.IDLE;
+                return true;
+            }
+
             if (options.Protocol == clsAGVOptions.PROTOCOL.RESTFulAPI && !options.Simulation)
             {
                 var resDto = AGVHttp.GetAsync<clsAPIRequestResult>($"/api/AGV/agv_offline").Result;
