@@ -44,9 +44,9 @@ namespace VMSystem.Controllers
             {
                 try
                 {
-                    online_success = agv.AGVOnlineFromAGVS(out msg);
+                    (online_success, int resultCode) = agv.AGVOnlineFromAGVS(out msg);
 
-                    return Ok(new { ReturnCode = online_success ? 0 : 404, Message = msg });
+                    return Ok(new { ReturnCode = resultCode, Message = msg });
                 }
                 catch (Exception ex)
                 {

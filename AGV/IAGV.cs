@@ -54,7 +54,7 @@ namespace VMSystem.AGV
         bool AGVOnlineFromAGV(out string message);
         bool AGVOfflineFromAGV(out string message);
 
-        bool AGVOnlineFromAGVS(out string message);
+        (bool succsss, int resultCode) AGVOnlineFromAGVS(out string message);
         bool AGVOfflineFromAGVS(out string message);
 
         List<MapPoint> noRegistedByConflicCheck { get; set; }

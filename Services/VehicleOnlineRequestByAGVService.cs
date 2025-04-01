@@ -99,13 +99,9 @@ namespace VMSystem.Services
             var results = base.OnlineRequest(VehicleName, out Vehicle);
             if (results.alarmCode == ALARMS.NONE)
             {
-                if (!Vehicle.AGVOnlineFromAGVS(out string msg))
-                {
-                    results.alarmCode = ALARMS.CannotOnlineVehicleBecauseAtVirtualPoint;
-                    results.message = msg;
-                }
+                (bool success, int resultCode) = Vehicle.AGVOnlineFromAGVS(out string msg);
+                return (success ? ALARMS.NONE : ALARMS.AGV_STATUS_DOWN, success ? "" : "AGV狀態錯誤無法上線");
             }
-
             return results;
         }
     }

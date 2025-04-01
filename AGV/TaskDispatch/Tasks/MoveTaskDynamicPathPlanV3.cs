@@ -79,7 +79,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             try
                             {
                                 bool noPathTooLong = noPathGetTimer.Elapsed.TotalSeconds > 60;
-
+                                bool isSuperOrder = OrderData.IsHighestPriorityTask;
                                 PathPlaner planner = new PathPlaner(new PathPlaner.PlanerOptions
                                 {
                                     SecondaryPathConstrainIncloudePathesOccupied = noPathTooLong
@@ -87,7 +87,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
 
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
-                                var pathChise = lastPtRgistFail || noPathTooLong ? PATH_CHIOSE.SECONDARY_PATH : GetPathChoise();
+                                var pathChise = (!isSuperOrder && (lastPtRgistFail || noPathTooLong)) ? PATH_CHIOSE.SECONDARY_PATH : GetPathChoise();
                                 if (pathChise == PATH_CHIOSE.SHOREST_PATH)
                                 {
                                     currentPathPlanResultWrapper = shorest;

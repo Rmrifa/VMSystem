@@ -886,25 +886,25 @@ namespace VMSystem.AGV
             return state_code == 1 ? clsEnums.ONLINE_STATE.ONLINE : clsEnums.ONLINE_STATE.OFFLINE;
         }
 
-        public bool AGVOnlineFromAGVS(out string message)
+        public (bool succsss, int resultCode) AGVOnlineFromAGVS(out string message)
         {
             message = string.Empty;
             if (!CheckAGVStateToOnline(IsAGVRaiseRequest: false, out message))
             {
                 online_mode_req = ONLINE_STATE.OFFLINE;
-                return false;
+                return (false, 1);
             }
             if (options.Simulation)
             {
-                bool success = this.AgvSimulation.VMSOnline(out message);
+                (bool success, int resultCode) = this.AgvSimulation.VMSOnline(out message);
                 online_state = success ? clsEnums.ONLINE_STATE.ONLINE : ONLINE_STATE.OFFLINE;
-                return success;
+                return (success, resultCode);
             }
 
             if (IsStatusSyncFromThirdPartySystem)
             {
                 KGSWebAGVSystemAPI.Vehicle.AGVAPI.ONLINE(AgvID + "");
-                return true;
+                return (true, 0);
             }
 
             if (options.Protocol == clsAGVOptions.PROTOCOL.RESTFulAPI)
@@ -916,12 +916,12 @@ namespace VMSystem.AGV
                     online_state = ONLINE_STATE.ONLINE;
                 message = resDto.Message;
 
-                return resDto.Success;
+                return (resDto.Success, resDto.ReturnCode);
             }
             else
             {
                 online_mode_req = ONLINE_STATE.ONLINE;
-                return true;
+                return (true, 0);
             }
         }
 

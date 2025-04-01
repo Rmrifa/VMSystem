@@ -273,7 +273,7 @@ namespace VMSystem.TrafficControl
                 var offlineTasks = offlineVehicles.Select(vehicle => OnlineAGV(vehicle)).ToArray();
                 async Task<bool> OnlineAGV(IAGV vehicle)
                 {
-                    return vehicle.AGVOnlineFromAGVS(out var mesg);
+                    return (vehicle.AGVOnlineFromAGVS(out var mesg)).succsss;
                 }
                 var results = await Task.WhenAll(offlineTasks);
                 return results.All(success => success);

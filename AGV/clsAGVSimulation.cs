@@ -749,7 +749,7 @@ namespace VMSystem.AGV
             }
         }
 
-        internal bool VMSOnline(out string message)
+        internal (bool, int) VMSOnline(out string message)
         {
             message = "Test Online Rejected";
             bool isAMCAGV = agv.model == AGV_TYPE.INSPECTION_AGV;
@@ -759,18 +759,18 @@ namespace VMSystem.AGV
             if (!isAMCAGV && currentPoint.IsVirtualPoint)
             {
                 message = "Current_Tag_Cannot_Online_At_Virtual_Point";
-                return false;
+                return (false, (int)RETURN_CODE.Current_Tag_Cannot_Online_At_Virtual_Point);
             }
 
             if (currentPoint.StationType != STATION_TYPE.Normal && !currentPoint.IsCharge && !_IsParkAtBuffer())
             {
                 message = "Cant_Online_In_Equipment";
-                return false;
+                return (false, (int)RETURN_CODE.Current_Tag_Cannot_Online_In_Equipment);
             }
             if (runningSTatus.Cargo_Status == 0 && runningSTatus.CSTID.Any() && runningSTatus.CSTID.First() != "")
             {
                 message = "AGV_HasIDBut_No_Cargo";
-                return false;
+                return (false, (int)RETURN_CODE.AGV_HasIDBut_No_Cargo);
             }
 
             bool _IsParkAtBuffer()
@@ -778,7 +778,7 @@ namespace VMSystem.AGV
                 return currentPoint.StationType == STATION_TYPE.Buffer || currentPoint.StationType == STATION_TYPE.Charge_Buffer;
             }
 
-            return true;
+            return (true, 0);
         }
 
         internal void UnCharge()
