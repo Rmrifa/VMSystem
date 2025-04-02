@@ -12,13 +12,16 @@ using VMSystem.TrafficControl;
 using VMSystem.Services.Navigation;
 using VMSystem.VMS;
 using AGVSystemCommonNet6.MAP.Geometry;
+using Microsoft.AspNetCore.Components;
+using System.Linq;
+using AGVSystemCommonNet6.Configuration;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
     public class MoveTaskDynamicPathPlanV3 : MoveTaskDynamicPathPlanV2
     {
         MapPoint nextWaitingRegionPassablePoint;
-
+        bool featurePtDisabledFlag = false;
         private enum PATH_CHIOSE
         {
             SHOREST_PATH,
@@ -53,11 +56,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 Stopwatch noPathGetTimer = Stopwatch.StartNew();
                 Stopwatch waitReachAvoidPtTimer = Stopwatch.StartNew();
                 Stopwatch waitRegionEnterableTimer = new Stopwatch();
+                Stopwatch waitBlockedPtPassableTimer = new Stopwatch();
                 MapPoint searchStartPt = Agv.currentMapPoint;
                 Agv.NavigationState.StateReset();
                 subStage = Stage;
                 PathPlanResultWrapper? currentPathPlanResultWrapper = null;
                 bool lastPtRgistFail = false;
+                MapPoint blockedPoint = null;
+
+                StaMap.OnPointsDisabled += StaMap_OnPointsDisabled;
+
                 while (true)
                 {
 
@@ -71,6 +79,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         case NAVIGATION_STATE.Start:
                             break;
                         case NAVIGATION_STATE.GetPath:
+                            featurePtDisabledFlag = false;
                             await Task.Delay(100);
                             //DispatchCenter.GOAL_SELECT_METHOD goalSelectMethod = subStage != Stage ? DispatchCenter.GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY :
                             //                                                                                                                     DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL;
@@ -282,6 +291,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         case NAVIGATION_STATE.DispatchTaskToVehicleProcess:
                             try
                             {
+                                if (IsPathContainPartsReplacingPt(dispatchCenterReturnPath.ToList(), out blockedPoint))
+                                {
+                                    searchStartPt = await ReplanWork("路徑上有因為零件更換而封閉的點位-取消派送命令");
+                                    CurrentNavigationState = NAVIGATION_STATE.WaitingBlockedPtPassable;
+                                    break;
+                                }
+                                if (featurePtDisabledFlag)
+                                {
+                                    searchStartPt = await ReplanWork("路徑上有因為有設備維修或異常，重新規畫路徑");
+                                    CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                    break;
+                                }
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
                                 Agv.NavigationState.IsWaitingConflicSolve = false;
                                 await RestoreClosedPathes();
@@ -359,7 +380,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                             }
                         case NAVIGATION_STATE.WaitingVehicleArriveDestine:
-
+                            if (IsPathContainPartsReplacingPt(Agv.NavigationState.NextNavigtionPoints, out blockedPoint))
+                            {
+                                searchStartPt = await ReplanWork("移動過程中發現路徑上有因為零件更換而封閉的點位-Cycle Stop");
+                                CurrentNavigationState = NAVIGATION_STATE.WaitingBlockedPtPassable;
+                                break;
+                            }
+                            if (featurePtDisabledFlag)
+                            {
+                                searchStartPt = await ReplanWork("移動過程中發現路徑上有因為設備維修或異常而封閉的點位-Cycle Stop");
+                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                break;
+                            }
                             NAVIGATION_STATE nextNavigationState = GetNextNavigationStateWhenWaitingVehicleArriveDestine(subStage);
 
                             bool _IsArriveFinalDesine = Agv.currentMapPoint.TagNumber == finalMapPoint.TagNumber;
@@ -436,6 +468,38 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;
                             }
                             break;
+                        case NAVIGATION_STATE.WaitingBlockedPtPassable:
+
+                            if (blockedPoint != null)
+                            {
+                                bool isBlockedPtIsFinalPoint = blockedPoint.TagNumber == finalMapPoint.TagNumber;
+
+                                if (!isBlockedPtIsFinalPoint)
+                                    waitBlockedPtPassableTimer.Start();
+                                bool isPointReleased = !DispatchCenter.TagListOfInFrontOfPartsReplacingWorkstation.Contains(blockedPoint.TagNumber);
+                                if (isPointReleased)
+                                {
+                                    waitBlockedPtPassableTimer.Reset();
+                                    CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                    break;
+                                }
+                                else
+                                {
+                                    UpdateMoveStateMessage($"等待因設備更換零件而暫時封閉的點位可通行...({waitBlockedPtPassableTimer.Elapsed},Pt_{blockedPoint.Graph.Display})");
+
+                                    if (waitBlockedPtPassableTimer.Elapsed.TotalSeconds > TrafficControlCenter.TrafficControlParameters.Navigation.TimeoutWhenWaitPtPassableByEqPartReplacing)
+                                    {
+                                        //wait
+                                        await DynamicClosePathToPt(blockedPoint);
+                                        CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                        UpdateMoveStateMessage($"等待零件更換達30秒，開始繞行");
+                                        await Task.Delay(1000);
+                                        break;
+                                    }
+                                }
+                            }
+
+                            break;
                         case NAVIGATION_STATE.CycleStopReplan:
                             break;
                         case NAVIGATION_STATE.Completed:
@@ -488,6 +552,29 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
 
             //return base.StartNavigation(_finalMapPoint);
+        }
+
+        private void StaMap_OnPointsDisabled(object? sender, List<MapPoint> disabledPtList)
+        {
+            var nextTags = Agv.NavigationState.NextNavigtionPoints.Select(pt => pt.TagNumber).ToList();
+
+            var disabledTag = disabledPtList.Select(pt => pt.TagNumber).ToList();
+
+            featurePtDisabledFlag = nextTags.Intersect(disabledTag).Any();
+        }
+
+        private async Task DynamicClosePathToPt(MapPoint blockedPoint)
+        {
+            var toTempClosedRegions = StaMap.Map.Points.Values.Where(pt => pt.TargetNormalPoints().Any(pt => pt.TagNumber == blockedPoint.TagNumber))
+                                    .Select(pt =>
+                                    {
+                                        return Tools.GetPathRegionsWithRectangle(new List<MapPoint> { pt, blockedPoint }, 1, 1).First();
+                                    }).ToList();
+
+            toTempClosedRegions.ForEach(async rect =>
+            {
+                await DynamicClosePath(rect);
+            });
         }
 
         private static void ReleaseTrafficLock()
@@ -601,7 +688,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             if (isSuperOrder)
                 return PATH_CHIOSE.SHOREST_PATH;
 
-            if (lastPtRgistFail || noPathTooLong|| subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
+            if (lastPtRgistFail || noPathTooLong || subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
                 return PATH_CHIOSE.SECONDARY_PATH;
 
             if (VMSManager.IsHighProrityVehicle(Agv, out double weight))

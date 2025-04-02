@@ -919,7 +919,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             return Agv.main_state == clsEnums.MAIN_STATUS.RUN;
         }
 
-        private bool IsPathContainPartsReplacingPt(List<MapPoint> nextPath, out MapPoint noPassablePt)
+        protected bool IsPathContainPartsReplacingPt(List<MapPoint> nextPath, out MapPoint noPassablePt)
         {
             var NoPassableTempTags = DispatchCenter.TagListOfInFrontOfPartsReplacingWorkstation
                                                     .ToList();

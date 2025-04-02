@@ -34,6 +34,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             WaitingVehicleArriveDestine,
             WaitingVehicleArriveRegionWaitingPoint,
             WaitingVehicleArriveAvoidPoint,
+            WaitingBlockedPtPassable,
             CycleStopReplan,
             Avoid,
             Completed
