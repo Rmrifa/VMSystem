@@ -258,6 +258,7 @@ namespace VMSystem.VMS
                                 continue;
 
                             var taskNamesStored = _agv.taskDispatchModule.taskList.SkipWhile(task => task == null).ToList().Select(task => task.TaskName).ToList();
+                            taskNamesStored = taskNamesStored ?? new List<string>();
                             var tasks = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(_task => _task.TransferFromVehicleName != _agv.Name && !taskNamesStored.Contains(_task.TaskName))
                                                                                   .Where(_task => _task.DesignatedAGVName == _agv.Name);
                             if (tasks.Any())
@@ -271,7 +272,10 @@ namespace VMSystem.VMS
                     }
                     catch (Exception ex)
                     {
-                        throw ex;
+                        logger.Fatal("TaskAssignToAGVWorker fail", ex);
+                        await AlarmManagerCenter.AddAlarmAsync(ALARMS.SYSTEM_ERROR, ALARM_SOURCE.AGVS, ALARM_LEVEL.WARNING, "VMS");
+                        await Task.Delay(1000);
+                        continue;
                     }
                     finally
                     {
