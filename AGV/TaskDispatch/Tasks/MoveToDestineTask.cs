@@ -43,7 +43,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
                 if (this.Agv.IsAGVHasCargoOrHasCargoID() == true)
                     OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
-                clsAGVSTaskReportResponse response = await VMSystem.Services.AGVSServicesTool.LoadUnloadActionStartReport(OrderData, this);
+                clsAGVSTaskReportResponse response = await VMSystem.Services.AGVSServicesTool.LoadUnloadActionStartReport(OrderData, this, isStartLDULDAction: false);
                 if (response.confirm == false)
                     return (response.confirm, response.AlarmCode, response.message);
             }

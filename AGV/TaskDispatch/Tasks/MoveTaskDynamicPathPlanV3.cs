@@ -87,7 +87,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
 
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
-                                var pathChise = (!isSuperOrder && (lastPtRgistFail || noPathTooLong)) ? PATH_CHIOSE.SECONDARY_PATH : GetPathChoise();
+                                var pathChise = GetPathChoise(lastPtRgistFail, noPathTooLong);
                                 if (pathChise == PATH_CHIOSE.SHOREST_PATH)
                                 {
                                     currentPathPlanResultWrapper = shorest;
@@ -594,9 +594,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             base.UpdateMoveStateMessage($"{msg}{subMsg}");
         }
 
-        private PATH_CHIOSE GetPathChoise()
+        private PATH_CHIOSE GetPathChoise(bool lastPtRgistFail, bool noPathTooLong)
         {
-            if (subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
+
+            bool isSuperOrder = OrderData.IsHighestPriorityTask;
+            if (isSuperOrder)
+                return PATH_CHIOSE.SHOREST_PATH;
+
+            if (lastPtRgistFail || noPathTooLong|| subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
                 return PATH_CHIOSE.SECONDARY_PATH;
 
             if (VMSManager.IsHighProrityVehicle(Agv, out double weight))

@@ -123,7 +123,7 @@ namespace VMSystem.Dispatch.YieldActions
                                                                .Where(path=>path!=null);
                 var _pathesCandidates = wrappersOrdered.Where(path => path!=null).ToList()
                                                                .Where(path =>path.Last().TagNumber!= toAvoidVehicle.currentMapPoint.TagNumber && path.Count > 0)
-                                                               .Where(path =>predicPathRegionOfHPV.All(reg => !reg.IsIntersectionTo(path.Last().GetCircleArea(ref toAvoidVehicle))))
+                                                               //.Where(path =>predicPathRegionOfHPV.All(reg => !reg.IsIntersectionTo(path.Last().GetCircleArea(ref toAvoidVehicle))))
                                                                .ToList();
                 sw.Stop();
                 Console.WriteLine($"計算避讓點花費 Step2:{sw.Elapsed.TotalSeconds}秒");

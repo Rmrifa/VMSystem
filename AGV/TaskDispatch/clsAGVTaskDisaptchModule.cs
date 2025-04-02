@@ -661,7 +661,7 @@ namespace VMSystem.AGV
 
         public async Task<int> TaskFeedback(FeedbackData feedbackData)
         {
-            var task_tracking = taskList.Where(task => task.TaskName == feedbackData.TaskName).FirstOrDefault();
+            var task_tracking = taskList.Where(task => task != null && task.TaskName == feedbackData.TaskName).FirstOrDefault();
             if (task_tracking == null)
             {
                 //AsyncTaskQueueFromDatabase();

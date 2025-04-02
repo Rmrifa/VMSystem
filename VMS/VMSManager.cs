@@ -257,7 +257,7 @@ namespace VMSystem.VMS
                             if (_agv.taskDispatchModule == null)
                                 continue;
 
-                            var taskNamesStored = _agv.taskDispatchModule.taskList.Select(task => task.TaskName).ToList();
+                            var taskNamesStored = _agv.taskDispatchModule.taskList.SkipWhile(task => task == null).ToList().Select(task => task.TaskName).ToList();
                             var tasks = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(_task => _task.TransferFromVehicleName != _agv.Name && !taskNamesStored.Contains(_task.TaskName))
                                                                                   .Where(_task => _task.DesignatedAGVName == _agv.Name);
                             if (tasks.Any())

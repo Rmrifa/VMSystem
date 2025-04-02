@@ -32,7 +32,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             DestineTag = OrderData.need_change_agv ? OrderData.TransferToTag : OrderData.To_Station_Tag;
             if (!OrderData.bypass_eq_status_check)
             {
-                clsAGVSTaskReportResponse response = await VMSystem.Services.AGVSServicesTool.LoadUnloadActionStartReport(OrderData, this);
+                clsAGVSTaskReportResponse response = await VMSystem.Services.AGVSServicesTool.LoadUnloadActionStartReport(OrderData, this, isStartLDULDAction: true);
                 if (response.confirm == false)
                     return (response.confirm, response.AlarmCode, response.message);
             }

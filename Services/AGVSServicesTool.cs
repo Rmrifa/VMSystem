@@ -11,7 +11,7 @@ namespace VMSystem.Services
 {
     public static class AGVSServicesTool
     {
-        public static async Task<clsAGVSTaskReportResponse> LoadUnloadActionStartReport(clsTaskDto taskData, object TasksObj)
+        public static async Task<clsAGVSTaskReportResponse> LoadUnloadActionStartReport(clsTaskDto taskData, object TasksObj, bool isStartLDULDAction)
         {
             ACTION_TYPE OrderDataAction = taskData.Action;
 
@@ -69,7 +69,7 @@ namespace VMSystem.Services
                 if (OrderDataAction == ACTION_TYPE.Carry)
                     OrderDataAction = ACTION_TYPE.Unload;
             }
-            response = await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionStartReport(taskData.TaskName, intTag, intSlot, OrderDataAction);
+            response = await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionStartReport(taskData.TaskName, intTag, intSlot, OrderDataAction, isStartLDULDAction: isStartLDULDAction);
             string agvname = taskData.DesignatedAGVName;
             //NotifyServiceHelper.INFO($"{agvname} {taskData.Action} Action Start Report To AGVS. Alarm Code Response={response.AlarmCode}");
             return response;
