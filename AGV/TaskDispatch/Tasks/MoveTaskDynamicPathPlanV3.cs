@@ -80,6 +80,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             break;
                         case NAVIGATION_STATE.GetPath:
                             featurePtDisabledFlag = false;
+                            waitRegionEnterableTimer.Reset();
                             await Task.Delay(100);
                             //DispatchCenter.GOAL_SELECT_METHOD goalSelectMethod = subStage != Stage ? DispatchCenter.GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY :
                             //                                                                                                                     DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL;
