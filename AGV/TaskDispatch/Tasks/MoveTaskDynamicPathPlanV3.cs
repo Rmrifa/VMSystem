@@ -490,7 +490,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                     if (waitBlockedPtPassableTimer.Elapsed.TotalSeconds > TrafficControlCenter.TrafficControlParameters.Navigation.TimeoutWhenWaitPtPassableByEqPartReplacing)
                                     {
-                                        //wait
+                                        waitBlockedPtPassableTimer.Reset();
                                         await DynamicClosePathToPt(blockedPoint);
                                         CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                         UpdateMoveStateMessage($"等待零件更換達30秒，開始繞行");
