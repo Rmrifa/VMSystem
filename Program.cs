@@ -37,6 +37,13 @@ try
     SECSConfigsService _secsConfigsService = new SECSConfigsService(Path.Combine(AGVSConfigulator.SysConfigs.CONFIGS_ROOT_FOLDER, "SECSConfigs"));
     _secsConfigsService.InitializeAsync();
 
+    FetchDBDataAsCachesService databaseCacheService = new FetchDBDataAsCachesService(new FetchDBDataAsCachesService.DataBaseFetchAsCacheOptions
+    {
+        FetchAlarms = true,
+        FetchCompletedOrders = true,
+        FetchUnCompletedOrders = true
+    });
+
     var builder = WebApplication.CreateBuilder(args);
 
     InjectChargeConfigs(builder);
@@ -79,6 +86,7 @@ try
     builder.Services.AddScoped<VehicleOnlineRequestByAGVService>();
     builder.Services.AddScoped<VehicleOnlineBySystemService>();
     builder.Services.AddScoped<VehicleMaintainService>();
+    builder.Services.AddSingleton<FetchDBDataAsCachesService>(provider => databaseCacheService);
     builder.Services.AddHostedService<DatabaseBackgroundService>();
     builder.Services.AddHostedService<VehicleStateService>();
     builder.Services.AddHostedService<FrontEndDataCollectionBackgroundService>();
@@ -179,7 +187,7 @@ static void InjectChargeConfigs(WebApplicationBuilder builder)
     string jsonFIle = Path.Combine(AGVSConfigulator.ConfigsFilesFolder, fileName);
     if (!File.Exists(jsonFIle))
     {
-        File.WriteAllText(jsonFIle,new ChargeConfigs().ToJson());
+        File.WriteAllText(jsonFIle, new ChargeConfigs().ToJson());
     }
 
     builder.Configuration.SetBasePath(AGVSConfigulator.ConfigsFilesFolder).AddJsonFile(fileName, optional: false, reloadOnChange: true);
