@@ -36,14 +36,6 @@ try
 {
     SECSConfigsService _secsConfigsService = new SECSConfigsService(Path.Combine(AGVSConfigulator.SysConfigs.CONFIGS_ROOT_FOLDER, "SECSConfigs"));
     _secsConfigsService.InitializeAsync();
-
-    FetchDBDataAsCachesService databaseCacheService = new FetchDBDataAsCachesService(new FetchDBDataAsCachesService.DataBaseFetchAsCacheOptions
-    {
-        FetchAlarms = true,
-        FetchCompletedOrders = true,
-        FetchUnCompletedOrders = true
-    });
-
     var builder = WebApplication.CreateBuilder(args);
 
     InjectChargeConfigs(builder);
@@ -86,8 +78,7 @@ try
     builder.Services.AddScoped<VehicleOnlineRequestByAGVService>();
     builder.Services.AddScoped<VehicleOnlineBySystemService>();
     builder.Services.AddScoped<VehicleMaintainService>();
-    builder.Services.AddSingleton<FetchDBDataAsCachesService>(provider => databaseCacheService);
-    builder.Services.AddHostedService<DatabaseBackgroundService>();
+    builder.Services.AddHostedService<FetchDBDataAsCachesService>(provider => new FetchDBDataAsCachesService(provider.GetRequiredService<IServiceScopeFactory>()));
     builder.Services.AddHostedService<VehicleStateService>();
     builder.Services.AddHostedService<FrontEndDataCollectionBackgroundService>();
     builder.Services.AddHostedService<EquipmentScopeBackgroundService>();
