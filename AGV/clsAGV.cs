@@ -1150,7 +1150,7 @@ namespace VMSystem.AGV
 
         public bool IsAGVHasCargoOrHasCargoID()
         {
-            return states.Cargo_Status == 1 || states.CSTID.Any(id => id != "");
+            return states.Cargo_Status == 1 || (states.CSTID != null && states.CSTID.Any(id => id != ""));
         }
 
         public virtual Task<(bool confirm, string message)> Locating(clsLocalizationVM localizationVM)
@@ -1264,7 +1264,7 @@ namespace VMSystem.AGV
                                 taskDto.State = TASK_RUN_STATUS.CANCEL;
                                 VMSManager.HandleTaskDBChangeRequestRaising(this, taskDto);
                             }
-                            taskDispatchModule.taskList.RemoveAll(task => task.TaskName == task_name);
+                            taskDispatchModule.taskList.RemoveAll(task => task?.TaskName == task_name);
                         }
                         catch (Exception ex)
                         {

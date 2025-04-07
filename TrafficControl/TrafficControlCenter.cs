@@ -71,7 +71,9 @@ namespace VMSystem.TrafficControl
                     TaskName = $"Avoid_{e.agv.Name}_{DateTime.Now.ToString("yyMMddHHmmssfff")}",
                     DesignatedAGVName = e.agv.Name,
                     To_Station = e.agv.currentMapPoint.TagNumber.ToString(),
-                    SpeficFinalTheta = e.agv.currentMapPoint.Direction_Avoid
+                    SpeficFinalTheta = e.agv.currentMapPoint.Direction_Avoid,
+                    IsTrafficControlTask = true,
+                    Priority = 9999
                 };
                 await AGVSSerivces.DATABASE.AddTaskDto(turnToAvoidAngleOrder);
             });

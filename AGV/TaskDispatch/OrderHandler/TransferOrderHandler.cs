@@ -9,6 +9,7 @@ using AGVSystemCommonNet6.Microservices.ResponseModel;
 using AGVSystemCommonNet6.Microservices.VMS;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
+using VMSystem.Extensions;
 using VMSystem.TrafficControl;
 using static AGVSystemCommonNet6.Microservices.MCS.MCSCIMService;
 using static SQLite.SQLite3;
@@ -34,12 +35,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         }
         public override async Task StartOrder(IAGV Agv)
         {
+            this.Agv = Agv;
             if (Agv.IsAGVHasCargoOrHasCargoID() && this.OrderData.From_Station != Agv.Name)
             {
                 _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.CANNOT_DISPATCH_CARRY_TASK_WHEN_AGV_HAS_CARGO);
                 return;
             }
-
             if (OrderData.need_change_agv)
             {
                 // TODO 把可用的轉換站存在這listTransferStation
@@ -120,6 +121,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         await MCSCIMService.VehicleAssignedReport(Agv.AgvIDStr, OrderData.TaskName);
                     });
 
+                    if (this.OrderData.IsFromAGV && !Agv.IsCargoExistAndCarrierIDExist())
+                    {
+
+                        _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte);
+                        return;
+                    }
                     await base.StartOrder(Agv);
                 }
                 else

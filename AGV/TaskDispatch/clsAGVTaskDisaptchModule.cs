@@ -19,6 +19,7 @@ using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.AGV.TaskDispatch.OrderHandler.DestineChangeWokers;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Dispatch;
+using VMSystem.Extensions;
 using VMSystem.TrafficControl.Solvers;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.clsEnums;
@@ -128,7 +129,7 @@ namespace VMSystem.AGV
                     continue;
                 }
 
-                bool any_charge_task_run_or_ready_to_run = taskList.Any(task => task.Action == ACTION_TYPE.Charge && (task.State == TASK_RUN_STATUS.WAIT || task.State == TASK_RUN_STATUS.NAVIGATING));
+                bool any_charge_task_run_or_ready_to_run = taskList.Any(task => task != null && task.Action == ACTION_TYPE.Charge && (task.State == TASK_RUN_STATUS.WAIT || task.State == TASK_RUN_STATUS.NAVIGATING));
                 if (any_charge_task_run_or_ready_to_run)
                     continue;
 
@@ -203,50 +204,6 @@ namespace VMSystem.AGV
         private CancellationTokenSource _DelayWhenAutoSearchStationFailCts = new CancellationTokenSource();
         private ManualResetEvent _waitAutoSearchStationFailDelaySignal = new ManualResetEvent(true);
         private bool _autoSearchParkStation = false;
-
-        public async void AsyncTaskQueueFromDatabase()
-        {
-            try
-            {
-                await _syncTaskQueueFronDBSemaphoreSlim.WaitAsync();
-
-                var taskIDs = taskList.Select(tk => tk.TaskName);
-                if (!taskIDs.Any())
-                    return;
-                using (AGVSDatabase db = new AGVSDatabase())
-                {
-                    var taskInDB = db.tables.Tasks.Where(t => taskIDs.Contains(t.TaskName)).AsNoTracking();
-
-                    if (!taskInDB.Any())
-                        return;
-
-                    var stateNoEqualTasks = taskList.Where(tk => tk.State != taskInDB.First(tk => tk.TaskName == tk.TaskName).State);
-                    if (stateNoEqualTasks.Any())
-                    {
-                        var navagatings = stateNoEqualTasks.Where(tk => tk.State == TASK_RUN_STATUS.CANCEL || tk.State == TASK_RUN_STATUS.NAVIGATING);
-                        if (navagatings.Any())
-                        {
-                            var indexs = navagatings.Select(task => taskList.FindIndex(t => t.TaskName == task.TaskName)).ToArray();
-                            foreach (var idx in indexs)
-                            {
-                                logger.Trace($"{agv.Name}:{taskList[idx].TaskName} Remove from task queue");
-                                taskList.RemoveAt(idx);
-                            }
-                        }
-                    }
-
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.Error(ex);
-            }
-            finally
-            {
-                _syncTaskQueueFronDBSemaphoreSlim.Release();
-            }
-
-        }
         public async Task<int> TryAppendTasksToQueue(List<clsTaskDto> tasksCollection)
         {
             try
@@ -576,14 +533,14 @@ namespace VMSystem.AGV
         private async void OrderHandler_OnOrderFinish(object? sender, OrderHandlerBase e)
         {
             OrderHandler.OnOrderFinish -= OrderHandler_OnOrderFinish;
-            taskList.RemoveAll(task => task.TaskName == e.OrderData.TaskName);
+            taskList.RemoveAll(task => task == null || task?.TaskName == e.OrderData.TaskName);
             NotifyServiceHelper.SUCCESS($"任務-{e.OrderData.TaskName} 已完成.");
         }
 
         private void OrderHandler_OnTaskCanceled(object? sender, OrderHandlerBase e)
         {
             OrderHandler.OnTaskCanceled -= OrderHandler_OnTaskCanceled;
-            taskList.RemoveAll(task => task.TaskName == e.OrderData.TaskName);
+            taskList.RemoveAll(task => task == null || task?.TaskName == e.OrderData.TaskName);
             NotifyServiceHelper.INFO($"任務-{e.OrderData.TaskName} 已取消.");
 
         }

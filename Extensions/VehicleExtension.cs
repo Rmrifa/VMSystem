@@ -10,6 +10,13 @@ namespace VMSystem.Extensions
 {
     public static class VehicleExtension
     {
+
+
+        public static bool IsCargoExistAndCarrierIDExist(this IAGV vehicle)
+        {
+            return vehicle.states.Cargo_Status == 1 && vehicle.states.CSTID.Any() && !vehicle.states.CSTID.All(id => string.IsNullOrEmpty(id));
+        }
+
         /// <summary>
         /// 取得被設定為不可停車的Tag Numbers
         /// </summary>

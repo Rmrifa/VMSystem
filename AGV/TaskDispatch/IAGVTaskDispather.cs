@@ -32,8 +32,6 @@ namespace VMSystem.AGV.TaskDispatch
         Dictionary<int, List<MapPoint>> Dict_PathNearPoint { get; set; }
 
         public Task<int> TryAppendTasksToQueue(List<clsTaskDto> tasksCollection);
-        void AsyncTaskQueueFromDatabase();
-
         Task<(bool confrim, ALARMS alarm_code)> CheckTaskOrderContentAndTryFindBestWorkStation(clsTaskDto _ExecutingTask);
         void HandleDestineStartChangeEvent(object? sender, int e);
     }
