@@ -121,6 +121,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, EQPoint.TagNumber, ActionType, true, Agv.Name);
 
             }
+            catch (AGVStatusDownException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 LogErrorAsync(ex.Message, ex);
@@ -187,8 +191,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         protected override void HandleAGVStatusDown(object? sender, EventArgs e)
         {
             WaitAGVReachWorkStationMRE.Set();
+            HandleAgvStatusDownWhenLoadUnload();
             base.HandleAGVStatusDown(sender, e);
             waitReachPortCancelTokenSource.Cancel();
+        }
+
+        protected virtual async Task HandleAgvStatusDownWhenLoadUnload()
+        {
+
         }
 
 

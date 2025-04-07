@@ -14,6 +14,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
     /// </summary>
     public class LoadAtDestineTask : LoadUnloadTask
     {
+
+        public static event EventHandler<(IAGV agv, List<int> alarmCodes)> OnAGVDownBeforeEnteryToWorkstation;
+
         public LoadAtDestineTask(IAGV Agv, clsTaskDto orderData, SemaphoreSlim taskTbModifyLock) : base(Agv, orderData, taskTbModifyLock)
         {
         }
@@ -99,6 +102,34 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             alarmCode = ALARMS.CANNOT_DISPATCH_LOAD_TASK_WHEN_AGV_NO_CARGO;
             return Agv.IsAGVHasCargoOrHasCargoID();
+        }
+
+        protected override async Task HandleAgvStatusDownWhenLoadUnload()
+        {
+            _ = Task.Factory.StartNew(async () =>
+            {
+                await Task.Delay(1000);
+                (bool confirm, List<int> alarmcodes) = await IsAGVDownWithHSFailBeforeEntryWorkstationAsync();
+                if (confirm)
+                    OnAGVDownBeforeEnteryToWorkstation?.Invoke(this, (this.Agv, alarmcodes));
+            });
+
+            await base.HandleAgvStatusDownWhenLoadUnload();
+        }
+
+        private async Task<(bool, List<int>)> IsAGVDownWithHSFailBeforeEntryWorkstationAsync()
+        {
+            var agvCurrentAlarms = Agv.states.Alarm_Code.ToList();
+            List<int> alarmCodesCheck = new List<int>() {
+                (int)AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM.AlarmCodes.Precheck_IO_EQ_PIO_State_Not_Reset,
+                (int)AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM.AlarmCodes.Precheck_IO_Fail_EQ_GO,
+                (int)AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM.AlarmCodes.Handshake_Fail_EQ_GO,
+                (int)AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM.AlarmCodes.Handshake_Fail_EQ_L_REQ,
+                (int)AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM.AlarmCodes.Handshake_Fail_EQ_READY,
+            };
+
+            List<int> alarmCodesCheckOut = agvCurrentAlarms.Where(al => alarmCodesCheck.Contains(al.Alarm_ID)).Select(al => al.Alarm_ID).ToList();
+            return (alarmCodesCheckOut.Any(), alarmCodesCheckOut);
         }
 
     }

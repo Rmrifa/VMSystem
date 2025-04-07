@@ -158,69 +158,79 @@ namespace VMSystem.AGV
                 if (!IsAMVAGV && _TaskDonwloadToAGV.Action_Type == ACTION_TYPE.None && _TaskDonwloadToAGV.Trajectory.Length > 0)
                 {
                     //check final angle. 
-                    bool IsStopAtDestineTag = _TaskDonwloadToAGV.Trajectory.Last().Point_ID == _TaskDonwloadToAGV.Destination;
-                    if (IsStopAtDestineTag && !IsRotateToAvoidAngleTask)
-                    {
-                        double angle = 0;
-                        MapPoint navGoalStation = StaMap.GetPointByTagNumber(_TaskDonwloadToAGV.Destination);
-                        MapPoint destStation = navGoalStation;
-                        var taskSubStage = Vehicle.CurrentRunningTask().subStage;
-                        if (taskSubStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
-                        {
-                            MapPoint waitingPt = StaMap.GetPointByTagNumber(_TaskDonwloadToAGV.Trajectory.Last().Point_ID);
-                            if (Vehicle.NavigationState.RegionControlState.NextToGoRegion.EnteryTagsWaitForwardAngles.TryGetValue(waitingPt.TagNumber, out double forwardAngle) && forwardAngle != 999)
-                            {
-                                angle = forwardAngle;
-                            }
-                            else
-                            {
-                                if (waitingPt.UseAvoidThetaWhenStopAtWaitingPointOfEntryRegion)
-                                    angle = waitingPt.Direction_Avoid;
-                                else
-                                    angle = GetForwardThetaOfLastPath(_TaskDonwloadToAGV);
-                            }
-                        }
-                        else if (taskSubStage == VehicleMovementStage.AvoidPath || taskSubStage == VehicleMovementStage.AvoidPath_Park)
-                        {
-                            if (taskSubStage == VehicleMovementStage.AvoidPath)
-                                angle = destStation.Direction_Avoid;
-                            else
-                            {
-                                destStation = StaMap.GetPointByTagNumber(Vehicle.NavigationState.AvoidActionState.AvoidPt.TagNumber);
-                                angle = destStation.Direction;
-                            }
-                        }
-                        else
-                        {
-                            if (task.OrderData.Action == ACTION_TYPE.None)
-                            {
-                                destStation = StaMap.GetPointByTagNumber(task.OrderData.To_Station_Tag);
-                                angle = destStation.Direction;
-                            }
-                            else
-                            {
 
-                                if (task.Stage == VehicleMovementStage.Traveling_To_Destine)
+                    if (order.SpeficFinalTheta != 999)
+                    {
+                        _TaskDonwloadToAGV.Trajectory.Last().Theta = order.SpeficFinalTheta;
+
+                    }
+                    else
+                    {
+                        bool IsStopAtDestineTag = _TaskDonwloadToAGV.Trajectory.Last().Point_ID == _TaskDonwloadToAGV.Destination;
+                        if (IsStopAtDestineTag && !IsRotateToAvoidAngleTask)
+                        {
+                            double angle = 0;
+                            MapPoint navGoalStation = StaMap.GetPointByTagNumber(_TaskDonwloadToAGV.Destination);
+                            MapPoint destStation = navGoalStation;
+                            var taskSubStage = Vehicle.CurrentRunningTask().subStage;
+                            if (taskSubStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
+                            {
+                                MapPoint waitingPt = StaMap.GetPointByTagNumber(_TaskDonwloadToAGV.Trajectory.Last().Point_ID);
+                                if (Vehicle.NavigationState.RegionControlState.NextToGoRegion.EnteryTagsWaitForwardAngles.TryGetValue(waitingPt.TagNumber, out double forwardAngle) && forwardAngle != 999)
+                                {
+                                    angle = forwardAngle;
+                                }
+                                else
+                                {
+                                    if (waitingPt.UseAvoidThetaWhenStopAtWaitingPointOfEntryRegion)
+                                        angle = waitingPt.Direction_Avoid;
+                                    else
+                                        angle = GetForwardThetaOfLastPath(_TaskDonwloadToAGV);
+                                }
+                            }
+                            else if (taskSubStage == VehicleMovementStage.AvoidPath || taskSubStage == VehicleMovementStage.AvoidPath_Park)
+                            {
+                                if (taskSubStage == VehicleMovementStage.AvoidPath)
+                                    angle = destStation.Direction_Avoid;
+                                else
+                                {
+                                    destStation = StaMap.GetPointByTagNumber(Vehicle.NavigationState.AvoidActionState.AvoidPt.TagNumber);
+                                    angle = destStation.Direction;
+                                }
+                            }
+                            else
+                            {
+                                if (task.OrderData.Action == ACTION_TYPE.None)
                                 {
                                     destStation = StaMap.GetPointByTagNumber(task.OrderData.To_Station_Tag);
+                                    angle = destStation.Direction;
                                 }
-                                else if (task.Stage == VehicleMovementStage.Traveling_To_Source)
+                                else
                                 {
-                                    destStation = StaMap.GetPointByTagNumber(task.OrderData.From_Station_Tag);
+
+                                    if (task.Stage == VehicleMovementStage.Traveling_To_Destine)
+                                    {
+                                        destStation = StaMap.GetPointByTagNumber(task.OrderData.To_Station_Tag);
+                                    }
+                                    else if (task.Stage == VehicleMovementStage.Traveling_To_Source)
+                                    {
+                                        destStation = StaMap.GetPointByTagNumber(task.OrderData.From_Station_Tag);
+                                    }
+                                    angle = Tools.CalculationForwardAngle(navGoalStation, destStation);
                                 }
-                                angle = Tools.CalculationForwardAngle(navGoalStation, destStation);
                             }
+
+
+                            _TaskDonwloadToAGV.Trajectory.Last().Theta = angle;
+                        }
+                        else if (_TaskDonwloadToAGV.Trajectory.Length > 1)
+                        {
+                            //停車角度為倒數第二個點往最後一個點的朝向角度
+                            double angle = GetForwardThetaOfLastPath(_TaskDonwloadToAGV);
+                            angle = angle.closestAxisAngle();
+                            _TaskDonwloadToAGV.Trajectory.Last().Theta = angle;
                         }
 
-
-                        _TaskDonwloadToAGV.Trajectory.Last().Theta = angle;
-                    }
-                    else if (_TaskDonwloadToAGV.Trajectory.Length > 1)
-                    {
-                        //停車角度為倒數第二個點往最後一個點的朝向角度
-                        double angle = GetForwardThetaOfLastPath(_TaskDonwloadToAGV);
-                        angle = angle.closestAxisAngle();
-                        _TaskDonwloadToAGV.Trajectory.Last().Theta = angle;
                     }
 
                 }

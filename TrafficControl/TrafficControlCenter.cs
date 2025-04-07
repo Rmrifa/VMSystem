@@ -8,6 +8,7 @@ using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.DATABASE.Helpers;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
+using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Notify;
 using Newtonsoft.Json;
 using NLog;
@@ -46,10 +47,35 @@ namespace VMSystem.TrafficControl
             TaskBase.OnPathConflicForSoloveRequest += HandleOnPathConflicForSoloveRequest;
             OrderHandlerBase.OnBufferOrderStarted += OrderHandlerBase_OnBufferOrderStarted;
             LoadUnloadTask.OnReleaseEntryPointRequesting += LoadUnloadTask_OnReleaseEntryPointRequesting;
+            LoadAtDestineTask.OnAGVDownBeforeEnteryToWorkstation += LoadAtDestineTask_OnAGVDownBeforeEnteryToWorkstation;
             //TaskBase.BeforeMoveToNextGoalTaskDispatch += HandleAgvGoToNextGoalTaskSend;
             logger.Debug("TrafficControlCenter Initialized");
         }
 
+        private static void LoadAtDestineTask_OnAGVDownBeforeEnteryToWorkstation(object? sender, (IAGV agv, List<int> alarmCodes) e)
+        {
+            Task.Factory.StartNew(async () =>
+            {
+                if (SystemModes.RunMode != AGVSystemCommonNet6.AGVDispatch.RunMode.RUN_MODE.RUN)
+                    return;
+                //Create a spin to avoid angle order.
+                bool isAgvNeedToTurn = Tools.CalculateTheateDiff(e.agv.currentMapPoint.Direction_Avoid, e.agv.states.Coordination.Theta) > 45;
+
+                if (!isAgvNeedToTurn)
+                    return;
+
+                clsTaskDto turnToAvoidAngleOrder = new clsTaskDto()
+                {
+                    RecieveTime = DateTime.Now,
+                    Action = ACTION_TYPE.None,
+                    TaskName = $"Avoid_{e.agv.Name}_{DateTime.Now.ToString("yyMMddHHmmssfff")}",
+                    DesignatedAGVName = e.agv.Name,
+                    To_Station = e.agv.currentMapPoint.TagNumber.ToString(),
+                    SpeficFinalTheta = e.agv.currentMapPoint.Direction_Avoid
+                };
+                await AGVSSerivces.DATABASE.AddTaskDto(turnToAvoidAngleOrder);
+            });
+        }
 
         private static void LoadTrafficControlParameters()
         {
