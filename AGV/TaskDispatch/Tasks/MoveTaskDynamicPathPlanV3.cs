@@ -15,6 +15,7 @@ using AGVSystemCommonNet6.MAP.Geometry;
 using Microsoft.AspNetCore.Components;
 using System.Linq;
 using AGVSystemCommonNet6.Configuration;
+using AGVSystemCommonNet6.GPMRosMessageNet.Messages;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -22,6 +23,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
     {
         MapPoint nextWaitingRegionPassablePoint;
         bool featurePtDisabledFlag = false;
+        PATH_CHIOSE currentPathChioseType = PATH_CHIOSE.SECONDARY_PATH;
         private enum PATH_CHIOSE
         {
             SHOREST_PATH,
@@ -65,6 +67,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 MapPoint blockedPoint = null;
 
                 StaMap.OnPointsDisabled += StaMap_OnPointsDisabled;
+                await Agv.NavigationState.UpdateRemainNavigationDistance();
 
                 while (true)
                 {
@@ -98,7 +101,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
                                 var pathChise = GetPathChoise(lastPtRgistFail, noPathTooLong);
-                                if (pathChise == PATH_CHIOSE.SHOREST_PATH)
+                                currentPathChioseType = pathChise;
+                                if (pathChise == PATH_CHIOSE.SHOREST_PATH && shorest != null)
                                 {
                                     currentPathPlanResultWrapper = shorest;
                                     dispatchCenterReturnPath = isHighProrityOrder && !shorest.conflicPoints.Any() ? shorest.path : shorest?.movablePath;
@@ -343,7 +347,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 {
                                     throw new AGVRejectTaskException(responseOfVehicle.ReturnCode);
                                 }
-
                                 if (_trajectoryResponse.Any())
                                 {
                                     var nextPathB = _trajectoryResponse.ToMapPoints().ToList();
@@ -677,14 +680,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public override void UpdateMoveStateMessage(string msg)
         {
             string subMsg = string.Empty;
+            string remainDistanceMsg = $"{Math.Round(Agv.NavigationState.remainNavigationDistance, 1)} m->{currentPathChioseType}";
             if (Debugger.IsAttached)
                 subMsg = CurrentNavigationState == NAVIGATION_STATE.Pendding ? "" : $"\r\n[{_navigationStateDescription}_{subStage}_isWaitingForLeaveWorkStation :{Agv.IsWaitingLeaveWorkstationNow()}]";
-            base.UpdateMoveStateMessage($"{msg}{subMsg}");
+            base.UpdateMoveStateMessage($"{msg}{subMsg}({remainDistanceMsg})");
         }
 
         private PATH_CHIOSE GetPathChoise(bool lastPtRgistFail, bool noPathTooLong)
         {
-
+            bool isFarToDestine = Agv.NavigationState.remainNavigationDistance > 8;
             bool isSuperOrder = OrderData.IsHighestPriorityTask;
             if (isSuperOrder)
                 return PATH_CHIOSE.SHOREST_PATH;
@@ -693,7 +697,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return PATH_CHIOSE.SECONDARY_PATH;
 
             if (VMSManager.IsHighProrityVehicle(Agv, out double weight))
-                return PATH_CHIOSE.SHOREST_PATH;
+                return isFarToDestine ? PATH_CHIOSE.SECONDARY_PATH : PATH_CHIOSE.SHOREST_PATH;
             else
                 return PATH_CHIOSE.SECONDARY_PATH;
         }

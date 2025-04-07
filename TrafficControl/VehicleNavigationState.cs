@@ -16,6 +16,7 @@ using VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Dispatch;
 using VMSystem.Extensions;
+using VMSystem.Services.Navigation;
 using static AGVSystemCommonNet6.DATABASE.DatabaseCaches;
 using static EquipmentManagment.ChargeStation.IOLocation;
 using static VMSystem.TrafficControl.VehicleNavigationState;
@@ -251,6 +252,11 @@ namespace VMSystem.TrafficControl
 
         public DateTime StartWaitConflicSolveTime = DateTime.MinValue;
 
+        /// <summary>
+        /// 剩餘導航距離
+        /// </summary>
+        public double remainNavigationDistance { get; private set; } = 0;
+
         public bool IsWaitingConflicSolve
         {
             get => _IsWaitingConflicSolve;
@@ -402,7 +408,6 @@ namespace VMSystem.TrafficControl
             //NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), vehicleLength, vehicleWidth, vehicleLength);
             NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), lengthWithExpand, widthWithExpand, rotationSquareSideLen
                                                                                     , firstRotateSquareLen: rotationSquareSideLen, isUseForCalculateConflic: false);
-
         }
 
         public void ResetNavigationPoints(bool useOriginalVehicleSize = false)
@@ -418,7 +423,23 @@ namespace VMSystem.TrafficControl
             UpdateNavigationPointsForPathCalculation(new List<MapPoint> { currentMpt });
         }
 
-
+        public async Task UpdateRemainNavigationDistance(double delaySec = 0.001)
+        {
+            //當前導航路徑
+            await Task.Delay(TimeSpan.FromSeconds(delaySec));
+            remainNavigationDistance = await _CalculateRemainDistance();
+            async Task<double> _CalculateRemainDistance()
+            {
+                TaskBase? currentTask = this.Vehicle.CurrentRunningTask();
+                if (currentTask == null || currentTask.ActionType != ACTION_TYPE.None)
+                    return 999;
+                int destineTag = currentTask.DestineTag;
+                PathPlaner planer = new PathPlaner();
+                (PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper) = await planer.GetPathPlanResult(Vehicle, Vehicle.currentMapPoint.TagNumber, destineTag);
+                double distnace2 = shortestPathWrapper != null ? shortestPathWrapper.path.TotalTravelDistance() : 999;
+                return distnace2;
+            }
+        }
         private void Log(string message)
         {
             logger.Trace($"[VehicleNavigationState]-[{Vehicle.Name}] " + message);

@@ -210,6 +210,7 @@ namespace VMSystem.AGV
         public StopRegionHelper StopRegionHelper { get; private set; }
         private clsRunningStatus _states = new clsRunningStatus() { Odometry = -1 };
         private clsPointPassInfo tagPointStayInfo = new clsPointPassInfo();
+        private DateTime lastNavigationRemainUpdateTime = DateTime.MinValue;
         public clsRunningStatus states
         {
             get => _states;
@@ -241,6 +242,11 @@ namespace VMSystem.AGV
                 main_state = value.AGV_Status;
                 if (deepCharger != null)
                     deepCharger.DeepChargeRequesting = IsDeepChargeRequired();
+                if ((DateTime.Now - lastNavigationRemainUpdateTime).TotalSeconds > 1)
+                {
+                    NavigationState.UpdateRemainNavigationDistance();
+                    lastNavigationRemainUpdateTime = DateTime.Now;
+                }
             }
         }
 
