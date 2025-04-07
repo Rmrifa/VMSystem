@@ -56,7 +56,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
             {
                 try
                 {
-                    clsRegionControlState regionControlState = agv.NavigationState.RegionControlState;
+                    AGV.clsRegionControlState regionControlState = agv.NavigationState.RegionControlState;
                     if (regionControlState.IsWaitingForEntryRegion && regionControlState.NextToGoRegion.Name == entryPtRegion.Name)
                     {
                         return true;

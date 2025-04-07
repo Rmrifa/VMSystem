@@ -24,7 +24,7 @@ using VMSystem.TrafficControl.ConflicDetection;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.DATABASE.DatabaseCaches;
 using static AGVSystemCommonNet6.MAP.PathFinder;
-using static VMSystem.TrafficControl.VehicleNavigationState;
+using static VMSystem.AGV.VehicleNavigationState;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {

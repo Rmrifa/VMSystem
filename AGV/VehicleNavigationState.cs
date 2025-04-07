@@ -11,17 +11,17 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Dispatch;
 using VMSystem.Extensions;
 using VMSystem.Services.Navigation;
+using VMSystem.TrafficControl;
 using static AGVSystemCommonNet6.DATABASE.DatabaseCaches;
 using static EquipmentManagment.ChargeStation.IOLocation;
-using static VMSystem.TrafficControl.VehicleNavigationState;
+using static VMSystem.AGV.VehicleNavigationState;
 
-namespace VMSystem.TrafficControl
+namespace VMSystem.AGV
 {
     public class VehicleNavigationState
     {
@@ -84,9 +84,9 @@ namespace VMSystem.TrafficControl
 
         public double vehicleLength => Vehicle.options.VehicleLength / 100.0;
         public double vehicleWidth => Vehicle.options.VehicleWidth / 100.0;
-        public double lengthWithExpand => vehicleLength + (submaineAGVLaser.front / 100.0 * 2);
-        public double widthWithExpand => vehicleWidth + (submaineAGVLaser.right / 100.0) + (submaineAGVLaser.left / 100.0);
-        public double rotationSquareSideLen => vehicleLength + (submaineAGVLaser.rotation / 100.0 * 2);
+        public double lengthWithExpand => vehicleLength + submaineAGVLaser.front / 100.0 * 2;
+        public double widthWithExpand => vehicleWidth + submaineAGVLaser.right / 100.0 + submaineAGVLaser.left / 100.0;
+        public double rotationSquareSideLen => vehicleLength + submaineAGVLaser.rotation / 100.0 * 2;
         public static Map CurrentMap => StaMap.Map;
         public NAV_STATE State { get; set; } = NAV_STATE.IDLE;
         public IAGV Vehicle { get; set; }
@@ -430,7 +430,7 @@ namespace VMSystem.TrafficControl
             remainNavigationDistance = await _CalculateRemainDistance();
             async Task<double> _CalculateRemainDistance()
             {
-                TaskBase? currentTask = this.Vehicle.CurrentRunningTask();
+                TaskBase? currentTask = Vehicle.CurrentRunningTask();
                 if (currentTask == null || currentTask.ActionType != ACTION_TYPE.None)
                     return 999;
                 int destineTag = currentTask.DestineTag;
@@ -447,7 +447,7 @@ namespace VMSystem.TrafficControl
 
         internal void StateReset(WORKSTATION_MOVE_STATE work_station_move_state = WORKSTATION_MOVE_STATE.BACKWARDING)
         {
-            State = VehicleNavigationState.NAV_STATE.IDLE;
+            State = NAV_STATE.IDLE;
             RegionControlState.State = REGION_CONTROL_STATE.NONE;
             RegionControlState.IsWaitingForEntryRegion = false;
             IsConflicWithVehicleAtWorkStation = IsConflicSolving = IsWaitingConflicSolve = RegionControlState.IsWaitingForEntryRegion = false;

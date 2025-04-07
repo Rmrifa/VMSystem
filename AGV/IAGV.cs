@@ -12,7 +12,6 @@ using AGVSystemCommonNet6.Microservices.VMS;
 using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.MAP.Geometry;
 using static VMSystem.AGV.clsGPMInspectionAGV;
-using VMSystem.TrafficControl;
 
 namespace VMSystem.AGV
 {
