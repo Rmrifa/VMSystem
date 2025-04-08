@@ -271,15 +271,9 @@ namespace VMSystem.TrafficControl
                     _result = _LeaveMainEQDetector.Detect();
                 }
 
-                //addiction check .
-                //await RegionManager.StartWaitToEntryRegion(_RaiseReqAGV, goalPoint.GetRegion(), _RaiseReqAGV.CurrentRunningTask()._TaskCancelTokenSource.Token);
-
                 EnterWorkStationDetection enterWorkStationDetection = new(goalPoint, _RaiseReqAGV.states.Coordination.Theta, _RaiseReqAGV);
                 clsConflicDetectResultWrapper workstationLeaveAddictionCheckResult = enterWorkStationDetection.Detect();
                 _waitMessage += workstationLeaveAddictionCheckResult.Result == DETECTION_RESULT.OK ? "" : "\r\n" + workstationLeaveAddictionCheckResult.Message;
-
-
-
 
                 LeaveParkStationConflicDetection _LeaveParkDetector = new LeaveParkStationConflicDetection(goalPoint, _RaiseReqAGV.states.Coordination.Theta, _RaiseReqAGV);
                 clsConflicDetectResultWrapper _parkResult = _LeaveParkDetector.Detect();
@@ -321,62 +315,15 @@ namespace VMSystem.TrafficControl
                     else
                     {
 
-                        //NotifyServiceHelper.SUCCESS($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}已許可!");
                         var radius = _RaiseReqAGV.AGVRotaionGeometry.RotationRadius;
                         var forbidPoints = StaMap.Map.Points.Values.Where(pt => pt.CalculateDistance(entryPointOfWorkStation) <= radius);
                         List<MapPoint> _navingPointsForbid = new List<MapPoint>();
                         _navingPointsForbid.Add(_RaiseReqAGV.currentMapPoint);
                         _navingPointsForbid.Add(entryPointOfWorkStation);
 
-                        //計算AGV若抵達進入點，車體長度延伸1.2倍後，車體涵蓋範圍會與那些路徑重疊
-
-                        MapCircleArea rotationArea = entryPointOfWorkStation.GetCircleArea(ref args.Agv, 1.05);
-
-                        //List<int> addictionRegistedTags = StaMap.Map.Points.Values.Where(pt => pt.StationType == STATION_TYPE.Normal)
-                        //                                                          .Where(pt => rotationArea.IsIntersectionTo(pt.GetCircleArea(ref args.Agv, 1)))
-                        //                                                          .Select(pt => pt.TagNumber).ToList();
-                        //addictionRegistedTags = addictionRegistedTags.Distinct().OrderBy(t => t).ToList();
-
-                        //foreach (var tag in addictionRegistedTags)
-                        //{
-                        //    bool registedResult = await _RegistTask();
-
-                        //    if (!registedResult)
-                        //    {
-                        //        _ = Task.Run(async () =>
-                        //        {
-                        //            NotifyServiceHelper.SUCCESS($"Regist Tag {tag} fail. Start retry...");
-                        //            while (!await _RegistTask())
-                        //            {
-                        //                try
-                        //                {
-                        //                    await Task.Delay(100, cts.Token);
-                        //                }
-                        //                catch (Exception)
-                        //                {
-                        //                    NotifyServiceHelper.INFO($"Regist Tag {tag} retry process is canceled!");
-                        //                    return;
-                        //                }
-                        //            }
-
-                        //            NotifyServiceHelper.SUCCESS($"Regist Tag {tag} retry success!");
-
-                        //        });
-                        //    }
-
-                        //    async Task<bool> _RegistTask()
-                        //    {
-                        //        return StaMap.RegistPoint(_RaiseReqAGV.Name, new List<int> { tag }, out _);
-                        //    }
-                        //}
-
-
-                        //logger.Info($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}已許可! 額外註冊點:{string.Join(",", addictionRegistedTags)}");
-                        //NotifyServiceHelper.SUCCESS($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}已許可! 額外註冊點:{string.Join(",", addictionRegistedTags)}");
                         _RaiseReqAGV.NavigationState.UpdateNavigationPoints(_navingPointsForbid);
                         (_RaiseReqAGV.CurrentRunningTask() as LoadUnloadTask)?.UpdateEQActionMessageDisplay();
                         args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.OK;
-
                         //watch agv reach entry point 
 
                         _ = Task.Run(async () =>
@@ -388,16 +335,6 @@ namespace VMSystem.TrafficControl
                             NotifyServiceHelper.SUCCESS($"AGV {_RaiseReqAGV.Name} 已退出至 Tag {args.GoalTag} !");
                             cts.Cancel();
                         });
-
-                        //bool IsIntersection(MapPath seg)
-                        //{
-                        //    MapPoint _startPt = StaMap.GetPointByIndex(seg.StartPtIndex);
-                        //    MapPoint _endPt = StaMap.GetPointByIndex(seg.EndPtIndex);
-                        //    if (_startPt.StationType != STATION_TYPE.Normal || _endPt.StationType != STATION_TYPE.Normal)
-                        //        return false;
-                        //    var _pathRectangle = Tools.GetPathRegionsWithRectangle(new List<MapPoint>() { _startPt, _endPt }, _RaiseReqAGV.options.VehicleWidth / 100.0, _RaiseReqAGV.options.VehicleLength / 100.0);
-                        //    return _pathRectangle.Any(reg => reg.IsIntersectionTo(agvRotationConverRegions.First()));
-                        //}
                     }
 
                 }
@@ -486,18 +423,6 @@ namespace VMSystem.TrafficControl
             IAGV orderOwnerAGV = bufferOrderState.orderBase.Agv;
             VehicleEvacuationService vehicleEvacuationService_SourceStation = null;
             VehicleEvacuationService vehicleEvacuationService_DestineStation = null;
-
-            //vehicleEvacuationService_SourceStation = new VehicleEvacuationService(bufferOrderState.bufferFrom, orderOwnerAGV);
-            //vehicleEvacuationService_DestineStation = new VehicleEvacuationService(bufferOrderState.bufferTo, orderOwnerAGV);
-
-            //if (vehicleEvacuationService_SourceStation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle_sourceStation))
-            //    vehicleEvacuationService_SourceStation.EvacuteVehicleAsync(evacutedVehicle_sourceStation);
-            //else
-            //    vehicleEvacuationService_SourceStation = null;
-            //if (vehicleEvacuationService_DestineStation.IsNeedEvacuteVehicles(out IAGV evacutedVehicle_destineStation))
-            //    vehicleEvacuationService_DestineStation.EvacuteVehicleAsync(evacutedVehicle_destineStation);
-            //else
-            //    vehicleEvacuationService_DestineStation = null;
             AvoidVehicleSolver? makeVehicleLeavingFromSourcePortSolver = vehicleEvacuationService_SourceStation != null ? null : _TryCreateAvoidSolver(bufferOrderState.bufferFrom);
             AvoidVehicleSolver? makeVehicleLeavingFromDestinePortSolver = vehicleEvacuationService_DestineStation != null ? null : _TryCreateAvoidSolver(bufferOrderState.bufferTo);
             if (makeVehicleLeavingFromDestinePortSolver == null && makeVehicleLeavingFromSourcePortSolver == null)
@@ -562,14 +487,14 @@ namespace VMSystem.TrafficControl
             var nearPortWorkingVehicles = otherVehicles.Where(vehicle => _IsGoToReleaseTagOrEntryPort(vehicle) || _IsGoToNearPortOfCurrentRack(vehicle));
             bool releaseForbidden = nearPortWorkingVehicles.Any();
 
-            if (releaseForbidden)
-            {
-                releasePtRequest.Accept = false;
-                releasePtRequest.Message = "當有其他車輛的取放貨目標工作站點相同不允許解除進入點註冊";
-                return;
-            }
-            //if (releasePtRequest.Agv.CurrentRunningTask().OrderData.IsHighestPriorityTask && !releaseForbidden) //當超級訂單且沒有任何車子的終點是鄰近點時
-            if (releasePtRequest.Agv.CurrentRunningTask().OrderData.IsHighestPriorityTask) //當超級訂單且沒有任何車子的終點是鄰近點時
+            //if (releaseForbidden)
+            //{
+            //    releasePtRequest.Accept = false;
+            //    releasePtRequest.Message = "當有其他車輛的取放貨目標工作站點相同不允許解除進入點註冊";
+            //    return;
+            //}
+            //if (releasePtRequest.Agv.CurrentRunningTask().OrderData.IsHighestPriorityTask) //當超級訂單且沒有任何車子的終點是鄰近點時
+            if (releasePtRequest.Agv.CurrentRunningTask().OrderData.IsHighestPriorityTask && !releaseForbidden) //當超級訂單且沒有任何車子的終點是鄰近點時
             {
                 releasePtRequest.Accept = false;
                 releasePtRequest.Message = "超級訂單[取放貨]時不允許解除進入點註冊!";

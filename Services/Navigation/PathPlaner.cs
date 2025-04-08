@@ -66,6 +66,9 @@ namespace VMSystem.Services.Navigation
                     _ocuupiedPathByOtherVehicles = GetPathesOcuupiedByOtherVehicles(owner);
                     foreach (var _path in _ocuupiedPathByOtherVehicles)
                         await StaMap.TryRemovePathDynamic(_path);
+
+                    // 指向所有在設備內之車輛其進入點的路線動態關閉?
+
                 }
 
                 clsPathInfo secondaryPathReuslt = pathFinder.FindShortestPath(source, destine, pathFindOptionOfSecondayPath);
@@ -190,6 +193,9 @@ namespace VMSystem.Services.Navigation
             }).Where(pair => otherVehicleRealTimesGeo.Any(geo => geo.IsIntersectionTo(pair.Value.First())))
                 .Select(pair => pair.Key).ToList();
             ocuupiedPathes.AddRange(pathOcuppiedByAgvGeo);
+
+
+
             ocuupiedPathes = ocuupiedPathes.DistinctBy(p => p.PathID).ToList();
             return ocuupiedPathes;
         }
