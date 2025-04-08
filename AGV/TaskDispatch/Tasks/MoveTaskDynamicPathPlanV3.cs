@@ -79,8 +79,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         case NAVIGATION_STATE.Pendding:
                             CurrentNavigationState = NAVIGATION_STATE.GetPath;
                             break;
-                        case NAVIGATION_STATE.Start:
-                            break;
                         case NAVIGATION_STATE.GetPath:
                             getTrafficNavigationPrority = await WaitTrafficLock();
                             featurePtDisabledFlag = false;
@@ -432,8 +430,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             MapPoint avoidPt = Agv.NavigationState.AvoidActionState.AvoidPt;
 
                             bool isAGVArriveAvoidPoint = avoidPt?.TagNumber == Agv.currentMapPoint.TagNumber && Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN;
-                            bool isGoToAvoidPtButConflic = Agv.NavigationState.currentConflicToAGV != null && waitReachAvoidPtTimer.Elapsed.TotalSeconds > 10;
-                            if (isAGVArriveAvoidPoint || isGoToAvoidPtButConflic)
+                            if (isAGVArriveAvoidPoint)
                             {
                                 waitReachAvoidPtTimer.Reset();
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
@@ -734,7 +731,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         private PATH_CHIOSE GetPathChoise(bool lastPtRgistFail, bool noPathTooLong)
         {
-            bool isFarToDestine = Agv.NavigationState.remainNavigationDistance > 10;
+            bool isFarToDestineAndNoConflic =Agv.NavigationState.currentConflicToAGV!=null && Agv.NavigationState.remainNavigationDistance > 10;
             bool isSuperOrder = OrderData.IsHighestPriorityTask;
             if (isSuperOrder)
                 return PATH_CHIOSE.SHOREST_PATH;
@@ -742,7 +739,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             if (lastPtRgistFail || noPathTooLong || subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
                 return PATH_CHIOSE.SECONDARY_PATH;
 
-            if (isFarToDestine || VMSManager.IsHighProrityVehicle(Agv, out double weight))
+            if (isFarToDestineAndNoConflic || VMSManager.IsHighProrityVehicle(Agv, out double weight))
                 return PATH_CHIOSE.SHOREST_PATH;
             else
                 return PATH_CHIOSE.SECONDARY_PATH;

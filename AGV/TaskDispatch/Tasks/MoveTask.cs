@@ -27,7 +27,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public enum NAVIGATION_STATE
         {
             Pendding,
-            Start,
             GetPath,
             GoPassibleRegionWaitingPoint,
             DispatchTaskToVehicleProcess,
@@ -49,8 +48,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 switch (_CurrentNavigationState)
                 {
                     case NAVIGATION_STATE.Pendding:
-                        break;
-                    case NAVIGATION_STATE.Start:
                         break;
                     case NAVIGATION_STATE.GetPath:
                         description = "取得路線";
