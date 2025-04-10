@@ -174,7 +174,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         var dispatch_result = await task.DistpatchToAGV();
                         if (!dispatch_result.confirmed)
                         {
-                            if (dispatch_result.alarm_code == ALARMS.AGV_STATUS_DOWN)
+                            await Task.Delay(500);
+                            if (dispatch_result.alarm_code == ALARMS.AGV_STATUS_DOWN || Agv.main_state == MAIN_STATUS.DOWN)
                                 throw new AGVStatusDownException();
 
                             throw new VMSException(dispatch_result.message)
@@ -582,14 +583,16 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         {
             // 定义重试策略
             RetryPolicy<string> retryPolicy = Policy<string>.HandleResult(result => string.IsNullOrEmpty(result))
-                                                            .WaitAndRetry(3, retryAttempt => TimeSpan.FromMilliseconds(500),
+                                                            .WaitAndRetry(6, retryAttempt => TimeSpan.FromMilliseconds(500),
                                                                 (result, timeSpan, retryCount, context) =>
                                                                 {
                                                                     log($"嘗試同步車輛({Agv.Name})的即時異常碼失敗，重試次數：{retryCount}，等待時間：{timeSpan}");
                                                                 });
             string agvAlarmsDescription = retryPolicy.Execute(() =>
             {
-                return string.Join(",", Agv.states.Alarm_Code.Where(alarm => alarm.Alarm_Category != 0).Select(alarm => alarm.FullDescription));
+                return string.Join(",", Agv.states.Alarm_Code.Where(alarm => alarm.Alarm_Category != 0)
+                                                             .OrderByDescending(alarm => alarm.Alarm_ID)
+                                                             .Select(alarm => alarm.FullDescription));
             });
 
             if (string.IsNullOrEmpty(agvAlarmsDescription))
