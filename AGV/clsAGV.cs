@@ -242,7 +242,7 @@ namespace VMSystem.AGV
                 main_state = value.AGV_Status;
                 if (deepCharger != null)
                     deepCharger.DeepChargeRequesting = IsDeepChargeRequired();
-                if ((DateTime.Now - lastNavigationRemainUpdateTime).TotalSeconds > 1)
+                if (taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING && (DateTime.Now - lastNavigationRemainUpdateTime).TotalSeconds > 1)
                 {
                     NavigationState.UpdateRemainNavigationDistance();
                     lastNavigationRemainUpdateTime = DateTime.Now;

@@ -434,10 +434,14 @@ namespace VMSystem.AGV
                 if (currentTask == null || currentTask.ActionType != ACTION_TYPE.None)
                     return 999;
                 int destineTag = currentTask.DestineTag;
-                PathPlaner planer = new PathPlaner();
-                (PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper) = await planer.GetPathPlanResult(Vehicle, Vehicle.currentMapPoint.TagNumber, destineTag);
-                double distnace2 = shortestPathWrapper != null ? shortestPathWrapper.path.TotalTravelDistance() : 999;
-                return distnace2;
+
+                PathFinder pf = new PathFinder();
+                var result = pf.FindShortestPath(Vehicle.currentMapPoint.TagNumber, destineTag, new PathFinder.PathFinderOption
+                {
+                    Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
+                    OnlyNormalPoint = true,
+                });
+                return result.total_travel_distance;
             }
         }
         private void Log(string message)

@@ -218,11 +218,14 @@ namespace VMSystem.TrafficControl.Solvers
             assignToOrderTags.AddRange(DatabaseCaches.TaskCaches.RunningTasks.Select(tk => tk.From_Station_Tag).ToList());
             assignToOrderTags.AddRange(DatabaseCaches.TaskCaches.RunningTasks.Select(tk => tk.To_Station_Tag).ToList());
 
+            List<int> tagsOfNearByCarryWorkStations = GetTagsOfNearByCarryWorkStations();
+
             var allParkablePoints = StaMap.Map.Points.Values.Where(pt => pt.StationType != MapPoint.STATION_TYPE.Normal)
                                                             .Where(pt => pt.TagNumber != Vehicle.currentMapPoint.TagNumber)
                                                             .Where(pt => pt.IsAvoid || pt.IsChargeAble()) //可停車點
                                                             .Where(pt => !VMSManager.AllAGV.Select(v => v.currentMapPoint.TagNumber).Contains(pt.TagNumber)) //沒有車子停著的點
-                                                            .Where(pt => !assignToOrderTags.Contains(pt.TagNumber)); //沒有被指派任務起終點的點
+                                                            .Where(pt => !assignToOrderTags.Contains(pt.TagNumber))//沒有被指派任務起終點的點
+                                                            .Where(pt => !tagsOfNearByCarryWorkStations.Contains(pt.TagNumber));//非起終點鄰近點
             if (!allParkablePoints.Any())
                 return null;
 
@@ -241,6 +244,18 @@ namespace VMSystem.TrafficControl.Solvers
                 });
                 return _result.total_travel_distance * (parkPoint.IsAnyVehicleWillGoToRegionOfSpeficTag() ? 50000 : 1);
             }
+        }
+
+        private List<int> GetTagsOfNearByCarryWorkStations()
+        {
+            clsTaskDto? orderOfVehicle = RaiseAvoidVehicle.CurrentOrderHandler()?.OrderData;
+            int carrySourceTag = orderOfVehicle.From_Station_Tag;
+            int carryDestineTag = orderOfVehicle.To_Station_Tag;
+
+            List<int> nearTags = carrySourceTag.GetMapPoint().GetNearByWorkStationAndEntryPoint().GetTagCollection().ToList();
+            List<int> nearTagsOfDestine = carryDestineTag.GetMapPoint().GetNearByWorkStationAndEntryPoint().GetTagCollection().ToList();
+            nearTags.AddRange(nearTagsOfDestine);
+            return nearTags;
         }
 
         private MapPoint? _GetNormalPoint()
