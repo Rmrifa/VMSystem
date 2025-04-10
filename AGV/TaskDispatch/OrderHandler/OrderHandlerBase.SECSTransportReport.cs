@@ -32,6 +32,11 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 if (OrderData.isVehicleAssignedChanged)
                     return;
 
+                if (alarm == ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte || alarm == ALARMS.CANNOT_DISPATCH_LOAD_TASK_WHEN_AGV_NO_CARGO)
+                {
+                    MCSCIMService.CarrierRemoveCompletedReport(OrderData.Carrier_ID, Agv.options.AGV_ID, "", 1);
+                }
+
                 bool isCargoOnVehicle = Agv.IsAGVHasCargoOrHasCargoID();
                 bool isIDReadFail = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_READ_FAIL;
                 bool isIDReadMissmatch = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_NOT_MATCHED;

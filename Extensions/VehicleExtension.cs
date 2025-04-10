@@ -11,7 +11,10 @@ namespace VMSystem.Extensions
     public static class VehicleExtension
     {
 
-
+        public static bool AnyIDExist(this string[] cstIDSet)
+        {
+            return (cstIDSet == null || !cstIDSet.Any() || cstIDSet.All(id => string.IsNullOrEmpty(id))) ? false : true;
+        }
         public static bool IsCargoExistAndCarrierIDExist(this IAGV vehicle)
         {
             return vehicle.states.Cargo_Status == 1 && vehicle.states.CSTID.Any() && !vehicle.states.CSTID.All(id => string.IsNullOrEmpty(id));

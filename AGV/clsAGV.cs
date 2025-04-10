@@ -238,8 +238,15 @@ namespace VMSystem.AGV
                     OnMileageChanged?.Invoke(this, (this, value.Odometry));
                 }
                 AlarmCodes = value.Alarm_Code;
-                _states = value;
                 main_state = value.AGV_Status;
+
+                //在非運轉中或離線狀態移除卡匣判斷
+                if (_states.CSTID.AnyIDExist() && !value.CSTID.AnyIDExist() && main_state != MAIN_STATUS.RUN)
+                {
+                    MCSCIMService.CarrierRemoveCompletedReport(_states.CSTID.FirstOrDefault(), options.AGV_ID, "", 1);
+                }
+
+                _states = value;
                 if (deepCharger != null)
                     deepCharger.DeepChargeRequesting = IsDeepChargeRequired();
                 if (taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING && (DateTime.Now - lastNavigationRemainUpdateTime).TotalSeconds > 1)
