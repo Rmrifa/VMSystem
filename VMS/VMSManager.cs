@@ -651,6 +651,7 @@ namespace VMSystem.VMS
                 X = 1000,
                 Y = 1000
             };
+            Vehicle.states.Last_Visited_Node = 0;
             Vehicle.states.Coordination.X = Vehicle.currentMapPoint.X;
             Vehicle.states.Coordination.Y = Vehicle.currentMapPoint.Y;
             Vehicle.NavigationState.UpdateNavigationPoints(new List<MapPoint>() { Vehicle.currentMapPoint });

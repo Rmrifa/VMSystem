@@ -28,8 +28,6 @@ if (ProcessTools.IsProcessRunning("VMSystem", out List<int> pids))
 var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentClassLogger();
 
 Startup.ConfigurationInit(logger);
-AlarmManagerCenter.InitializeAsync().GetAwaiter().GetResult();
-AlarmManager.LoadVCSTrobleShootings();
 EnvironmentVariables.AddUserVariableAsync("VMSInstall", Environment.CurrentDirectory);
 logger.Info("VMSystem Program Start");
 try
@@ -94,6 +92,7 @@ try
     var optimizedVehicleDispatcher = new clsOptimizeAGVDispatcher(AGVSConfigulator.ConfigsFilesFolder);
     builder.Services.AddSingleton<clsOptimizeAGVDispatcher>(optimizedVehicleDispatcher);
     builder.Services.AddHostedService(sp => optimizedVehicleDispatcher);
+    builder.Services.AddHostedService<AlarmManagerCenter.AlarmManagerStarupService>();
 
     if (AGVSConfigulator.SysConfigs.LinkPartsAGVSystem)
     {
