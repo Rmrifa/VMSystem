@@ -1,5 +1,8 @@
 ﻿using AGVSystemCommonNet6.MAP;
 using VMSystem.AGV;
+using VMSystem.Extensions;
+using VMSystem.TrafficControl;
+using VMSystem.VMS;
 
 namespace VMSystem.Services.Navigation
 {
@@ -11,7 +14,32 @@ namespace VMSystem.Services.Navigation
         public List<IAGV> conflicVehicles { get; set; } = new List<IAGV>();
 
         public double totalDistance { get; set; } = double.MaxValue;
+        public bool isRotateToForwardNextPtAllow(out double forwardAngle)
+        {
+            forwardAngle = 0;
 
+            if (path == null || !path.Any() || path.Count() < 2)
+                return false;
+
+
+            int agvCurrentTag = owner.currentMapPoint.TagNumber;
+            int indexOfAgvCurrentTag = path.FindIndex(pt => pt.TagNumber == agvCurrentTag);
+            var pathToNext = path.Skip(indexOfAgvCurrentTag).Take(2).ToList();
+
+           forwardAngle = Tools.CalculationForwardAngle(pathToNext[0], pathToNext[1]);
+            double agvRotateAngle = Tools.CalculateTheateDiff(forwardAngle, owner.states.Coordination.Theta);
+
+            if (agvRotateAngle < 15)
+                return false;
+
+            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).ToList();
+
+            var agvRotationArea = owner.currentMapPoint.GetCircleArea(ref owner);
+
+            bool conflicWhenRoation = otherVehicles.Any(vehicle => vehicle.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.Any(reg => reg.IsIntersectionTo(agvRotationArea)));
+
+            return !conflicWhenRoation;
+        }
         public List<MapPoint> movablePath
         {
             get

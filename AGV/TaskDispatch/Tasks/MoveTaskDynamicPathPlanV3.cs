@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Components;
 using System.Linq;
 using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.GPMRosMessageNet.Messages;
+using AGVSystemCommonNet6;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -69,6 +70,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 StaMap.OnPointsDisabled += StaMap_OnPointsDisabled;
                 await Agv.NavigationState.UpdateRemainNavigationDistance();
                 bool getTrafficNavigationPrority = false;
+                double forwardAngleWhenSpinAtCurrnetPoint = 0;
                 while (true)
                 {
 
@@ -173,6 +175,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     noPathGetTimer.Start();
                                     if (Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
                                     {
+
+                                        if (currentPathPlanResultWrapper != null && currentPathPlanResultWrapper.isRotateToForwardNextPtAllow(out forwardAngleWhenSpinAtCurrnetPoint))
+                                        {
+                                            CurrentNavigationState = NAVIGATION_STATE.SpinAtCurrnetPoint;
+                                            break;
+                                        }
+
                                         Agv.NavigationState.ResetNavigationPoints();
 
                                         if (noPathGetTimer.Elapsed.TotalSeconds > 3)
@@ -251,6 +260,24 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                             }
 
+                            break;
+                        case NAVIGATION_STATE.SpinAtCurrnetPoint:
+                            // 
+                            searchStartPt = await ReplanWork("原地旋轉前 ReplanWork");
+                            MapPoint spinPt = Agv.currentMapPoint.Clone();
+                            spinPt.Direction = forwardAngleWhenSpinAtCurrnetPoint;
+                            List<MapPoint> trajPt = new List<MapPoint>() { spinPt };
+                            var traj = PathFinder.GetTrajectory(trajPt);
+                            await _DispatchTaskToAGV(new clsTaskDownloadData
+                            {
+                                Action_Type = ACTION_TYPE.None,
+                                Task_Name = OrderData.TaskName,
+                                Destination = Agv.currentMapPoint.TagNumber,
+                                Trajectory = traj,
+                            });
+                            _previsousTrajectorySendToAGV = traj.ToList();
+                            tempDestine = spinPt;
+                            CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveDestine;
                             break;
                         case NAVIGATION_STATE.Avoid:
                             noPathGetTimer.Reset();
@@ -406,7 +433,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             NAVIGATION_STATE nextNavigationState = GetNextNavigationStateWhenWaitingVehicleArriveDestine(subStage);
 
                             bool _IsArriveFinalDesine = Agv.currentMapPoint.TagNumber == finalMapPoint.TagNumber;
-                            bool _IsTempDestineIsFinalGoal = Agv.currentMapPoint.TagNumber == _previsousTrajectorySendToAGV.Last().Point_ID;
+                            bool _IsTempDestineIsFinalGoal = _previsousTrajectorySendToAGV.Any() && Agv.currentMapPoint.TagNumber == _previsousTrajectorySendToAGV.Last().Point_ID;
                             if (nextNavigationState == NAVIGATION_STATE.Completed)
                             {
                                 await WaitAGVNotRunning();
@@ -421,7 +448,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     break;
                                 }
                             }
-                            searchStartPt = _previsousTrajectorySendToAGV.ToMapPoints().Last();
+                            searchStartPt = _previsousTrajectorySendToAGV.Any() ? _previsousTrajectorySendToAGV.ToMapPoints().Last() : Agv.currentMapPoint;
                             CurrentNavigationState = nextNavigationState;
                             //throw new TaskCanceledException();
                             break;
@@ -731,7 +758,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         private PATH_CHIOSE GetPathChoise(bool lastPtRgistFail, bool noPathTooLong)
         {
-            bool isFarToDestineAndNoConflic =Agv.NavigationState.currentConflicToAGV!=null && Agv.NavigationState.remainNavigationDistance > 10;
+            bool isFarToDestineAndNoConflic = Agv.NavigationState.currentConflicToAGV != null && Agv.NavigationState.remainNavigationDistance > 10;
             bool isSuperOrder = OrderData.IsHighestPriorityTask;
             if (isSuperOrder)
                 return PATH_CHIOSE.SHOREST_PATH;

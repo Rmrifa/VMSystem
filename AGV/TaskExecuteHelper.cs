@@ -202,8 +202,7 @@ namespace VMSystem.AGV
                             {
                                 if (task.OrderData.Action == ACTION_TYPE.None)
                                 {
-                                    destStation = StaMap.GetPointByTagNumber(task.OrderData.To_Station_Tag);
-                                    angle = destStation.Direction;
+                                    angle = _TaskDonwloadToAGV.Trajectory.Last().Theta;
                                 }
                                 else
                                 {

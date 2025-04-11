@@ -35,6 +35,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             WaitingVehicleArriveAvoidPoint,
             WaitingBlockedPtPassable,
             CycleStopReplan,
+            SpinAtCurrnetPoint,
             Avoid,
             Completed
         }
