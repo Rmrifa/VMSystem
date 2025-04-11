@@ -17,6 +17,7 @@ using AGVSystemCommonNet6.Microservices.AGVS;
 using static AGVSystemCommonNet6.clsEnums;
 using VMSystem.Dispatch.Equipment;
 using VMSystem.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace VMSystem.TrafficControl
 {
@@ -578,6 +579,11 @@ namespace VMSystem.TrafficControl
             float angle = MathF.Atan2(det, dot);
 
             return angle * (180 / MathF.PI);
+        }
+
+        internal static MapCircleArea CreateCircleArea(ref IAGV agv, MapPoint mapPoint)
+        {
+            return new MapCircleArea((float)(agv.NavigationState.vehicleLength), (float)(agv.NavigationState.vehicleWidth), new System.Drawing.PointF((float)mapPoint.X, (float)mapPoint.Y));
         }
 
 
