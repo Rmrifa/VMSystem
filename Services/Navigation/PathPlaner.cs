@@ -125,38 +125,66 @@ namespace VMSystem.Services.Navigation
 
         private PathPlanResultWrapper GetPathResultWrapper(clsPathInfo pathInfo, IAGV owner)
         {
-            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).ToList();
-            owner.NavigationState.UpdateNavigationPointsForPathCalculation(pathInfo.stations);
-            var pathCoveryRegions = owner.NavigationState.NextPathOccupyRegionsForPathCalculation;
-            List<MapRectangle> conflicPathRegion = new List<MapRectangle>();
-            List<IAGV> conflicVehicles = new List<IAGV>();
-            foreach (MapRectangle pathRegion in pathCoveryRegions)
+            try
             {
-                foreach (var _agv in otherVehicles)
+                var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).ToList();
+                owner.NavigationState.UpdateNavigationPointsForPathCalculation(pathInfo.stations);
+                var pathCoveryRegions = owner.NavigationState.NextPathOccupyRegionsForPathCalculation;
+                List<MapRectangle> conflicPathRegion = new List<MapRectangle>();
+                List<IAGV> conflicVehicles = new List<IAGV>();
+                foreach (MapRectangle pathRegion in pathCoveryRegions)
                 {
-                    var conflicRegion = _agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.FirstOrDefault(_pathRegion => _pathRegion.IsIntersectionTo(pathRegion));
-                    if (conflicRegion != null)
+                    foreach (var _agv in otherVehicles)
                     {
-                        bool isConflicPtIsAGVCurrentTag = pathRegion.StartPoint.TagNumber == pathRegion.EndPoint.TagNumber && pathRegion.StartPoint.TagNumber == owner.currentMapPoint.TagNumber;
-                        // 如果衝突的車輛正在等待退出工作站，旋轉若不會與其當前站點的body region干涉，也是做不干涉
-                        if (isConflicPtIsAGVCurrentTag && !isRotationConclifTo(owner, _agv))
+                        var conflicRegion = _agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.FirstOrDefault(_pathRegion => _pathRegion.IsIntersectionTo(pathRegion));
+                        if (conflicRegion != null)
                         {
-                            continue;
-                        }
+                            bool isConflicPtIsAGVCurrentTag = pathRegion.StartPoint.TagNumber == pathRegion.EndPoint.TagNumber && pathRegion.StartPoint.TagNumber == owner.currentMapPoint.TagNumber;
+                            bool isSinglePtConflic = pathRegion.StartPoint.TagNumber == pathRegion.EndPoint.TagNumber;//旋轉點
 
-                        conflicVehicles.Add(_agv);
-                        conflicPathRegion.Add(pathRegion);
+                            if (isSinglePtConflic && _agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING
+                                && _agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal && !_agv.AGVCurrentPointGeometery.IsIntersectionTo(GetRotationGeomtryOfAgvAtSpeficPt(owner, pathRegion.StartPoint)))
+                            {
+                                continue;
+                            }
+
+                            // 如果衝突的車輛正在等待退出工作站，旋轉若不會與其當前站點的body region干涉，也是做不干涉
+                            if (isConflicPtIsAGVCurrentTag && !isRotationConclifTo(owner, _agv))
+                            {
+                                continue;
+                            }
+
+                            conflicVehicles.Add(_agv);
+                            conflicPathRegion.Add(pathRegion);
+                        }
                     }
                 }
-            }
-            PathPlanResultWrapper resultWrapper = new PathPlanResultWrapper();
+                PathPlanResultWrapper resultWrapper = new PathPlanResultWrapper();
 
-            resultWrapper.path = pathInfo.stations;
-            resultWrapper.totalDistance = pathInfo.total_travel_distance;
-            resultWrapper.owner = owner;
-            resultWrapper.conflicPoints = conflicPathRegion.SelectMany(rec => new MapPoint[2] { rec.StartPoint, rec.EndPoint }).DistinctBy(p => p.TagNumber).ToList();
-            resultWrapper.conflicVehicles = conflicVehicles.DistinctBy(v => v.Name).ToList();
-            return resultWrapper;
+                resultWrapper.path = pathInfo.stations;
+                resultWrapper.totalDistance = pathInfo.total_travel_distance;
+                resultWrapper.owner = owner;
+                resultWrapper.conflicPoints = conflicPathRegion.SelectMany(rec => new MapPoint[2] { rec.StartPoint, rec.EndPoint }).DistinctBy(p => p.TagNumber).ToList();
+                resultWrapper.conflicVehicles = conflicVehicles.DistinctBy(v => v.Name).ToList();
+                return resultWrapper;
+
+            }
+            catch (Exception ex)
+            {
+                throw;
+            }
+        }
+
+        private MapCircleArea GetRotationGeomtryOfAgvAtSpeficPt(IAGV owner, MapPoint point)
+        {
+            return Tools.CreateCircleArea(ref owner, point);
+            //return Tools.CreateSquare(point, owner.NavigationState.rotationSquareSideLen);
+        }
+
+
+        private MapRectangle GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(IAGV owner, MapPoint point)
+        {
+            return Tools.CreateRectangle(point.X, point.Y, owner.states.Coordination.Theta, owner.NavigationState.widthWithExpand, owner.NavigationState.lengthWithExpand);
         }
 
         private bool isRotationConclifTo(IAGV checkRotationAgv, IAGV refAgv)

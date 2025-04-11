@@ -71,6 +71,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 await Agv.NavigationState.UpdateRemainNavigationDistance();
                 bool getTrafficNavigationPrority = false;
                 double forwardAngleWhenSpinAtCurrnetPoint = 0;
+                List<MapPoint> spinTraj = new List<MapPoint>();
                 while (true)
                 {
 
@@ -178,6 +179,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                         if (currentPathPlanResultWrapper != null && currentPathPlanResultWrapper.isRotateToForwardNextPtAllow(out forwardAngleWhenSpinAtCurrnetPoint))
                                         {
+                                            searchStartPt = await ReplanWork("原地旋轉前 ReplanWork");
+                                            spinTraj = GetSpinAtCurrentPtMapPointTrajectory(forwardAngleWhenSpinAtCurrnetPoint);
+                                            Agv.NavigationState.UpdateNavigationPoints(spinTraj);
                                             CurrentNavigationState = NAVIGATION_STATE.SpinAtCurrnetPoint;
                                             break;
                                         }
@@ -262,23 +266,44 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                             break;
                         case NAVIGATION_STATE.SpinAtCurrnetPoint:
+                            getTrafficNavigationPrority = await WaitTrafficLock();
                             // 
-                            searchStartPt = await ReplanWork("原地旋轉前 ReplanWork");
-                            MapPoint spinPt = Agv.currentMapPoint.Clone();
-                            spinPt.Direction = forwardAngleWhenSpinAtCurrnetPoint;
-                            List<MapPoint> trajPt = new List<MapPoint>() { spinPt };
-                            var traj = PathFinder.GetTrajectory(trajPt);
-                            await _DispatchTaskToAGV(new clsTaskDownloadData
+                            try
                             {
-                                Action_Type = ACTION_TYPE.None,
-                                Task_Name = OrderData.TaskName,
-                                Destination = Agv.currentMapPoint.TagNumber,
-                                Trajectory = traj,
-                            });
-                            _previsousTrajectorySendToAGV = traj.ToList();
-                            tempDestine = spinPt;
-                            CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveDestine;
-                            break;
+                                var traj = PathFinder.GetTrajectory(spinTraj);
+                                (TaskDownloadRequestResponse result, clsMapPoint[] trajectory) = await _DispatchTaskToAGV(new clsTaskDownloadData
+                                {
+                                    Action_Type = ACTION_TYPE.None,
+                                    Task_Name = OrderData.TaskName,
+                                    Destination = Agv.currentMapPoint.TagNumber,
+                                    Trajectory = traj,
+                                });
+
+                                if (result.ReturnCode == 0)
+                                {
+                                    _previsousTrajectorySendToAGV = traj.ToList();
+                                    tempDestine = Agv.currentMapPoint;
+                                    CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveDestine;
+                                    break;
+                                }
+                                else
+                                {
+                                    searchStartPt = await ReplanWork("原地旋轉前 ReplanWork");
+                                    CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                    break;
+                                }
+                            }
+                            catch (Exception)
+                            {
+                                searchStartPt = await ReplanWork("原地旋轉前 ReplanWork");
+                                tempDestine = finalMapPoint;
+                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                break;
+                            }
+                            finally
+                            {
+                                ReleaseTrafficLock(ref getTrafficNavigationPrority);
+                            }
                         case NAVIGATION_STATE.Avoid:
                             noPathGetTimer.Reset();
                             Agv.NavigationState.IsWaitingConflicSolve = false;
@@ -583,6 +608,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
 
             //return base.StartNavigation(_finalMapPoint);
+        }
+
+        private List<MapPoint> GetSpinAtCurrentPtMapPointTrajectory(double forwardAngleWhenSpinAtCurrnetPoint)
+        {
+            var spinPt = Agv.currentMapPoint.Clone();
+            spinPt.Direction = forwardAngleWhenSpinAtCurrnetPoint;
+            List<MapPoint> trajPt = new List<MapPoint>() { spinPt };
+            return trajPt;
         }
 
         private string GetConflicMsg(List<MapPoint>? conflicPoints)
