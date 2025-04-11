@@ -27,7 +27,7 @@ namespace VMSystem.BackgroundServices
             {
                 while (true)
                 {
-                    await Task.Delay(400);
+                    await Task.Delay(100);
                     object data = new object();
                     try
                     {
@@ -48,16 +48,16 @@ namespace VMSystem.BackgroundServices
                             VehicleBatteryStatus = vehicleBatStatus
                         };
 
-                        if (!AGVSConfigulator.SysConfigs.BaseOnKGSWebAGVSystem && JsonConvert.SerializeObject(data).Equals(JsonConvert.SerializeObject(_previousData)))
-                        {
-                            data = null;
-                            continue;
-                        }
-                        else
-                        {
-                            await Task.Delay(300);
-                        }
-                        _previousData = data.Clone();
+                        //if (!AGVSConfigulator.SysConfigs.BaseOnKGSWebAGVSystem && JsonConvert.SerializeObject(data).Equals(JsonConvert.SerializeObject(_previousData)))
+                        //{
+                        //    data = null;
+                        //    continue;
+                        //}
+                        //else
+                        //{
+                        //    await Task.Delay(300);
+                        //}
+                        //_previousData = data.Clone();
                         _hubContext.Clients.All.SendAsync("ReceiveData", "VMS", data);
                     }
                     catch (Exception ex)
