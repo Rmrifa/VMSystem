@@ -25,8 +25,10 @@ namespace VMSystem.Services.Navigation
             int agvCurrentTag = owner.currentMapPoint.TagNumber;
             int indexOfAgvCurrentTag = path.FindIndex(pt => pt.TagNumber == agvCurrentTag);
             var pathToNext = path.Skip(indexOfAgvCurrentTag).Take(2).ToList();
+            if (pathToNext.Count != 2)
+                return false;
 
-           forwardAngle = Tools.CalculationForwardAngle(pathToNext[0], pathToNext[1]);
+            forwardAngle = Tools.CalculationForwardAngle(pathToNext[0], pathToNext[1]);
             double agvRotateAngle = Tools.CalculateTheateDiff(forwardAngle, owner.states.Coordination.Theta);
 
             if (agvRotateAngle < 15)
