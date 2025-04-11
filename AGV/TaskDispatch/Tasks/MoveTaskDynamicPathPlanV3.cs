@@ -739,7 +739,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             if (lastPtRgistFail || noPathTooLong || subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
                 return PATH_CHIOSE.SECONDARY_PATH;
 
-            if (isFarToDestineAndNoConflic || VMSManager.IsHighProrityVehicle(Agv, out double weight))
+            if (VMSManager.IsHighProrityVehicle(Agv, out double weight))
                 return PATH_CHIOSE.SHOREST_PATH;
             else
                 return PATH_CHIOSE.SECONDARY_PATH;
