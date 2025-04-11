@@ -200,22 +200,32 @@ namespace VMSystem.AGV
                             }
                             else
                             {
-                                if (task.OrderData.Action == ACTION_TYPE.None)
+                                bool isSpinAtCurrnetPt = _TaskDonwloadToAGV.Trajectory.Count() == 1 && _TaskDonwloadToAGV.Trajectory.Last().Point_ID == _TaskDonwloadToAGV.Destination;
+                                if (isSpinAtCurrnetPt)
                                 {
                                     angle = _TaskDonwloadToAGV.Trajectory.Last().Theta;
                                 }
                                 else
                                 {
-
-                                    if (task.Stage == VehicleMovementStage.Traveling_To_Destine)
+                                    if (task.OrderData.Action == ACTION_TYPE.None)
                                     {
                                         destStation = StaMap.GetPointByTagNumber(task.OrderData.To_Station_Tag);
+                                        angle = destStation.Direction;
                                     }
-                                    else if (task.Stage == VehicleMovementStage.Traveling_To_Source)
+                                    else
                                     {
-                                        destStation = StaMap.GetPointByTagNumber(task.OrderData.From_Station_Tag);
+
+                                        if (task.Stage == VehicleMovementStage.Traveling_To_Destine)
+                                        {
+                                            destStation = StaMap.GetPointByTagNumber(task.OrderData.To_Station_Tag);
+                                        }
+                                        else if (task.Stage == VehicleMovementStage.Traveling_To_Source)
+                                        {
+                                            destStation = StaMap.GetPointByTagNumber(task.OrderData.From_Station_Tag);
+                                        }
+                                        angle = Tools.CalculationForwardAngle(navGoalStation, destStation);
                                     }
-                                    angle = Tools.CalculationForwardAngle(navGoalStation, destStation);
+
                                 }
                             }
 

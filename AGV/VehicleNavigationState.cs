@@ -430,18 +430,25 @@ namespace VMSystem.AGV
             remainNavigationDistance = await _CalculateRemainDistance();
             async Task<double> _CalculateRemainDistance()
             {
-                TaskBase? currentTask = Vehicle.CurrentRunningTask();
-                if (currentTask == null || currentTask.ActionType != ACTION_TYPE.None)
-                    return 999;
-                int destineTag = currentTask.DestineTag;
-
-                PathFinder pf = new PathFinder();
-                var result = pf.FindShortestPath(Vehicle.currentMapPoint.TagNumber, destineTag, new PathFinder.PathFinderOption
+                try
                 {
-                    Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
-                    OnlyNormalPoint = true,
-                });
-                return result.total_travel_distance;
+                    TaskBase? currentTask = Vehicle.CurrentRunningTask();
+                    if (currentTask == null || currentTask.ActionType != ACTION_TYPE.None)
+                        return 999;
+                    int destineTag = currentTask.DestineTag;
+
+                    PathFinder pf = new PathFinder();
+                    var result = pf.FindShortestPath(Vehicle.currentMapPoint.TagNumber, destineTag, new PathFinder.PathFinderOption
+                    {
+                        Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
+                        OnlyNormalPoint = true,
+                    });
+                    return result.total_travel_distance;
+                }
+                catch (Exception)
+                {
+                    return -1;
+                }
             }
         }
         private void Log(string message)
