@@ -105,6 +105,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
             bool _isHotRunOrderSourceAtMainEQ = orderData.TaskName.ToLower().Contains("hr_") && !orderData.From_Station_Tag.IsRackPortStation();
             bool _isHotRunOrderDestineAtMainEQ = orderData.TaskName.ToLower().Contains("hr_") && !orderData.To_Station_Tag.IsRackPortStation();
+            bool _isNoEntryToWorkStation = orderData.TaskName.Contains("NoEntryWS");
 
             if (IsAGVAtWorkStation(_agv))
             {
@@ -133,7 +134,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     NextAction = ACTION_TYPE.Unload,
                     OrderTransfer = OrderTransfer
                 });
-                if (!_isHotRunOrderDestineAtMainEQ)
+                bool hotRunAndNoEntryWorkStation = _isHotRunOrderSourceAtMainEQ && _isNoEntryToWorkStation;
+                if (!hotRunAndNoEntryWorkStation)
                     _queue.Enqueue(new UnloadAtDestineTask(_agv, orderData, taskTbModifyLock));
                 return _queue;
             }
@@ -150,7 +152,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     LoadAtTransferStationTask task = new LoadAtTransferStationTask(_agv, orderData, taskTbModifyLock);
                     task.dict_Transfer_to_from_tags = transfer_to_from_stations;
 
-                    if (!_isHotRunOrderDestineAtMainEQ)
+                    bool hotRunAndNoEntryWorkStation = _isHotRunOrderSourceAtMainEQ && _isNoEntryToWorkStation;
+                    if (!hotRunAndNoEntryWorkStation)
                         _queue.Enqueue(task);
                 }
                 else
@@ -159,7 +162,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     {
                         NextAction = ACTION_TYPE.Load
                     });
-                    if (!_isHotRunOrderDestineAtMainEQ)
+                    bool hotRunAndNoEntryWorkStation = _isHotRunOrderSourceAtMainEQ && _isNoEntryToWorkStation;
+                    if (!hotRunAndNoEntryWorkStation)
                         _queue.Enqueue(new LoadAtDestineTask(_agv, orderData, taskTbModifyLock));
                     else
                         _queue.Enqueue(new VehicleCargoRemoveRequestTask(_agv, orderData, taskTbModifyLock));
@@ -219,7 +223,9 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         NextAction = ACTION_TYPE.Unload,
                         OrderTransfer = OrderTransfer
                     });
-                    if (!_isHotRunOrderSourceAtMainEQ)
+
+                    bool hotRunAndNoEntryWorkStation = _isHotRunOrderSourceAtMainEQ && _isNoEntryToWorkStation;
+                    if (!hotRunAndNoEntryWorkStation)
                         _queue.Enqueue(new UnloadAtSourceTask(_agv, orderData, taskTbModifyLock)
                         {
                             NextAction = ACTION_TYPE.None
@@ -236,14 +242,16 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     Dictionary<int, List<int>> transfer_to_from_stations = GetTransferStationTag(orderData);
                     LoadAtTransferStationTask task = new LoadAtTransferStationTask(_agv, orderData, taskTbModifyLock);
                     task.dict_Transfer_to_from_tags = transfer_to_from_stations;
-                    if (!_isHotRunOrderDestineAtMainEQ)
+                    bool hotRunAndNoEntryWorkStation = _isHotRunOrderSourceAtMainEQ && _isNoEntryToWorkStation;
+                    if (!hotRunAndNoEntryWorkStation)
                         _queue.Enqueue(task);
                     else
                         _queue.Enqueue(new VehicleCargoRemoveRequestTask(_agv, orderData, taskTbModifyLock));
                 }
                 else
                 {
-                    if (!_isHotRunOrderDestineAtMainEQ)
+                    bool hotRunAndNoEntryWorkStation = _isHotRunOrderSourceAtMainEQ && _isNoEntryToWorkStation;
+                    if (!hotRunAndNoEntryWorkStation)
                         _queue.Enqueue(new LoadAtDestineTask(_agv, orderData, taskTbModifyLock));
                     else
                         _queue.Enqueue(new VehicleCargoRemoveRequestTask(_agv, orderData, taskTbModifyLock));
