@@ -936,13 +936,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             await StartNavigation(finalMapPoint);
         }
 
-        protected async Task<bool> RestoreClosedPathes()
+        protected async Task<bool> RestoreClosedPathes(string triggerBy = "")
         {
             if (tempClosePathList.Any())
             {
                 foreach (var path in tempClosePathList)
                 {
-                    await StaMap.AddPathDynamic(path);
+                    bool success = await StaMap.AddPathDynamic(path);
+                    if (success)
+                    {
+                        LogInfoAsync($"[{Agv.Name}] 將動態關閉的路徑恢復完成-> {path.ToString()} (triggerBy:{triggerBy})");
+                    }
                 }
                 tempClosePathList.Clear();
                 return true;

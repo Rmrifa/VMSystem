@@ -191,7 +191,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         if (noPathGetTimer.Elapsed.TotalSeconds > 3)
                                         {
                                             searchStartPt = Agv.currentMapPoint;
-                                            await RestoreClosedPathes();
+                                            await RestoreClosedPathes("NO_Path_Get_Too_Long");
                                             if (currentPathPlanResultWrapper != null)
                                             {
                                                 Agv.NavigationState.currentConflicToAGV = currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
@@ -245,7 +245,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                             catch (NoPathForNavigatorException ex)
                             {
-                                await RestoreClosedPathes();
+                                await RestoreClosedPathes("NoPathForNavigatorException");
                                 ReleaseTrafficLock(ref getTrafficNavigationPrority);
 
                             }
@@ -365,7 +365,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
                                 Agv.NavigationState.IsWaitingConflicSolve = false;
-                                await RestoreClosedPathes();
+                                await RestoreClosedPathes("DispatchTaskToVehicleProcess");
                                 noPathGetTimer.Reset();
 
                                 lastPtRgistFail = false;
@@ -603,8 +603,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
                 Agv.NavigationState.StateReset();
                 Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
-
+                RestoreClosedPathes("StartNavigation Method Finally Resgion");
                 ReleaseTrafficLock();
+                InvokeTaskDoneEvent();
+
             }
 
             //return base.StartNavigation(_finalMapPoint);
