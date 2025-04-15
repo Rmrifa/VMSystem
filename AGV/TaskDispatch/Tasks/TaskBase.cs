@@ -314,6 +314,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     Point_ID = mapStation.TagNumber,
                     Speed = mapStation.Speed,
                     Theta = mapStation.Direction,
+                    aprilTagIDRight = mapStation.aprilTagIDRight,
+                    aprilTagIDLeft = mapStation.aprilTagIDLeft,
+                    aprilTagOffset = mapStation.aprilTagOffset,
+                    aprilTagWidth = mapStation.aprilTagWidth,
                 };
             }
             catch (Exception ex)
