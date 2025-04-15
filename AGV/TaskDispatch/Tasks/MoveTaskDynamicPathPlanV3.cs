@@ -45,9 +45,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         protected override async Task StartNavigation(MapPoint _finalMapPoint)
         {
+            string mapNote = $"Clone From StaMap.Map_Use For Normal Navigation of Task-{this.OrderData.TaskName}";
+
             try
             {
                 mapUse = StaMap.Map.Clone();
+                mapUse.Note = mapNote;
                 Agv.OnMapPointChanged += Agv_OnMapPointChanged;
                 //前置作業
                 await StaMap.UnRegistPointsOfAGVRegisted(Agv);
@@ -620,6 +623,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             void PathFinder_OnDefaultMapChanged(object? sender, Map newMap)
             {
                 mapUse = newMap.Clone();
+                mapUse.Note = mapNote;
             }
             //return base.StartNavigation(_finalMapPoint);
         }
