@@ -22,6 +22,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 {
     public class MoveTaskDynamicPathPlanV3 : MoveTaskDynamicPathPlanV2
     {
+        Map? mapUse;
         MapPoint nextWaitingRegionPassablePoint;
         bool featurePtDisabledFlag = false;
         PATH_CHIOSE currentPathChioseType = PATH_CHIOSE.SECONDARY_PATH;
@@ -42,11 +43,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public MoveTaskDynamicPathPlanV3(IAGV Agv, clsTaskDto orderData, SemaphoreSlim taskTbModifyLock) : base(Agv, orderData, taskTbModifyLock)
         {
         }
-
         protected override async Task StartNavigation(MapPoint _finalMapPoint)
         {
             try
             {
+                mapUse = StaMap.Map.Clone();
                 Agv.OnMapPointChanged += Agv_OnMapPointChanged;
                 //前置作業
                 await StaMap.UnRegistPointsOfAGVRegisted(Agv);
@@ -68,6 +69,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 MapPoint blockedPoint = null;
 
                 StaMap.OnPointsDisabled += StaMap_OnPointsDisabled;
+                StaMap.OnDefaultMapChanged += PathFinder_OnDefaultMapChanged;
                 await Agv.NavigationState.UpdateRemainNavigationDistance();
                 bool getTrafficNavigationPrority = false;
                 double forwardAngleWhenSpinAtCurrnetPoint = 0;
@@ -94,17 +96,19 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             try
                             {
                                 bool _isWaitingForLoadUnloadingVehicle = Agv.NavigationState.currentConflicToAGV != null && IsWaitingForLoadUnloadingVehicle(Agv.NavigationState.currentConflicToAGV);
+                                bool _isWaitingForNotMovableVehicle = Agv.NavigationState.currentConflicToAGV?.online_state == clsEnums.ONLINE_STATE.OFFLINE ||
+                                                                   Agv.NavigationState.currentConflicToAGV?.main_state == clsEnums.MAIN_STATUS.DOWN;
+
                                 bool noPathTooLong = !_isWaitingForLoadUnloadingVehicle && noPathGetTimer.Elapsed.TotalSeconds > 60;
 
                                 PathPlaner planner = new PathPlaner(new PathPlaner.PlanerOptions
                                 {
-                                    SecondaryPathConstrainIncloudePathesOccupied = noPathTooLong
+                                    SecondaryPathConstrainIncloudePathesOccupied = _isWaitingForNotMovableVehicle || noPathTooLong,
+                                    speficMap = mapUse
                                 });
 
-
-
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
-                                var pathChise = _isWaitingForLoadUnloadingVehicle ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong);
+                                var pathChise = _isWaitingForLoadUnloadingVehicle ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong, _isWaitingForNotMovableVehicle);
                                 currentPathChioseType = pathChise;
                                 if (pathChise == PATH_CHIOSE.SHOREST_PATH)
                                 {
@@ -508,7 +512,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             var regionState = RegionManager.RegionsStates[regionWaitingForPassOrIn];
                             if (isWaitTimeout)
                             {
-                                PathPlaner planner = new PathPlaner();
+                                PathPlaner planner = new PathPlaner(new PathPlaner.PlanerOptions
+                                {
+                                    speficMap = mapUse
+                                });
                                 var wrappers = await planner.GetPathPlanResult(Agv, Agv.currentMapPoint.TagNumber, finalMapPoint.TagNumber);
                                 Agv.NavigationState.IsWaitingConflicSolve = true;
                                 Agv.NavigationState.currentConflicToAGV = wrappers.shortestPathWrapper?.conflicVehicles.FirstOrDefault();
@@ -601,15 +608,49 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             finally
             {
+                StaMap.OnDefaultMapChanged -= PathFinder_OnDefaultMapChanged;
+                mapUse = null;
                 Agv.NavigationState.StateReset();
                 Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
-                RestoreClosedPathes("StartNavigation Method Finally Resgion");
+                //RestoreClosedPathes("StartNavigation Method Finally Resgion");
                 ReleaseTrafficLock();
                 InvokeTaskDoneEvent();
 
             }
-
+            void PathFinder_OnDefaultMapChanged(object? sender, Map newMap)
+            {
+                mapUse = newMap.Clone();
+            }
             //return base.StartNavigation(_finalMapPoint);
+        }
+
+
+        protected override async Task<bool> DynamicClosePath(MapRectangle pathRect)
+        {
+            var startPtOfPathClose = pathRect.StartPoint;
+            var endPtOfPathClose = pathRect.EndPoint;
+            bool isSinglePointDetected = startPtOfPathClose.TagNumber == endPtOfPathClose.TagNumber;
+            (bool removed, MapPath? path) = mapUse.TryRemovePathDynamic(startPtOfPathClose, endPtOfPathClose);
+            return removed;
+        }
+
+        protected override async Task<bool> RestoreClosedPathes(string triggerBy = "")
+        {
+            if (tempClosePathList.Any())
+            {
+                foreach (var path in tempClosePathList)
+                {
+                    bool success = mapUse.AddPathDynamic(path);
+                    if (success)
+                    {
+                        LogInfoAsync($"[{Agv.Name}] 將動態關閉的路徑恢復完成-> {path.ToString()} (triggerBy:{triggerBy})");
+                    }
+                }
+                tempClosePathList.Clear();
+                return true;
+            }
+            else
+                return false;
         }
 
         private List<MapPoint> GetSpinAtCurrentPtMapPointTrajectory(double forwardAngleWhenSpinAtCurrnetPoint)
@@ -791,10 +832,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             base.UpdateMoveStateMessage($"{msg}{subMsg}({remainDistanceMsg})");
         }
 
-        private PATH_CHIOSE GetPathChoise(bool lastPtRgistFail, bool noPathTooLong)
+        private PATH_CHIOSE GetPathChoise(bool lastPtRgistFail, bool noPathTooLong, bool isWaitingForNotMovableVehicle)
         {
             bool isFarToDestineAndNoConflic = Agv.NavigationState.currentConflicToAGV != null && Agv.NavigationState.remainNavigationDistance > 10;
             bool isSuperOrder = OrderData.IsHighestPriorityTask;
+
+            if (isWaitingForNotMovableVehicle)
+                return PATH_CHIOSE.SECONDARY_PATH;
+
             if (isSuperOrder)
                 return PATH_CHIOSE.SHOREST_PATH;
 

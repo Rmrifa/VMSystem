@@ -936,7 +936,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             await StartNavigation(finalMapPoint);
         }
 
-        protected async Task<bool> RestoreClosedPathes(string triggerBy = "")
+        protected virtual async Task<bool> RestoreClosedPathes(string triggerBy = "")
         {
             if (tempClosePathList.Any())
             {
@@ -955,8 +955,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return false;
         }
 
-        private List<MapPath> tempClosePathList = new List<MapPath>();
-        protected async Task<bool> DynamicClosePath(MapRectangle pathRect)
+        protected List<MapPath> tempClosePathList = new List<MapPath>();
+        protected virtual async Task<bool> DynamicClosePath(MapRectangle pathRect)
         {
             var startPtOfPathClose = pathRect.StartPoint;
             var endPtOfPathClose = pathRect.EndPoint;

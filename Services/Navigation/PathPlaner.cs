@@ -16,13 +16,17 @@ namespace VMSystem.Services.Navigation
         public class PlanerOptions
         {
             public bool SecondaryPathConstrainIncloudePathesOccupied = false;
+            public Map speficMap;
         }
+
+        private Map mapUse = null;
 
         public readonly PlanerOptions options;
 
         public PathPlaner(PlanerOptions options = null)
         {
             this.options = options ?? new PlanerOptions();
+            mapUse = this.options.speficMap ?? StaMap.Map;
         }
 
         public async Task<(PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper)> GetPathPlanResult(IAGV owner, int source, int destine)
@@ -65,7 +69,7 @@ namespace VMSystem.Services.Navigation
                     //其他車輛目前佔據的路線動態關閉
                     _ocuupiedPathByOtherVehicles = GetPathesOcuupiedByOtherVehicles(owner);
                     foreach (var _path in _ocuupiedPathByOtherVehicles)
-                        await StaMap.TryRemovePathDynamic(_path);
+                        mapUse.TryRemovePathDynamic(_path);
 
                     // 指向所有在設備內之車輛其進入點的路線動態關閉?
 
@@ -83,7 +87,7 @@ namespace VMSystem.Services.Navigation
                 //復原關閉路徑
                 foreach (var _path in _ocuupiedPathByOtherVehicles)
                 {
-                    await StaMap.AddPathDynamic(_path);
+                    mapUse.AddPathDynamic(_path);
                 }
             }
             return (shortestPathResultWrapper, secondaryPathReusltWrapper);
@@ -113,7 +117,7 @@ namespace VMSystem.Services.Navigation
         {
             var neverUnReachablePointTags = owner.GetForbidPassTagByAGVModel().ToList();
 
-            var hasPtConstrainRegions = StaMap.Map.Regions.Where(reg => reg.PathOnlyUseForTagsWhenVehicleFromOutsideRegion.Any());
+            var hasPtConstrainRegions = mapUse.Regions.Where(reg => reg.PathOnlyUseForTagsWhenVehicleFromOutsideRegion.Any());
             int destineTag = owner.CurrentRunningTask().DestineTag;
             var agvCurrnetRegion = owner.currentMapPoint.GetRegion();
             var canNotPassToRegions = hasPtConstrainRegions.Where(reg => reg.Name != agvCurrnetRegion.Name && !reg.PathOnlyUseForTagsWhenVehicleFromOutsideRegion.Contains(destineTag));
@@ -200,7 +204,7 @@ namespace VMSystem.Services.Navigation
         private List<MapPath> GetPathesOcuupiedByOtherVehicles(IAGV owner)
         {
             var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).ToList();
-            List<MapPath> allPathes = StaMap.Map.Segments;
+            List<MapPath> allPathes = mapUse.Segments;
             List<MapPath> ocuupiedPathes = otherVehicles.SelectMany(vehicle =>
             {
                 int currentTag = vehicle.currentMapPoint.TagNumber;

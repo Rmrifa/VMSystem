@@ -1,5 +1,6 @@
 ﻿using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
+using Microsoft.Data.SqlClient.Server;
 using VMSystem.AGV;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl;
@@ -8,6 +9,64 @@ namespace VMSystem.Extensions
 {
     public static class MapExtensions
     {
+        public static bool TryRemovePathDynamic(this Map refMap, MapPath path)
+        {
+            var startPt = StaMap.GetPointByIndex(path.StartPtIndex);
+            var endPt = StaMap.GetPointByIndex(path.EndPtIndex);
+            (bool confirmed, MapPath? rmPath) = refMap.TryRemovePathDynamic(startPt, endPt);
+            return confirmed;
+        }
+
+
+        public static (bool removed, MapPath? path) TryRemovePathDynamic(this Map refMap, MapPoint fromPt, MapPoint toPt)
+        {
+            try
+            {
+                string pathID = $"{fromPt.GetIndexOfPoint(ref refMap)}_{toPt.GetIndexOfPoint(ref refMap)}";
+                var path = refMap.Segments.FirstOrDefault(_path => _path.PathID == pathID);
+                if (path == null)
+                    return (false, null);
+                bool removed = refMap.Segments.Remove(path);
+                return (removed, path);
+            }
+            catch (Exception ex)
+            {
+                return (false, null);
+            }
+            finally
+            {
+            }
+        }
+        internal static bool  AddPathDynamic(this Map refMap ,MapPath path)
+        {
+            try
+            {
+                var existPath = refMap.Segments.FirstOrDefault(_path => _path.PathID == path.PathID);
+                if (existPath != null)
+                    refMap.Segments.Remove(existPath);
+                refMap.Segments.Add(path);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                return false;
+            }
+            finally
+            {
+            }
+        }
+        public static int GetIndexOfPoint(this MapPoint mapPoint, ref Map map)
+        {
+            try
+            {
+                int index = map.Points.FirstOrDefault(k => k.Value.TagNumber == mapPoint.TagNumber).Key;
+                return index;
+            }
+            catch (Exception ex)
+            {
+                return -1;
+            }
+        }
 
         /// <summary>
         /// 取得站點設置的所有註冊點
