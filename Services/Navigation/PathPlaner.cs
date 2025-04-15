@@ -38,7 +38,8 @@ namespace VMSystem.Services.Navigation
                 Algorithm = algorithm,
                 OnlyNormalPoint = true,
                 Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
-                ConstrainTags = _GetConstrainOfShorestPath(owner)
+                ConstrainTags = _GetConstrainOfShorestPath(owner),
+                MapUse = mapUse
             };
 
             var pathFindOptionOfSecondayPath = new PathFinder.PathFinderOption
@@ -46,7 +47,8 @@ namespace VMSystem.Services.Navigation
                 Algorithm = algorithm,
                 OnlyNormalPoint = true,
                 Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
-                ConstrainTags = _GetConstrainOfSecondaryPath(owner).Where(pt => pt != destine && pt != source).ToList()
+                ConstrainTags = _GetConstrainOfSecondaryPath(owner).Where(pt => pt != destine && pt != source).ToList(),
+                MapUse = mapUse
             };
             PathPlanResultWrapper? shortestPathResultWrapper = null;
             PathPlanResultWrapper? secondaryPathReusltWrapper = null;
