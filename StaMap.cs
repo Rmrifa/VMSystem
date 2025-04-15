@@ -17,14 +17,24 @@ namespace VMSystem
 {
     public class StaMap
     {
-        public static Map Map { get; set; }
         private static string MapFile => AGVSConfigulator.SysConfigs.PATHES_STORE[SystemConfigs.PATH_ENUMS.CURRENT_MAP_FILE_PATH];
         internal static event EventHandler<ConcurrentDictionary<int, clsPointRegistInfo>> OnRegistedPointStatusChanged;
         public static ConcurrentDictionary<int, clsPointRegistInfo> RegistDictionary = new ConcurrentDictionary<int, clsPointRegistInfo>();
         public static Dictionary<int, Dictionary<int, double>> Dict_AllPointDistance = new Dictionary<int, Dictionary<int, double>>();
         public static event EventHandler<List<MapPoint>> OnPointsDisabled;
+        public static event EventHandler<Map> OnDefaultMapChanged;
         private static Logger logger = LogManager.GetCurrentClassLogger();
         private static SemaphoreSlim _DisablePtChangeDectectProcSemaphore = new SemaphoreSlim(1, 1);
+        private static Map _Map { get; set; }
+        public static Map Map
+        {
+            get => _Map;
+            set
+            {
+                _Map = value;
+                OnDefaultMapChanged?.Invoke("StaMap", value);
+            }
+        }
         public static void Download()
         {
             var _oriPoints = Map?.Points.Values.Clone().ToList();
@@ -552,23 +562,14 @@ namespace VMSystem
 
         internal static async Task<bool> TryRemovePathDynamic(MapPath path)
         {
-            var startPt = StaMap.GetPointByIndex(path.StartPtIndex);
-            var endPt = StaMap.GetPointByIndex(path.EndPtIndex);
-            (bool confirmed, MapPath rmPath) = await TryRemovePathDynamic(startPt, endPt);
-            return confirmed;
+            return Map.TryRemovePathDynamic(path);
         }
         internal static async Task<(bool confirmed, MapPath path)> TryRemovePathDynamic(MapPoint fromPt, MapPoint toPt)
         {
             try
             {
                 await pathDynamicEditSemaphoreSlim.WaitAsync();
-                string pathID = $"{GetIndexOfPoint(fromPt)}_{GetIndexOfPoint(toPt)}";
-                var path = Map.Segments.FirstOrDefault(_path => _path.PathID == pathID);
-                if (path == null)
-                    return (false, null);
-                bool removed = Map.Segments.Remove(path);
-                return (removed, path);
-
+                return Map.TryRemovePathDynamic(fromPt, toPt);
             }
             catch (Exception ex)
             {
@@ -586,11 +587,7 @@ namespace VMSystem
             try
             {
                 await pathDynamicEditSemaphoreSlim.WaitAsync();
-                var existPath = Map.Segments.FirstOrDefault(_path => _path.PathID == path.PathID);
-                if (existPath != null)
-                    Map.Segments.Remove(existPath);
-                Map.Segments.Add(path);
-                return true;
+                return Map.AddPathDynamic(path);
             }
             catch (Exception ex)
             {
