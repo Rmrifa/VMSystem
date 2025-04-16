@@ -112,6 +112,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 });
 
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
+                                await RestoreClosedPathes("Restore Map Use After ");
+
                                 var pathChise = _isWaitingForLoadUnloadingVehicle ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong, _isWaitingForNotMovableVehicle);
                                 currentPathChioseType = pathChise;
                                 if (pathChise == PATH_CHIOSE.SHOREST_PATH)
@@ -619,7 +621,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse = null;
                 Agv.NavigationState.StateReset();
                 Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
-                //RestoreClosedPathes("StartNavigation Method Finally Resgion");
                 ReleaseTrafficLock();
                 InvokeTaskDoneEvent();
 
@@ -644,21 +645,19 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         protected override async Task<bool> RestoreClosedPathes(string triggerBy = "")
         {
-            if (tempClosePathList.Any())
+            try
             {
-                foreach (var path in tempClosePathList)
-                {
-                    bool success = mapUse.AddPathDynamic(path);
-                    if (success)
-                    {
-                        LogInfoAsync($"[{Agv.Name}] 將動態關閉的路徑恢復完成-> {path.ToString()} (triggerBy:{triggerBy})");
-                    }
-                }
-                tempClosePathList.Clear();
+                logger.Trace($"RestoreClosedPathes:Trigger By [{triggerBy}]");
+                string _mapNote = mapUse.Note;
+                mapUse = StaMap.Map.Clone();
+                mapUse.Note = _mapNote;
                 return true;
             }
-            else
+            catch (Exception ex)
+            {
                 return false;
+            }
+
         }
 
         private List<MapPoint> GetSpinAtCurrentPtMapPointTrajectory(double forwardAngleWhenSpinAtCurrnetPoint)
