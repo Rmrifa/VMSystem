@@ -77,6 +77,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 bool getTrafficNavigationPrority = false;
                 double forwardAngleWhenSpinAtCurrnetPoint = 0;
                 List<MapPoint> spinTraj = new List<MapPoint>();
+                bool rotationForwardToNextPtWhenPathConflc = TrafficControlCenter.TrafficControlParameters.Navigation.RotationForwardToNextPtWhenPathConflc;
                 while (true)
                 {
 
@@ -183,8 +184,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     noPathGetTimer.Start();
                                     if (Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
                                     {
-
-                                        if (currentPathPlanResultWrapper != null && currentPathPlanResultWrapper.isRotateToForwardNextPtAllow(out forwardAngleWhenSpinAtCurrnetPoint))
+                                        bool forwardToNextPt = rotationForwardToNextPtWhenPathConflc &&
+                                                                currentPathPlanResultWrapper != null &&
+                                                                currentPathPlanResultWrapper.isRotateToForwardNextPtAllow(out forwardAngleWhenSpinAtCurrnetPoint) &&
+                                                                forwardAngleWhenSpinAtCurrnetPoint.IsParaellToAnyAxis();
+                                        if (forwardToNextPt)
                                         {
                                             searchStartPt = await ReplanWork("原地旋轉前 ReplanWork");
                                             spinTraj = GetSpinAtCurrentPtMapPointTrajectory(forwardAngleWhenSpinAtCurrnetPoint);

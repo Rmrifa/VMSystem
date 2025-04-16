@@ -74,6 +74,7 @@ namespace VMSystem.TrafficControl
             /// 
             /// </summary>
             public int MinusPtWhenMoveToGoal { get; set; } = 2;
+            public bool RotationForwardToNextPtWhenPathConflc { get; set; } = true;
         }
         public class clsVehicleGeometryExpand
         {
