@@ -22,7 +22,7 @@ using Task = System.Threading.Tasks.Task;
 
 
 var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentClassLogger();
-await ProcessTools.TryExitAppWhenAlreadRunning("VMSystem", logger);
+await ProcessTools.TryExitAppWhenAlreadRunning(logger);
 
 Startup.ConfigurationInit(logger);
 EnvironmentVariables.AddUserVariableAsync("VMSInstall", Environment.CurrentDirectory);
