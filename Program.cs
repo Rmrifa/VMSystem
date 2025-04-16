@@ -18,15 +18,11 @@ using VMSystem;
 using VMSystem.BackgroundServices;
 using VMSystem.Dispatch;
 using VMSystem.Services;
+using Task = System.Threading.Tasks.Task;
 
-if (ProcessTools.IsProcessRunning("VMSystem", out List<int> pids))
-{
-    Console.WriteLine($"VMS Program is already running({string.Join(",", pids)})");
-    Console.WriteLine("Press any key to exit..."); Console.WriteLine("Press any key to exit...");
-    Console.ReadKey(true);
-    Environment.Exit(0);
-}
+
 var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentClassLogger();
+await ProcessTools.TryExitAppWhenAlreadRunning("VMSystem", logger);
 
 Startup.ConfigurationInit(logger);
 EnvironmentVariables.AddUserVariableAsync("VMSInstall", Environment.CurrentDirectory);
