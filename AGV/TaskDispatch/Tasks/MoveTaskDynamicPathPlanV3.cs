@@ -224,7 +224,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             {
                                                 Agv.NavigationState.currentConflicToAGV = shorest?.conflicVehicles.FirstOrDefault();
                                                 Agv.NavigationState.currentConflicToAGV = Agv.NavigationState.currentConflicToAGV ?? OtherAGV.FirstOrDefault(v => v.NavigationState.currentConflicToAGV?.Name == Agv.Name);
-                                                UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.TagNumber}.");
+                                                bool _isNoConflicToAGV = Agv.NavigationState.currentConflicToAGV == null;
+                                                if (_isNoConflicToAGV)
+                                                {
+                                                    Agv.NavigationState.IsWaitingConflicSolve = false;
+                                                    UpdateMoveStateMessage($"找不到路徑可抵達{finalMapPoint.TagNumber}...");
+                                                    LogInfoAsync($"找不到路徑可抵達{finalMapPoint.TagNumber}...", true);
+                                                    await RestoreClosedPathes();
+                                                    await Task.Delay(1000);
+                                                    continue;
+                                                }
+                                                else
+                                                    UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.TagNumber}.");
                                             }
                                             Agv.NavigationState.IsWaitingConflicSolve = true;
 
@@ -294,9 +305,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 if (result.ReturnCode == 0)
                                 {
-                                    _previsousTrajectorySendToAGV = traj.ToList();
-                                    tempDestine = Agv.currentMapPoint;
-                                    CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveDestine;
+                                    await WaitAGVNotRunning("等待原地旋轉面向下一點位完成..");
+                                    searchStartPt = await ReplanWork("等待原地旋轉面向下一點位完成..");
+                                    tempDestine = finalMapPoint;
+                                    CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                     break;
                                 }
                                 else

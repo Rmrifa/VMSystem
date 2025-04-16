@@ -78,7 +78,7 @@ try
     builder.Services.AddHostedService<FrontEndDataCollectionBackgroundService>();
     builder.Services.AddHostedService<EquipmentScopeBackgroundService>();
     builder.Services.AddHostedService<TaskPathConflicDetectionService>();
-    builder.Services.AddHostedService<OrderStateMonitorBackgroundService>();
+    //builder.Services.AddHostedService<OrderStateMonitorBackgroundService>();
     builder.Services.AddHostedService<PCPerformanceService>();
     //builder.Services.AddHostedService<VehicleStatusDownSoundAlarmBackgroundService>();
     builder.Services.AddHostedService<AGVStatsuCollectBackgroundService>();
