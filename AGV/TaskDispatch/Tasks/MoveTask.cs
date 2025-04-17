@@ -40,7 +40,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             Completed
         }
 
-        private NAVIGATION_STATE _CurrentNavigationState = NAVIGATION_STATE.Pendding;
+        protected NAVIGATION_STATE _CurrentNavigationState = NAVIGATION_STATE.Pendding;
         protected string _navigationStateDescription
         {
             get
@@ -82,7 +82,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return description;
             }
         }
-        public NAVIGATION_STATE CurrentNavigationState
+        public virtual NAVIGATION_STATE CurrentNavigationState
         {
             get => _CurrentNavigationState;
             set
