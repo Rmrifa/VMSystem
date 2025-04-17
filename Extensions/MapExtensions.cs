@@ -37,7 +37,7 @@ namespace VMSystem.Extensions
             {
             }
         }
-        internal static bool  AddPathDynamic(this Map refMap ,MapPath path)
+        internal static bool AddPathDynamic(this Map refMap, MapPath path)
         {
             try
             {
@@ -105,11 +105,14 @@ namespace VMSystem.Extensions
         {
             List<double> axisAngles = new List<double>() { 0, 90, 180, -180, -90 };
             var ThetaDiffofAxis = axisAngles.ToDictionary(axisAngle => axisAngle, axisAngle => Tools.CalculateTheateDiff(axisAngle, angle));
-
             ThetaDiffofAxis = ThetaDiffofAxis.OrderBy(pair => pair.Value).ToDictionary(p => p.Key, p => p.Value);
-
             return ThetaDiffofAxis.First().Key;
+        }
 
+        public static bool IsParaellToAnyAxis(this double angle)
+        {
+            List<double> axisAngles = new List<double>() { 0, 90, 180, -180, -90 };
+            return axisAngles.Any(axisAngle => Tools.CalculateTheateDiff(axisAngle, angle) < 10);
         }
     }
 }

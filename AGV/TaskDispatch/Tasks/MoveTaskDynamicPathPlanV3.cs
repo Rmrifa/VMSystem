@@ -77,6 +77,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 bool getTrafficNavigationPrority = false;
                 double forwardAngleWhenSpinAtCurrnetPoint = 0;
                 List<MapPoint> spinTraj = new List<MapPoint>();
+                bool rotationForwardToNextPtWhenPathConflc = TrafficControlCenter.TrafficControlParameters.Navigation.RotationForwardToNextPtWhenPathConflc;
                 while (true)
                 {
 
@@ -111,6 +112,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 });
 
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
+                                await RestoreClosedPathes("Restore Map Use After ");
+
                                 var pathChise = _isWaitingForLoadUnloadingVehicle ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong, _isWaitingForNotMovableVehicle);
                                 currentPathChioseType = pathChise;
                                 if (pathChise == PATH_CHIOSE.SHOREST_PATH)
@@ -183,8 +186,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     noPathGetTimer.Start();
                                     if (Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
                                     {
-
-                                        if (currentPathPlanResultWrapper != null && currentPathPlanResultWrapper.isRotateToForwardNextPtAllow(out forwardAngleWhenSpinAtCurrnetPoint))
+                                        bool forwardToNextPt = rotationForwardToNextPtWhenPathConflc &&
+                                                                currentPathPlanResultWrapper != null &&
+                                                                currentPathPlanResultWrapper.isRotateToForwardNextPtAllow(out forwardAngleWhenSpinAtCurrnetPoint) &&
+                                                                forwardAngleWhenSpinAtCurrnetPoint.IsParaellToAnyAxis();
+                                        if (forwardToNextPt)
                                         {
                                             searchStartPt = await ReplanWork("原地旋轉前 ReplanWork");
                                             spinTraj = GetSpinAtCurrentPtMapPointTrajectory(forwardAngleWhenSpinAtCurrnetPoint);
@@ -218,7 +224,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             {
                                                 Agv.NavigationState.currentConflicToAGV = shorest?.conflicVehicles.FirstOrDefault();
                                                 Agv.NavigationState.currentConflicToAGV = Agv.NavigationState.currentConflicToAGV ?? OtherAGV.FirstOrDefault(v => v.NavigationState.currentConflicToAGV?.Name == Agv.Name);
-                                                UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.TagNumber}.");
+                                                bool _isNoConflicToAGV = Agv.NavigationState.currentConflicToAGV == null;
+                                                if (_isNoConflicToAGV)
+                                                {
+                                                    Agv.NavigationState.IsWaitingConflicSolve = false;
+                                                    UpdateMoveStateMessage($"找不到路徑可抵達{finalMapPoint.TagNumber}...");
+                                                    LogInfoAsync($"找不到路徑可抵達{finalMapPoint.TagNumber}...", true);
+                                                    await RestoreClosedPathes();
+                                                    await Task.Delay(1000);
+                                                    continue;
+                                                }
+                                                else
+                                                    UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.TagNumber}.");
                                             }
                                             Agv.NavigationState.IsWaitingConflicSolve = true;
 
@@ -288,9 +305,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 if (result.ReturnCode == 0)
                                 {
-                                    _previsousTrajectorySendToAGV = traj.ToList();
-                                    tempDestine = Agv.currentMapPoint;
-                                    CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveDestine;
+                                    await WaitAGVNotRunning("等待原地旋轉面向下一點位完成..");
+                                    searchStartPt = await ReplanWork("等待原地旋轉面向下一點位完成..");
+                                    tempDestine = finalMapPoint;
+                                    CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                     break;
                                 }
                                 else
@@ -615,7 +633,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse = null;
                 Agv.NavigationState.StateReset();
                 Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
-                //RestoreClosedPathes("StartNavigation Method Finally Resgion");
                 ReleaseTrafficLock();
                 InvokeTaskDoneEvent();
 
@@ -640,21 +657,19 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         protected override async Task<bool> RestoreClosedPathes(string triggerBy = "")
         {
-            if (tempClosePathList.Any())
+            try
             {
-                foreach (var path in tempClosePathList)
-                {
-                    bool success = mapUse.AddPathDynamic(path);
-                    if (success)
-                    {
-                        LogInfoAsync($"[{Agv.Name}] 將動態關閉的路徑恢復完成-> {path.ToString()} (triggerBy:{triggerBy})");
-                    }
-                }
-                tempClosePathList.Clear();
+                logger.Trace($"RestoreClosedPathes:Trigger By [{triggerBy}]");
+                string _mapNote = mapUse.Note;
+                mapUse = StaMap.Map.Clone();
+                mapUse.Note = _mapNote;
                 return true;
             }
-            else
+            catch (Exception ex)
+            {
                 return false;
+            }
+
         }
 
         private List<MapPoint> GetSpinAtCurrentPtMapPointTrajectory(double forwardAngleWhenSpinAtCurrnetPoint)

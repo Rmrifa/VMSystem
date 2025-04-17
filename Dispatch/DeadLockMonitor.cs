@@ -154,7 +154,7 @@ namespace VMSystem.Dispatch
                     return null;
 
                 string? solverName = solverResult.ruleBase?.GetType().Name;
-                NotifyServiceHelper.WARNING($"{(string.IsNullOrEmpty(solverName)? "依權重": solverName)} 避讓規則已觸發");
+                NotifyServiceHelper.WARNING($"{(string.IsNullOrEmpty(solverName) ? "依權重" : solverName)} 避讓規則已觸發");
 
                 if (solverResult.IsAvoidUseParkablePort)
                 {
@@ -177,6 +177,7 @@ namespace VMSystem.Dispatch
                     NotifyServiceHelper.WARNING($"原避讓車-{solverResult.lowPriorityVehicle?.Name} 避讓失敗，轉為 {solverResult.highPriorityVehicle?.Name} 避讓");
                     solverResult.lowPriorityVehicle.NavigationState.AvoidActionState.AvoidFailFlag = true;
                     solverResult.highPriorityVehicle.NavigationState.AvoidActionState.AvoidFailFlag = false;
+                    await Task.Delay(3000);
                     lowPriorityWork = new clsLowPriorityVehicleMove(solverResult.highPriorityVehicle, solverResult.lowPriorityVehicle);
                     toAvoidVehicle = await lowPriorityWork.StartSolve();
                 }
