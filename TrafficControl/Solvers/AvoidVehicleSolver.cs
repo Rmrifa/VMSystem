@@ -177,7 +177,7 @@ namespace VMSystem.TrafficControl.Solvers
             }
         }
 
-        private async Task WaitVehicleLeave(CancellationToken cancellationToken)
+        protected virtual async Task WaitVehicleLeave(CancellationToken cancellationToken)
         {
             int tagOfVehicleBegin = Vehicle.currentMapPoint.TagNumber; //AGV起始位置(在 port裡面)
             bool _isVehicleAtPortBegin = Vehicle.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal;
@@ -268,4 +268,18 @@ namespace VMSystem.TrafficControl.Solvers
             RaiseAvoidVehicle?.logger.Trace("[AvoidVehicleSolver]" + message);
         }
     }
+
+
+    public class AvoidVehicleFromWorkStationSolverForV3 : AvoidVehicleSolver
+    {
+        public AvoidVehicleFromWorkStationSolverForV3(IAGV Vehicle, IAGV RaiseAvoidVehicle, ACTION_TYPE Action, AGVSDbContext agvsDb) : base(Vehicle, RaiseAvoidVehicle, Action, agvsDb)
+        {
+        }
+
+        protected override async Task WaitVehicleLeave(CancellationToken cancellationToken)
+        {
+            return;
+        }
+    }
+
 }

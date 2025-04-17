@@ -423,6 +423,7 @@ namespace VMSystem.AGV
                     {
                         TryRestoreOccupiedRackColumn();
                         taskDispatchModule.OrderHandler.RunningTask = new MoveToDestineTask();
+                        TryRegistCurrentPtSubRegistPointsAsync();
                     }
                     else
                     {
@@ -437,6 +438,23 @@ namespace VMSystem.AGV
                 }
             }
         }
+
+        private async Task TryRegistCurrentPtSubRegistPointsAsync()
+        {
+            try
+            {
+                if (currentMapPoint.StationType != STATION_TYPE.Normal)
+                    return;
+
+                foreach (var item in currentMapPoint.GetRegistPoints())
+                    StaMap.RegistPoint(this.Name, item, out string msg);
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex);
+            }
+        }
+
         public clsEnums.MAIN_STATUS _main_state = MAIN_STATUS.Unknown;
 
         private Debouncer _StopDeepChargeDebouncer = new Debouncer();
@@ -469,7 +487,11 @@ namespace VMSystem.AGV
 
         public List<MapPoint> noRegistedByConflicCheck { get; set; } = new List<MapPoint>();
         public List<MapPoint> RegistedByConflicCheck { get; set; } = new List<MapPoint>();
+
+        private List<MapPoint> noUnregistTempertoryPtList = new List<MapPoint>();
+
         public MapPoint previousMapPoint { get; private set; } = new MapPoint("", -1);
+
         public MapPoint currentMapPoint
         {
             get => previousMapPoint;
@@ -499,10 +521,10 @@ namespace VMSystem.AGV
                             {
                                 try
                                 {
-                                    //前一點若也是未來導航點為sub registed pt
-                                    bool _isPreviousPtIsRegistedByFutureNavigationPoint = NavigationState.NextNavigtionPoints.Any(pt => pt.GetRegistPoints().Any(pt => pt.TagNumber == previousTag));
-                                    if (_isPreviousPtIsRegistedByFutureNavigationPoint)
-                                        return;
+                                    ////前一點若也是未來導航點為sub registed pt
+                                    //bool _isPreviousPtIsRegistedByFutureNavigationPoint = NavigationState.NextNavigtionPoints.Any(pt => pt.GetRegistPoints().Any(pt => pt.TagNumber == previousTag));
+                                    //if (_isPreviousPtIsRegistedByFutureNavigationPoint)
+                                    //    return;
                                     await StaMap.UnRegistPoint(Name, previousTag);
                                 }
                                 catch (Exception ex)
@@ -672,6 +694,9 @@ namespace VMSystem.AGV
                     _weight *= 1.3;
 
                 _weight *= (double)currentMapPoint.PriorityOfTask;
+
+                if (currentMapPoint.SpinMode == 1)
+                    _weight *= 40000;
 
                 return _weight;
             }

@@ -254,6 +254,16 @@ namespace VMSystem.AGV
             {
                 //check final angle. 
 
+                if (_TaskDonwloadToAGV.Trajectory.Last().Control_Mode.Spin == 1)
+                {
+                    bool forwardTo = _TaskDonwloadToAGV.Trajectory.Length > 1;
+
+                    if (forwardTo)
+                        return GetForwardThetaOfLastPath(_TaskDonwloadToAGV);
+                    else
+                        return Vehicle.states.Coordination.Theta;
+                }
+
                 if (order.SpeficFinalTheta != 999)
                 {
                     return order.SpeficFinalTheta;

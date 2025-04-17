@@ -14,6 +14,7 @@ using Newtonsoft.Json;
 using NLog;
 using System.Collections.Concurrent;
 using System.Data;
+using System.Threading.Tasks;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch;
 using VMSystem.AGV.TaskDispatch.OrderHandler;
@@ -563,20 +564,51 @@ namespace VMSystem.TrafficControl
             }
 
         }
-        private static void HandleOnRequestVehicleLeaveWorkStationRequest(object? sender, IAGV toFuckGetOutWayVehicle)
+        private static void HandleOnRequestVehicleLeaveWorkStationRequest(MoveTaskDynamicPathPlanV3.RequestVehicleLeaveWorkStationArgs args)
         {
-            TaskBase? task = sender as TaskBase;
-            if (task == null || toFuckGetOutWayVehicle == null)
+
+            if (args.toAvoidVehicle == null)
                 return;
 
-            if (toFuckGetOutWayVehicle.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING &&
-                toFuckGetOutWayVehicle.CurrentRunningTask().Stage != VehicleMovementStage.WorkingAtChargeStation)
+            if (args.toAvoidVehicle.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING &&
+                args.toAvoidVehicle.CurrentRunningTask().Stage != VehicleMovementStage.WorkingAtChargeStation)
             {
                 return;
             }
+            AvoidVehicleSolver _avoidVehicleSolver = new AvoidVehicleFromWorkStationSolverForV3(args.toAvoidVehicle, args.raisedReqestVehicle, ACTION_TYPE.Park, AGVDbContext);
+            ALARMS alarmReturn = _avoidVehicleSolver.Solve(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token).GetAwaiter().GetResult();
+            if (alarmReturn == ALARMS.TrafficDriveVehicleAwaybutVehicleNotOnline)
+            {
+                Task.WaitAll(RetryProcess());
+            }
+            args.alarmCode = alarmReturn;
+            args.isCreateAvoidTaskDone = alarmReturn == ALARMS.TrafficDriveVehicleAwaybutVehicleStatusNotIdle || alarmReturn == ALARMS.NONE;
 
-            AvoidVehicleSolver _avoidVehicleSolver = new(toFuckGetOutWayVehicle, task.Agv, ACTION_TYPE.Park, AGVDbContext);
-            _avoidVehicleSolver.Solve(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token);
+
+            async Task<ALARMS> RetryProcess()
+            {
+                int retryCnt = 0;
+                while (alarmReturn != ALARMS.NONE)
+                {
+                    logger.Warn($"{args.raisedReqestVehicle.Name}要求{args.toAvoidVehicle.Name}退離工作站但該車未上線, 嘗試請求 {args.toAvoidVehicle.Name}上線...");
+                    (bool succsss, int resultCode) = args.toAvoidVehicle.AGVOnlineFromAGVS(out string message);
+
+                    if (!succsss)
+                        logger.Warn($"嘗試請求 {args.toAvoidVehicle.Name}上線失敗{message}(result code:{resultCode})");
+
+                    alarmReturn = _avoidVehicleSolver.Solve(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token).GetAwaiter().GetResult();
+                    if (alarmReturn != ALARMS.NONE)
+                    {
+                        await Task.Delay(1000);
+                        retryCnt++;
+                        if (retryCnt >= 5)
+                            return alarmReturn;
+                    }
+                    else
+                        break;
+                }
+                return alarmReturn;
+            }
         }
     }
 }

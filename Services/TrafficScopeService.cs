@@ -36,7 +36,7 @@ namespace VMSystem.Services
                      {
                      }
                  });
-            }, 300);
+            }, 50);
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)

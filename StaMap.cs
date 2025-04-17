@@ -224,6 +224,7 @@ namespace VMSystem
         {
             try
             {
+                IAGV agv = VMSManager.GetAGVByName(Name);
                 _unregistSemaphore.Wait();
                 _registSemaphore.Wait();
                 error_message = string.Empty;
@@ -253,6 +254,10 @@ namespace VMSystem
                     {
                         mpt.RegistInfo = new clsPointRegistInfo(Name);
                         bool _registSuccess = RegistDictionary.TryAdd(mpt.TagNumber, mpt.RegistInfo);
+                        if (_registSuccess)
+                        {
+                            logger.Info($"{Name} Regist {TagNumber} (Now is {agv.currentMapPoint.TagNumber})");
+                        }
                     }
 
                 }
@@ -332,7 +337,7 @@ namespace VMSystem
                         item.RegistInfo = new clsPointRegistInfo();
                     }
                 }
-
+                logger.Info($"{Name} Unregist {TagNumber} (Now is {agv.currentMapPoint.TagNumber})");
                 return (true, "");
             }
             catch (Exception ex)
