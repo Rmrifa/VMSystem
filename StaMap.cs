@@ -413,10 +413,11 @@ namespace VMSystem
                 return false;
         }
 
-        internal static async Task<bool> UnRegistPointsOfAGVRegisted(IAGV agv)
+        internal static async Task<bool> UnRegistPointsOfAGVRegisted(IAGV agv, bool isIncludesSubRegistedPt = false)
         {
             try
             {
+                await _unregistSemaphore.WaitAsync();
                 if (agv.main_state == clsEnums.MAIN_STATUS.RUN && agv.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal)
                 {
                     logger.Warn($"{agv.Name} 狀態為RUN但嘗試解除註冊點 已禁止");
@@ -425,27 +426,46 @@ namespace VMSystem
                 int agvLastVisitTag = agv.currentMapPoint.TagNumber;
                 List<int> tagsToUnregist = new List<int>();
 
-                var currentPointRegistedsPtTags = agv.currentMapPoint.GetRegistPoints().GetTagCollection();
+                var currentPointRegistedsPtTags = agv.currentMapPoint.GetRegistPoints().GetTagCollection().ToList();
+                var allRegistedPtOfAGV = RegistDictionary.Where(pt => pt.Value.RegisterAGVName == agv.Name);//&& !currentPointRegistedsPtTags.Contains(pt.Key)
 
-                var allRegistedPtOfAGV = RegistDictionary.Where(pt => pt.Value.RegisterAGVName == agv.Name && !currentPointRegistedsPtTags.Contains(pt.Key));
-                tagsToUnregist = allRegistedPtOfAGV.Where(pt => pt.Key != agvLastVisitTag)
-                                                   .Select(pt => pt.Key)
-                                                   .ToList();
-                (bool success, string error_message) = await UnRegistPoints(agv.Name, tagsToUnregist);
-                if (!success)
+
+                allRegistedPtOfAGV = allRegistedPtOfAGV.Where(pt => pt.Key != agvLastVisitTag);
+                //除了當前點位sub 註冊點以外的點位
+                var toRemoveForcing = allRegistedPtOfAGV.Where(pt => !currentPointRegistedsPtTags.Contains(pt.Key)).ToList();
+
+                foreach (var item in toRemoveForcing)
                 {
-                    logger.Warn($"{agv.Name}解除當前所有註冊點失敗:{error_message}");
+                    if (!RegistDictionary.TryRemove(item.Key, out _))
+                        logger.Warn($"AGV {agv.Name} UnRegist Point {item.Key} Fail");
+                    else
+                        logger.Trace($"AGV {agv.Name} UnRegist Point {item.Key}");
                 }
-                else if (success && tagsToUnregist.Any())
+
+                if (isIncludesSubRegistedPt)
                 {
-                    NotifyServiceHelper.SUCCESS($"{agv.Name} Unregist tags={(string.Join(",", tagsToUnregist))}");
+                    RegistDictionary.Where(pt => pt.Value.RegisterAGVName == agv.Name)
+                        .Where(pt => pt.Key != agvLastVisitTag)
+                        .ToList()
+                        .ForEach(pt =>
+                        {
+                            if (!RegistDictionary.TryRemove(pt.Key, out _))
+                                logger.Warn($"AGV {agv.Name} UnRegist Point {pt.Key} Fail");
+                            else
+                                logger.Trace($"AGV {agv.Name} UnRegist Point {pt.Key}");
+                        });
                 }
-                return success;
+                OnRegistedPointStatusChanged?.Invoke("", RegistDictionary);
+                return true;
             }
             catch (Exception ex)
             {
                 logger.Fatal(ex);
                 return false;
+            }
+            finally
+            {
+                _unregistSemaphore.Release();
             }
         }
 

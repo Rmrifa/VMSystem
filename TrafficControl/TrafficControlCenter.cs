@@ -45,12 +45,13 @@ namespace VMSystem.TrafficControl
             SystemModes.OnRunModeON += HandleRunModeOn;
             TaskBase.BeforeMoveToNextGoalTaskDispatch += ProcessTaskRequest;
             TaskBase.OnPathConflicForSoloveRequest += HandleOnPathConflicForSoloveRequest;
-            OrderHandlerBase.OnBufferOrderStarted += OrderHandlerBase_OnBufferOrderStarted;
+            MoveTaskDynamicPathPlanV3.OnRequestVehicleLeaveWorkStationRequest += HandleOnRequestVehicleLeaveWorkStationRequest;
             LoadUnloadTask.OnReleaseEntryPointRequesting += LoadUnloadTask_OnReleaseEntryPointRequesting;
             LoadAtDestineTask.OnAGVDownBeforeEnteryToWorkstation += LoadAtDestineTask_OnAGVDownBeforeEnteryToWorkstation;
             //TaskBase.BeforeMoveToNextGoalTaskDispatch += HandleAgvGoToNextGoalTaskSend;
             logger.Debug("TrafficControlCenter Initialized");
         }
+
 
         private static void LoadAtDestineTask_OnAGVDownBeforeEnteryToWorkstation(object? sender, (IAGV agv, List<int> alarmCodes) e)
         {
@@ -299,14 +300,14 @@ namespace VMSystem.TrafficControl
                     args.WaitSignal.Reset();
                     args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;
                     args.Message = _waitMessage;
-                    await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
+                    //await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
                 }
                 else
                 {
                     await Task.Delay(200);
                     if (!StaMap.RegistPoint(_RaiseReqAGV.Name, entryPointOfWorkStation, out string _erMsg))
                     {
-                        await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
+                        //await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
                         NotifyServiceHelper.WARNING($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}尚不允許!:{_erMsg}");
                         _isNeedWait = true;
                         args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;
@@ -561,6 +562,21 @@ namespace VMSystem.TrafficControl
                     return -1;
             }
 
+        }
+        private static void HandleOnRequestVehicleLeaveWorkStationRequest(object? sender, IAGV toFuckGetOutWayVehicle)
+        {
+            TaskBase? task = sender as TaskBase;
+            if (task == null || toFuckGetOutWayVehicle == null)
+                return;
+
+            if (toFuckGetOutWayVehicle.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING &&
+                toFuckGetOutWayVehicle.CurrentRunningTask().Stage != VehicleMovementStage.WorkingAtChargeStation)
+            {
+                return;
+            }
+
+            AvoidVehicleSolver _avoidVehicleSolver = new(toFuckGetOutWayVehicle, task.Agv, ACTION_TYPE.Park, AGVDbContext);
+            _avoidVehicleSolver.Solve(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token);
         }
     }
 }

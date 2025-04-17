@@ -252,7 +252,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     {
                         //僅移除沒有被設置於當前設備點為註冊點的 tag
                         var registedPointsOfCurrentWorkstationPt = Agv.currentMapPoint.GetRegistPoints().ToList();
+                        var regitedPointsOfEntryPoint = Agv.currentMapPoint.TargetNormalPoints().SelectMany(pt => pt.GetRegistPoints());
+
                         registedPointsOfCurrentWorkstationPt.Add(Agv.currentMapPoint);
+                        registedPointsOfCurrentWorkstationPt.AddRange(regitedPointsOfEntryPoint);
+
+
                         var cannotUnregistedTags = registedPointsOfCurrentWorkstationPt.GetTagCollection().ToList();
                         var toUnregistedPoints = Agv.GetRegistedPoints().Where(point => !cannotUnregistedTags.Contains(point.TagNumber));
 

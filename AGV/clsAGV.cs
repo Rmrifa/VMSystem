@@ -426,6 +426,7 @@ namespace VMSystem.AGV
                     }
                     else
                     {
+                        StaMap.UnRegistPointsOfAGVRegisted(this, true);
                         TryDisableOccupiedRackColumn();
                     }
                     //taskDispatchModule.AsyncTaskQueueFromDatabase();
@@ -494,10 +495,14 @@ namespace VMSystem.AGV
 
                         if (previousMapPoint != null)
                         {
-                            Task.Run(async () =>
+                            Task.Factory.StartNew(async () =>
                             {
                                 try
                                 {
+                                    //前一點若也是未來導航點為sub registed pt
+                                    bool _isPreviousPtIsRegistedByFutureNavigationPoint = NavigationState.NextNavigtionPoints.Any(pt => pt.GetRegistPoints().Any(pt => pt.TagNumber == previousTag));
+                                    if (_isPreviousPtIsRegistedByFutureNavigationPoint)
+                                        return;
                                     await StaMap.UnRegistPoint(Name, previousTag);
                                 }
                                 catch (Exception ex)
