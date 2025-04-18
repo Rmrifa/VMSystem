@@ -84,6 +84,7 @@ namespace VMSystem.AGV
             public double x { get; set; }
             public double y { get; set; }
             public double theata { get; set; }
+            public string locateWith { get; set; } = "";
         }
     }
 }
