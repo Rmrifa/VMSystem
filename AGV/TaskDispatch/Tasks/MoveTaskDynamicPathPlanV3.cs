@@ -461,12 +461,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 _previsousTrajectorySendToAGV.AddRange(newTraj);
                                 _previsousTrajectorySendToAGV = _previsousTrajectorySendToAGV.DistinctBy(pt => pt.Point_ID).ToList();
 
-                                if (!StaMap.RegistPoint(Agv.Name, dispatchCenterReturnPath, out string msg))
+                                if (!StaMap.RegistPoint(Agv.Name, dispatchCenterReturnPath, out string msg, out MapPoint registFailPt))
                                 {
                                     lastPtRgistFail = true;
                                     UpdateMoveStateMessage(msg);
                                     searchStartPt = await ReplanWork("註冊點位失敗");
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                    Agv.NavigationState.currentConflicToAGV = OtherAGV.FirstOrDefault(v => v.Name == StaMap.RegistDictionary[registFailPt.TagNumber].RegisterAGVName);
                                     break;
                                 }
 

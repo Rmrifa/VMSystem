@@ -447,7 +447,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 continue;
                             }
 
-                            if (!StaMap.RegistPoint(Agv.Name, nextPath, out var msg))
+                            if (!StaMap.RegistPoint(Agv.Name, nextPath, out var msg, out _))
                             {
                                 UpdateMoveStateMessage(msg);
                                 await CycleStopRequestAsync($"註冊點位失敗({msg})");
@@ -546,7 +546,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             await Task.Delay(100);
                             noPathFoundsteadyStopWatch.Reset();
 
-                            if (!StaMap.RegistPoint(Agv.Name, trajectory.ToMapPoints(), out msg))
+                            if (!StaMap.RegistPoint(Agv.Name, trajectory.ToMapPoints(), out msg, out MapPoint registFailPt))
                             {
                                 UpdateMoveStateMessage(msg);
                                 await CycleStopRequestAsync($"註冊點位失敗({msg})");

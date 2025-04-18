@@ -175,15 +175,17 @@ namespace VMSystem
         }
         internal static bool RegistPoint(string Name, IEnumerable<int> Tags, out string error_message)
         {
-            return RegistPoint(Name, Tags.Select(tag => GetPointByTagNumber(tag)), out error_message);
+            return RegistPoint(Name, Tags.Select(tag => GetPointByTagNumber(tag)), out error_message, out MapPoint registFailPt);
         }
-        internal static bool RegistPoint(string Name, IEnumerable<MapPoint> mapPoints, out string error_message)
+        internal static bool RegistPoint(string Name, IEnumerable<MapPoint> mapPoints, out string error_message, out MapPoint registFailPt)
         {
+            registFailPt = null;
             error_message = string.Empty;
             foreach (var item in mapPoints)
             {
                 if (!RegistPoint(Name, item, out error_message))
                 {
+                    registFailPt = item;
                     return false;
                 }
 
