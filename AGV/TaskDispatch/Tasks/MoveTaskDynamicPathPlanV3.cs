@@ -221,9 +221,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         {
                                             searchStartPt = Agv.currentMapPoint;
                                             await RestoreClosedPathes("NO_Path_Get_Too_Long");
+                                            bool isPtRegistFaillAndConflicToAgvDetermied = lastPtRgistFail && Agv.NavigationState.currentConflicToAGV != null;
+
                                             if (currentPathPlanResultWrapper != null)
                                             {
-                                                Agv.NavigationState.currentConflicToAGV = currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
+                                                Agv.NavigationState.currentConflicToAGV = isPtRegistFaillAndConflicToAgvDetermied ? Agv.NavigationState.currentConflicToAGV :
+                                                                                                                                    currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
                                                 var conflicePt = currentPathPlanResultWrapper?.conflicPoints.FirstOrDefault(p => p.TagNumber != Agv.currentMapPoint.TagNumber);
 
                                                 string _conflicPathMsg = GetConflicMsg(currentPathPlanResultWrapper?.conflicPoints);
@@ -238,7 +241,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             }
                                             else
                                             {
-                                                Agv.NavigationState.currentConflicToAGV = shorest?.conflicVehicles.FirstOrDefault();
+                                                Agv.NavigationState.currentConflicToAGV = isPtRegistFaillAndConflicToAgvDetermied ? Agv.NavigationState.currentConflicToAGV :
+                                                                                                                                    shorest?.conflicVehicles.FirstOrDefault();
                                                 Agv.NavigationState.currentConflicToAGV = Agv.NavigationState.currentConflicToAGV ?? OtherAGV.FirstOrDefault(v => v.NavigationState.currentConflicToAGV?.Name == Agv.Name);
                                                 bool _isNoConflicToAGV = Agv.NavigationState.currentConflicToAGV == null;
                                                 if (_isNoConflicToAGV)
