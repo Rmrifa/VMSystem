@@ -14,6 +14,7 @@ using Newtonsoft.Json;
 using NLog;
 using System.Collections.Concurrent;
 using System.Data;
+using System.Threading.Tasks;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch;
 using VMSystem.AGV.TaskDispatch.OrderHandler;
@@ -45,12 +46,13 @@ namespace VMSystem.TrafficControl
             SystemModes.OnRunModeON += HandleRunModeOn;
             TaskBase.BeforeMoveToNextGoalTaskDispatch += ProcessTaskRequest;
             TaskBase.OnPathConflicForSoloveRequest += HandleOnPathConflicForSoloveRequest;
-            OrderHandlerBase.OnBufferOrderStarted += OrderHandlerBase_OnBufferOrderStarted;
+            MoveTaskDynamicPathPlanV3.OnRequestVehicleLeaveWorkStationRequest += HandleOnRequestVehicleLeaveWorkStationRequest;
             LoadUnloadTask.OnReleaseEntryPointRequesting += LoadUnloadTask_OnReleaseEntryPointRequesting;
             LoadAtDestineTask.OnAGVDownBeforeEnteryToWorkstation += LoadAtDestineTask_OnAGVDownBeforeEnteryToWorkstation;
             //TaskBase.BeforeMoveToNextGoalTaskDispatch += HandleAgvGoToNextGoalTaskSend;
             logger.Debug("TrafficControlCenter Initialized");
         }
+
 
         private static void LoadAtDestineTask_OnAGVDownBeforeEnteryToWorkstation(object? sender, (IAGV agv, List<int> alarmCodes) e)
         {
@@ -299,14 +301,14 @@ namespace VMSystem.TrafficControl
                     args.WaitSignal.Reset();
                     args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;
                     args.Message = _waitMessage;
-                    await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
+                    //await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
                 }
                 else
                 {
                     await Task.Delay(200);
                     if (!StaMap.RegistPoint(_RaiseReqAGV.Name, entryPointOfWorkStation, out string _erMsg))
                     {
-                        await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
+                        //await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
                         NotifyServiceHelper.WARNING($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}尚不允許!:{_erMsg}");
                         _isNeedWait = true;
                         args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;
@@ -561,6 +563,52 @@ namespace VMSystem.TrafficControl
                     return -1;
             }
 
+        }
+        private static void HandleOnRequestVehicleLeaveWorkStationRequest(MoveTaskDynamicPathPlanV3.RequestVehicleLeaveWorkStationArgs args)
+        {
+
+            if (args.toAvoidVehicle == null)
+                return;
+
+            if (args.toAvoidVehicle.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING &&
+                args.toAvoidVehicle.CurrentRunningTask().Stage != VehicleMovementStage.WorkingAtChargeStation)
+            {
+                return;
+            }
+            AvoidVehicleSolver _avoidVehicleSolver = new AvoidVehicleFromWorkStationSolverForV3(args.toAvoidVehicle, args.raisedReqestVehicle, ACTION_TYPE.Park, AGVDbContext);
+            ALARMS alarmReturn = _avoidVehicleSolver.Solve(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token).GetAwaiter().GetResult();
+            if (alarmReturn == ALARMS.TrafficDriveVehicleAwaybutVehicleNotOnline)
+            {
+                Task.WaitAll(RetryProcess());
+            }
+            args.alarmCode = alarmReturn;
+            args.isCreateAvoidTaskDone = alarmReturn == ALARMS.TrafficDriveVehicleAwaybutVehicleStatusNotIdle || alarmReturn == ALARMS.NONE;
+
+
+            async Task<ALARMS> RetryProcess()
+            {
+                int retryCnt = 0;
+                while (alarmReturn != ALARMS.NONE)
+                {
+                    logger.Warn($"{args.raisedReqestVehicle.Name}要求{args.toAvoidVehicle.Name}退離工作站但該車未上線, 嘗試請求 {args.toAvoidVehicle.Name}上線...");
+                    (bool succsss, int resultCode) = args.toAvoidVehicle.AGVOnlineFromAGVS(out string message);
+
+                    if (!succsss)
+                        logger.Warn($"嘗試請求 {args.toAvoidVehicle.Name}上線失敗{message}(result code:{resultCode})");
+
+                    alarmReturn = _avoidVehicleSolver.Solve(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token).GetAwaiter().GetResult();
+                    if (alarmReturn != ALARMS.NONE)
+                    {
+                        await Task.Delay(1000);
+                        retryCnt++;
+                        if (retryCnt >= 5)
+                            return alarmReturn;
+                    }
+                    else
+                        break;
+                }
+                return alarmReturn;
+            }
         }
     }
 }

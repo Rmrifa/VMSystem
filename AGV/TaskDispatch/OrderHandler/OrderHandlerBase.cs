@@ -118,34 +118,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     OrderData.isVehicleAssignedChanged = false;
                     await ModifyOrder(OrderData);
                 }
-                //TODO 如果取放貨的起終點為 buffer 類，需將其趕至可停車點停車
-                (bool isSourceBuffer, bool isDestineBuffer) = IsWorkStationContainBuffer(out MapPoint sourcePt, out MapPoint destinePt);
-
-                if (isSourceBuffer || isDestineBuffer)
-                {
-                    _WaitOtherVehicleLeaveFromPortCancelTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(Debugger.IsAttached ? 10 : 300));
-                    BufferOrderState state = new()
-                    {
-                        orderBase = this,
-                        bufferFrom = isSourceBuffer ? sourcePt : null,
-                        bufferTo = isDestineBuffer ? destinePt : null,
-                        cancellationToken = _WaitOtherVehicleLeaveFromPortCancelTokenSource.Token
-                    };
-
-                    await SetOrderProgress(VehicleMovementStage.WaitingOtherVehicleLeaveAwayPort);
-                    OnBufferOrderStarted?.Invoke(this, state);
-                    if (state.returnCode != ALARMS.NONE)
-                    {
-                        ALARMS alarmCode = _UserAortOrderFlag ? ALARMS.TrafficDriveVehicleAwayTaskCanceledByManualWhenWaitingVehicleLeave : state.returnCode;
-                        _SetOrderAsFaiiureState(state.message, alarmCode);
-                        //因為根本沒有開始訂單要直接上報TransferCompleted,
-                        this.transportCommand.ResultCode = 1;
-                        if (this.OrderAction == ACTION_TYPE.Carry)
-                            MCSCIMService.TransferCompletedReport(this.transportCommand);
-                        _SetOrderAsFaiiureState("", alarmCode);
-                        return;
-                    }
-                }
                 await SyncTrafficStateFromAGVSystem();
                 double beginMileageOfVehicle = Agv.states.Odometry;
                 _SetOrderAsRunningState();
@@ -241,7 +213,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     trajectoryRecorder.Stop();
 
                     Task.Delay(1000).ContinueWith(async t => await MCSCIMService.VehicleUnassignedReport(Agv.AgvIDStr, OrderData.TaskName));
-                    await ResetVehicleRegistedPoints();
                     Agv.taskDispatchModule.OrderHandler.RunningTask = new MoveToDestineTask();
                     ActionsWhenOrderCancle();
                     //Agv.taskDispatchModule.AsyncTaskQueueFromDatabase();
@@ -250,6 +221,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     Agv.OnMapPointChanged -= HandleAGVMapPointChanged;
                     OrderData.TagsTracking = string.Join("-", TagsTracking);
                     ModifyOrder(OrderData);
+                    await ResetVehicleRegistedPoints();
                     DisposeActionOfCompleteTasks();
                 }
 
@@ -322,12 +294,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
         protected virtual async Task ResetVehicleRegistedPoints()
         {
-            //bool isAGVDownAtRackPort = Agv.main_state == MAIN_STATUS.DOWN && Agv.IsVehicleAtBuffer();
-            //if (isAGVDownAtRackPort)
-            //{
-            //    StaMap.RegistPoint(Agv.Name, Agv.currentMapPoint.TargetNormalPoints(), out string mesg);
-            //    return;
-            //}
             await UnRegistPoints();
             Agv.NavigationState.StateReset(this.OrderAction == ACTION_TYPE.Charge || OrderAction == ACTION_TYPE.Park ? VehicleNavigationState.WORKSTATION_MOVE_STATE.FORWARDING : VehicleNavigationState.WORKSTATION_MOVE_STATE.BACKWARDING);
             Agv.NavigationState.ResetNavigationPoints();
@@ -650,7 +616,10 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         {
             if (Agv == null)
                 return;
-            while (!await StaMap.UnRegistPointsOfAGVRegisted(this.Agv))
+            bool isChargeOrParkOrder = OrderData.Action == ACTION_TYPE.Charge || OrderData.Action == ACTION_TYPE.Park;
+            bool isOrderFinishNormal = OrderData.State == TASK_RUN_STATUS.ACTION_FINISH;
+            bool unregistSubRegistedPt = isChargeOrParkOrder && isOrderFinishNormal;
+            while (!await StaMap.UnRegistPointsOfAGVRegisted(this.Agv, unregistSubRegistedPt))
             {
                 await Task.Delay(200);
             }

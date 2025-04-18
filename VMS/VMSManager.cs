@@ -347,8 +347,23 @@ namespace VMSystem.VMS
             {
                 agv.AgvSimulation.runningSTatus.Last_Visited_Node = localizationVM.currentID;
                 var _mapPoint = StaMap.GetPointByTagNumber(localizationVM.currentID);
-                agv.AgvSimulation.runningSTatus.Coordination.X = _mapPoint.X;
-                agv.AgvSimulation.runningSTatus.Coordination.Y = _mapPoint.Y;
+
+                double _x = 0;
+                double _y = 0;
+
+                if (localizationVM.locateWith == "tag")
+                {
+                    _x = _mapPoint.X;
+                    _y = _mapPoint.Y;
+                }
+                else
+                {
+                    _x = localizationVM.x;
+                    _y = localizationVM.y;
+                }
+
+                agv.AgvSimulation.runningSTatus.Coordination.X = _x;
+                agv.AgvSimulation.runningSTatus.Coordination.Y = _y;
                 agv.AgvSimulation.runningSTatus.Coordination.Theta = localizationVM.theata;
                 StaMap.RegistPoint(agv.Name, _mapPoint, out _);
 

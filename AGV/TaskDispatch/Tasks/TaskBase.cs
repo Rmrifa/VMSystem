@@ -39,7 +39,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         public delegate clsLeaveFromWorkStationConfirmEventArg BeforeLeaveFromWorkStationDelegate(clsLeaveFromWorkStationConfirmEventArg args);
         public static BeforeLeaveFromWorkStationDelegate BeforeLeaveFromWorkStation;
-
         public static event EventHandler<PathConflicRequest> OnPathConflicForSoloveRequest;
 
         public event EventHandler OnTaskDone;

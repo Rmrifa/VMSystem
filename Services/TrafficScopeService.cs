@@ -1,5 +1,6 @@
 ﻿
 using AGVSystemCommonNet6.DATABASE;
+using AGVSystemCommonNet6.Utilis;
 using Microsoft.AspNetCore.SignalR;
 using System.Collections.Concurrent;
 
@@ -9,6 +10,7 @@ namespace VMSystem.Services
     {
         private AGVSDbContext dbContext;
         private IHubContext<FrontEndDataHub>? fronentHub;
+        private Debouncer debouncer = new Debouncer();
         public TrafficScopeService(IServiceScopeFactory factory, IHubContext<FrontEndDataHub> fronentHub)
         {
             dbContext = factory.CreateScope().ServiceProvider.GetRequiredService<AGVSDbContext>();
@@ -19,18 +21,22 @@ namespace VMSystem.Services
 
         private void HandleMapRegistStateChanged(object? sender, ConcurrentDictionary<int, AGVSystemCommonNet6.MAP.clsPointRegistInfo> e)
         {
+
             if (fronentHub == null)
                 return;
-            Task.Factory.StartNew(async () =>
+            debouncer.Debounce(async () =>
             {
-                try
-                {
-                    await fronentHub.Clients.All.SendAsync("MapRegistState", e);
-                }
-                catch (Exception ex)
-                {
-                }
-            });
+                await Task.Factory.StartNew(async () =>
+                 {
+                     try
+                     {
+                         await fronentHub.Clients.All.SendAsync("MapRegistState", e);
+                     }
+                     catch (Exception ex)
+                     {
+                     }
+                 });
+            }, 50);
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)

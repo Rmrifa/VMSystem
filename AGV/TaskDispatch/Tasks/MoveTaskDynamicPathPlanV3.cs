@@ -17,11 +17,25 @@ using System.Linq;
 using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.GPMRosMessageNet.Messages;
 using AGVSystemCommonNet6;
+using AGVSystemCommonNet6.Alarm;
+using AGVSystemCommonNet6.Notify;
+using AGVSystemCommonNet6.Microservices.AGVS;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
     public class MoveTaskDynamicPathPlanV3 : MoveTaskDynamicPathPlanV2
     {
+        public static ReguestVehicleLeaveWorkStationDelegate OnRequestVehicleLeaveWorkStationRequest;
+        public class RequestVehicleLeaveWorkStationArgs
+        {
+            public IAGV raisedReqestVehicle { get; set; }
+            public IAGV toAvoidVehicle { get; set; }
+            public bool isCreateAvoidTaskDone { get; set; }
+            public ALARMS alarmCode { get; set; } = ALARMS.NONE;
+        }
+
+        public delegate void ReguestVehicleLeaveWorkStationDelegate(RequestVehicleLeaveWorkStationArgs args);
+
         Map? mapUse;
         MapPoint nextWaitingRegionPassablePoint;
         bool featurePtDisabledFlag = false;
@@ -78,6 +92,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 double forwardAngleWhenSpinAtCurrnetPoint = 0;
                 List<MapPoint> spinTraj = new List<MapPoint>();
                 bool rotationForwardToNextPtWhenPathConflc = TrafficControlCenter.TrafficControlParameters.Navigation.RotationForwardToNextPtWhenPathConflc;
+                bool isWorkStationVehicleNeedLeaveAwayRequestRaised = false;
                 while (true)
                 {
 
@@ -90,15 +105,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             break;
                         case NAVIGATION_STATE.GetPath:
                             getTrafficNavigationPrority = await WaitTrafficLock();
+                            if (!getTrafficNavigationPrority)
+                                continue;
                             featurePtDisabledFlag = false;
                             waitRegionEnterableTimer.Reset();
                             await Task.Delay(100);
-                            //DispatchCenter.GOAL_SELECT_METHOD goalSelectMethod = subStage != Stage ? DispatchCenter.GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY :
-                            //                                                                                                                     DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL;
                             if (subStage == Stage && tempDestine.TagNumber != finalMapPoint.TagNumber)
                                 tempDestine = finalMapPoint;
                             try
                             {
+                                #region 路徑取得
+
                                 bool _isWaitingForLoadUnloadingVehicle = Agv.NavigationState.currentConflicToAGV != null && IsWaitingForLoadUnloadingVehicle(Agv.NavigationState.currentConflicToAGV);
                                 bool _isWaitingForNotMovableVehicle = Agv.NavigationState.currentConflicToAGV?.online_state == clsEnums.ONLINE_STATE.OFFLINE ||
                                                                    Agv.NavigationState.currentConflicToAGV?.main_state == clsEnums.MAIN_STATUS.DOWN;
@@ -114,13 +131,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
                                 await RestoreClosedPathes("Restore Map Use After ");
 
-                                var pathChise = _isWaitingForLoadUnloadingVehicle ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong, _isWaitingForNotMovableVehicle);
+                                var pathChise = _isWaitingForLoadUnloadingVehicle || isWorkStationVehicleNeedLeaveAwayRequestRaised ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong, _isWaitingForNotMovableVehicle);
                                 currentPathChioseType = pathChise;
                                 if (pathChise == PATH_CHIOSE.SHOREST_PATH)
                                 {
                                     if (shorest == null)
                                         continue;
-
                                     currentPathPlanResultWrapper = shorest;
                                     dispatchCenterReturnPath = isHighProrityOrder && !shorest.conflicPoints.Any() ? shorest.path : shorest?.movablePath;
                                 }
@@ -129,9 +145,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     currentPathPlanResultWrapper = secondary;
                                     dispatchCenterReturnPath = secondary?.movablePath;
                                 }
-                                //dispatchCenterReturnPath = (await DispatchCenter.MoveToDestineDispatchRequest(Agv, searchStartPt, tempDestine, OrderData, Stage,
-                                //                       DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, isNavigationLostTimeout));
 
+                                #endregion
                                 bool _isReturnDestineIsSearchStartPt = dispatchCenterReturnPath != null && dispatchCenterReturnPath.Count() == 1 &&
                                                                        dispatchCenterReturnPath.Last().TagNumber == searchStartPt.TagNumber;
 
@@ -139,16 +154,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point && _isAGVCurrentPtIsDestine)
                                 {
-                                    ReleaseTrafficLock(ref getTrafficNavigationPrority);
+                                    //ReleaseTrafficLock(ref getTrafficNavigationPrority);
                                     CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveRegionWaitingPoint;
                                     break;
                                 }
 
                                 if (dispatchCenterReturnPath == null || (!_isAGVCurrentPtIsDestine && _isReturnDestineIsSearchStartPt))
                                 {
-                                    ReleaseTrafficLock(ref getTrafficNavigationPrority);
-
-
+                                    //ReleaseTrafficLock(ref getTrafficNavigationPrority);
                                     if (_isReturnDestineIsSearchStartPt)
                                     {
                                         List<MapPoint> _path = currentPathPlanResultWrapper.path.ToList();
@@ -187,6 +200,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     if (Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
                                     {
                                         bool forwardToNextPt = rotationForwardToNextPtWhenPathConflc &&
+                                                                Agv.currentMapPoint.SpinMode != 1 &&
                                                                 currentPathPlanResultWrapper != null &&
                                                                 currentPathPlanResultWrapper.isRotateToForwardNextPtAllow(out forwardAngleWhenSpinAtCurrnetPoint) &&
                                                                 forwardAngleWhenSpinAtCurrnetPoint.IsParaellToAnyAxis();
@@ -201,7 +215,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                         Agv.NavigationState.ResetNavigationPoints();
 
-                                        if (noPathGetTimer.Elapsed.TotalSeconds > 3)
+                                        if (noPathGetTimer.Elapsed.TotalSeconds > 5)
                                         {
                                             searchStartPt = Agv.currentMapPoint;
                                             await RestoreClosedPathes("NO_Path_Get_Too_Long");
@@ -246,6 +260,42 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                                 else
                                 {
+                                    if (TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV conflicAGV))
+                                    {
+                                        #region 觸發事件嘗試請求該車輛離開
+                                        if (!isWorkStationVehicleNeedLeaveAwayRequestRaised)
+                                        {
+                                            isWorkStationVehicleNeedLeaveAwayRequestRaised = true;
+                                            var requestArgs = new RequestVehicleLeaveWorkStationArgs
+                                            {
+                                                raisedReqestVehicle = Agv,
+                                                toAvoidVehicle = conflicAGV,
+                                            };
+                                            OnRequestVehicleLeaveWorkStationRequest.Invoke(requestArgs);
+                                            if (requestArgs.alarmCode != ALARMS.NONE)
+                                            {
+                                                AGVSSerivces.TRAFFICS.DisableRackColumnTemptory(conflicAGV.currentMapPoint.TagNumber);
+                                                throw new VMSException(requestArgs.alarmCode);
+                                            }
+                                            else
+                                            {
+                                                NotifyServiceHelper.SUCCESS($"Raise {conflicAGV.Name} leave from workstation success");
+                                            }
+                                        }
+                                        #endregion
+
+                                        bool hasShortenNewPath = newPath.Any() && newPath.Count() < dispatchCenterReturnPath.Count();
+                                        if (hasShortenNewPath)
+                                        {
+                                            dispatchCenterReturnPath = newPath;
+                                        }
+                                        else
+                                        {
+                                            searchStartPt = await ReplanWork("");
+                                            await Task.Delay(1000);
+                                            CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                        }
+                                    }
                                     if (IsRotationOnEntryPointHasWhenWorkStationHasVehicle(dispatchCenterReturnPath, out MapRectangle firstForwardPathRect))
                                     {
                                         LogInfoAsync($"{Agv.Name} 需轉向但位於有車輛停放的工作站進入點，動態關閉路徑-{firstForwardPathRect.ToString()}", true);
@@ -270,8 +320,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             catch (NoPathForNavigatorException ex)
                             {
                                 await RestoreClosedPathes("NoPathForNavigatorException");
-                                ReleaseTrafficLock(ref getTrafficNavigationPrority);
-
                             }
                             catch (RotatingOnSpinForbidPtException ex)
                             {
@@ -279,19 +327,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 {
                                     await DynamicClosePath(item);
                                 }
-                                ReleaseTrafficLock(ref getTrafficNavigationPrority);
-
                             }
                             finally
                             {
-                                ReleaseTrafficLock(ref getTrafficNavigationPrority);
-
+                                NAVIGATION_STATE[] NoReleaseTrafficLockYetStates = new NAVIGATION_STATE[] { NAVIGATION_STATE.GoPassibleRegionWaitingPoint, NAVIGATION_STATE.DispatchTaskToVehicleProcess, NAVIGATION_STATE.SpinAtCurrnetPoint };
+                                if (!NoReleaseTrafficLockYetStates.Contains(CurrentNavigationState))
+                                    ReleaseTrafficLock(ref getTrafficNavigationPrority);
                             }
 
                             break;
                         case NAVIGATION_STATE.SpinAtCurrnetPoint:
-                            getTrafficNavigationPrority = await WaitTrafficLock();
-                            // 
                             try
                             {
                                 var traj = PathFinder.GetTrajectory(spinTraj);
@@ -306,21 +351,21 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 if (result.ReturnCode == 0)
                                 {
                                     await WaitAGVNotRunning("等待原地旋轉面向下一點位完成..");
-                                    searchStartPt = await ReplanWork("等待原地旋轉面向下一點位完成..");
+                                    searchStartPt = await ReplanWork("等待原地旋轉面向下一點位完成..", unRegistPtIncluedSubRegistedPt: true);
                                     tempDestine = finalMapPoint;
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                     break;
                                 }
                                 else
                                 {
-                                    searchStartPt = await ReplanWork("原地旋轉前 ReplanWork");
+                                    searchStartPt = await ReplanWork("原地旋轉前 ReplanWork", unRegistPtIncluedSubRegistedPt: true);
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                     break;
                                 }
                             }
                             catch (Exception)
                             {
-                                searchStartPt = await ReplanWork("原地旋轉前 ReplanWork");
+                                searchStartPt = await ReplanWork("原地旋轉前 ReplanWork", unRegistPtIncluedSubRegistedPt: true);
                                 tempDestine = finalMapPoint;
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                 break;
@@ -340,7 +385,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 break;
                             }
 
-                            searchStartPt = await ReplanWork("Avoid..");
+                            searchStartPt = await ReplanWork("Avoid..", unRegistPtIncluedSubRegistedPt: true);
                             subStage = VehicleMovementStage.AvoidPath;
                             tempDestine = Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine;
                             CurrentNavigationState = NAVIGATION_STATE.GetPath;
@@ -358,13 +403,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 if (conofirmed)
                                 {
                                     nextWaitingRegionPassablePoint = _nextWaitingRegionPassablePoint;
-                                    ReleaseTrafficLock(ref getTrafficNavigationPrority);
                                     tempDestine = nextWaitingRegionPassablePoint;
                                     subStage = VehicleMovementStage.Traveling_To_Region_Wait_Point;
                                     Agv.NavigationState.RegionControlState.NextToGoRegion = nextRegion;
                                     searchStartPt = await ReplanWork("前往區域等待點");
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
-
+                                    ReleaseTrafficLock(ref getTrafficNavigationPrority);
                                 }
                                 else
                                 {
@@ -388,6 +432,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                     break;
                                 }
+
+
+
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
                                 Agv.NavigationState.IsWaitingConflicSolve = false;
                                 await RestoreClosedPathes("DispatchTaskToVehicleProcess");
@@ -456,6 +503,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                 break;
                             }
+                            catch (VMSException ex)
+                            {
+                                throw;
+                            }
                             catch (Exception ex)
                             {
                                 searchStartPt = await ReplanWork(ex.Message);
@@ -511,7 +562,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             {
                                 waitReachAvoidPtTimer.Reset();
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
-                                searchStartPt = await ReplanWork("Arrive Avoid Pt and replan to final goal");
+                                searchStartPt = await ReplanWork("Arrive Avoid Pt and replan to final goal", unRegistPtIncluedSubRegistedPt: true);
                                 await Task.Delay(1000);
                                 subStage = Stage;
                                 tempDestine = finalMapPoint;
@@ -604,11 +655,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
 
 
-                async Task<MapPoint> ReplanWork(string message)
+                async Task<MapPoint> ReplanWork(string message, bool cycleStopCommandSend = true, bool unRegistPtIncluedSubRegistedPt = false)
                 {
                     await CycleStopRequestAsync(message);
                     await WaitAGVNotRunning();
-                    await StaMap.UnRegistPointsOfAGVRegisted(Agv);
+                    await StaMap.UnRegistPointsOfAGVRegisted(Agv, unRegistPtIncluedSubRegistedPt);
                     Agv.NavigationState.ResetNavigationPoints();
                     _previsousTrajectorySendToAGV.Clear();
                     return Agv.currentMapPoint;
@@ -629,6 +680,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             finally
             {
+                await WaitAGVNotRunning();
                 StaMap.OnDefaultMapChanged -= PathFinder_OnDefaultMapChanged;
                 mapUse = null;
                 Agv.NavigationState.StateReset();
@@ -643,6 +695,79 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse.Note = mapNote;
             }
             //return base.StartNavigation(_finalMapPoint);
+        }
+
+        private bool TryReplanTrajectoyByWorkStationOccupiedStateCheck(IEnumerable<MapPoint> dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV conflicAGV)
+        {
+            MapPoint predictPt = GetPredictPt();
+            newPath = dispatchCenterReturnPath.ToList();
+            bool _isDestineOccupied = IsDestineOccupied(out IAGV? occupiedAGV);
+            conflicAGV = occupiedAGV;
+            if (!_isDestineOccupied)
+                return false;
+
+            MapRectangle spinRegion = GetSpinRegionToPredict();
+
+            Agv.NavigationState.UpdateNavigationPointsForPathCalculation(dispatchCenterReturnPath);
+            MapRectangle? conflicRegion = Agv.NavigationState.NextPathOccupyRegionsForPathCalculation.FirstOrDefault(v => v.IsIntersectionTo(spinRegion));
+
+            if (conflicRegion != null)
+            {
+                List<int> conflcTags = new List<int>() { conflicRegion.StartPoint.TagNumber, conflicRegion.EndPoint.TagNumber };
+                int indexOfCanStop = newPath.Where(pt => pt.TagNumber != conflicRegion.StartPoint.TagNumber && pt.TagNumber != conflicRegion.EndPoint.TagNumber && pt.TagNumber != spinRegion.StartPoint.TagNumber)
+                                            .ToList()
+                                            .FindLastIndex(pt => !pt.IsVirtualPoint && pt.TagNumber != conflicRegion.StartPoint.TagNumber);
+                newPath = newPath.Take(indexOfCanStop + 1).ToList();
+                return true;
+            }
+            else
+                return false;
+
+            #region local methods
+
+            bool IsDestineOccupied(out IAGV? _occupiedAGV)
+            {
+                _occupiedAGV = OtherAGV.FirstOrDefault(v => v.currentMapPoint.TagNumber == predictPt.TagNumber || IsVehicleGoingToDestine(v));
+                return _occupiedAGV != null;
+            }
+
+            MapRectangle GetSpinRegionToPredict()
+            {
+                if (predictPt.StationType == MapPoint.STATION_TYPE.Normal)
+                {
+                    return Tools.CreateSquare(predictPt, occupiedAGV.NavigationState.lengthWithExpand);
+                }
+                else
+                {
+                    MapPoint entryPoint = predictPt.TargetNormalPoints().First();
+                    return Tools.CreateSquare(entryPoint, occupiedAGV.NavigationState.lengthWithExpand);
+                }
+            }
+            MapPoint GetPredictPt()
+            {
+                bool isNormalMoveOrder = this.OrderData.Action == ACTION_TYPE.None;
+                if (isNormalMoveOrder)
+                    return finalMapPoint;
+                else
+                {
+                    if (this.Stage == VehicleMovementStage.Traveling_To_Source)
+                        return this.OrderData.From_Station_Tag.GetMapPoint();
+                    else
+                        return this.OrderData.To_Station_Tag.GetMapPoint();
+                }
+            }
+            bool IsVehicleGoingToDestine(IAGV v)
+            {
+                bool isExecutingOrder = v.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
+                if (!isExecutingOrder || v.main_state == clsEnums.MAIN_STATUS.DOWN || v.online_state == clsEnums.ONLINE_STATE.OFFLINE)
+                    return false;
+                TaskBase? currentTask = v.CurrentRunningTask();
+                if (currentTask == null)
+                    return false;
+                return (currentTask?.Stage == VehicleMovementStage.WorkingAtDestination || currentTask.Stage == VehicleMovementStage.WorkingAtSource) && currentTask.DestineTag == predictPt.TagNumber;
+            }
+            #endregion
+
         }
 
 
@@ -703,7 +828,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             TaskBase? conflicVehicleCurrentTask = currentConflicToAGV.CurrentRunningTask();
             if (conflicVehicleCurrentTask == null)
                 return false;
-            return conflicVehicleCurrentTask.Stage == VehicleMovementStage.WorkingAtSource || conflicVehicleCurrentTask.Stage == VehicleMovementStage.WorkingAtDestination;
+            var loadUnloadingStages = new List<VehicleMovementStage>() {
+                VehicleMovementStage.WorkingAtSource,
+                VehicleMovementStage.WorkingAtDestination,
+                VehicleMovementStage.ParkAtWorkStation,
+                VehicleMovementStage.WorkingAtChargeStation
+                };
+            return loadUnloadingStages.Contains(conflicVehicleCurrentTask.Stage);
         }
 
         private void StaMap_OnPointsDisabled(object? sender, List<MapPoint> disabledPtList)
