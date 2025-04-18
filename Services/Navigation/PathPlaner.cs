@@ -164,7 +164,9 @@ namespace VMSystem.Services.Navigation
                             conflicPathRegion.Add(pathRegion);
                         }
                     }
+
                 }
+
                 PathPlanResultWrapper resultWrapper = new PathPlanResultWrapper();
 
                 resultWrapper.path = pathInfo.stations;
@@ -181,16 +183,18 @@ namespace VMSystem.Services.Navigation
             }
         }
 
-        private MapCircleArea GetRotationGeomtryOfAgvAtSpeficPt(IAGV owner, MapPoint point)
+        private static MapCircleArea GetRotationGeomtryOfAgvAtSpeficPt(IAGV owner, MapPoint point)
         {
             return Tools.CreateCircleArea(ref owner, point);
             //return Tools.CreateSquare(point, owner.NavigationState.rotationSquareSideLen);
         }
 
 
-        private MapRectangle GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(IAGV owner, MapPoint point)
+        public static MapRectangle GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(IAGV owner, MapPoint point, bool useExpandSize = true)
         {
-            return Tools.CreateRectangle(point.X, point.Y, owner.states.Coordination.Theta, owner.NavigationState.widthWithExpand, owner.NavigationState.lengthWithExpand);
+            double width = useExpandSize ? owner.NavigationState.widthWithExpand : owner.NavigationState.vehicleWidth;
+            double length = useExpandSize ? owner.NavigationState.lengthWithExpand : owner.NavigationState.vehicleLength;
+            return Tools.CreateRectangle(point.X, point.Y, owner.states.Coordination.Theta, width, length);
         }
 
         private bool isRotationConclifTo(IAGV checkRotationAgv, IAGV refAgv)

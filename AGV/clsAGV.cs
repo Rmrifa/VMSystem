@@ -655,18 +655,35 @@ namespace VMSystem.AGV
         {
             get
             {
-                double _weight = 1;
+                //VehicleMovementStage.woatso
+                VehicleMovementStage[] lowMoveWeightStatges = new[] { VehicleMovementStage.WorkingAtChargeStation,
+                                                                      VehicleMovementStage.WorkingAtDestination,
+                                                                      VehicleMovementStage.WorkingAtSource,
+                                                                      VehicleMovementStage.ParkAtWorkStation,
+                                                                      VehicleMovementStage.LeaveFrom_WorkStation,
+                                                                      VehicleMovementStage.LeaveFrom_ChargeStation
+                };
 
+
+                double _weight = 1;
                 bool isNotOnlineOrDown = main_state == MAIN_STATUS.DOWN || online_state == ONLINE_STATE.OFFLINE;
                 bool isExecutingOrder = this.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
 
-                bool isNotOnMainPath = currentMapPoint.StationType != STATION_TYPE.Normal;
-                bool isWaitingForEnterPassRegion = NavigationState.RegionControlState.IsWaitingForEntryRegion;
-                if (!isExecutingOrder || isNotOnlineOrDown || isNotOnMainPath || isWaitingForEnterPassRegion)
+                if (!isExecutingOrder || isNotOnlineOrDown)
                     return 0;
 
                 ACTION_TYPE orderAction = this.taskDispatchModule.OrderHandler.OrderAction;
                 bool isHighProrityOrder = this.taskDispatchModule.OrderHandler.OrderData.IsHighestPriorityTask;
+
+                VehicleMovementStage currentTaskStage = this.CurrentRunningTask().Stage;
+                bool isWaitingForEnterPassRegion = NavigationState.RegionControlState.IsWaitingForEntryRegion;
+                if (isWaitingForEnterPassRegion)
+                    return 1;
+                if (!isHighProrityOrder && lowMoveWeightStatges.Contains(currentTaskStage))
+                {
+                    return 1;
+                }
+
                 var orderStartTime = this.taskDispatchModule.OrderHandler.OrderData.StartTime;
                 if (orderAction == ACTION_TYPE.Carry)
                 {
