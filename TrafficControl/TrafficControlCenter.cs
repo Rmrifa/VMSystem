@@ -502,7 +502,10 @@ namespace VMSystem.TrafficControl
                 releasePtRequest.Message = "超級訂單[取放貨]時不允許解除進入點註冊!";
                 return;
             }
-            releasePtRequest.Accept = true;
+            else
+            {
+                releasePtRequest.Accept = true;
+            }
 
             //車輛任務是否為鄰近Port
             bool _IsGoToNearPortOfCurrentRack(IAGV _agv)
