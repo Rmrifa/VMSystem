@@ -250,20 +250,23 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     OnReleaseEntryPointRequesting?.Invoke(this, request);
                     if (request.Accept)
                     {
-                        //僅移除沒有被設置於當前設備點為註冊點的 tag
+                        List<int> cannnotUnregistTags = new List<int>();
                         var registedPointsOfCurrentWorkstationPt = Agv.currentMapPoint.GetRegistPoints().ToList();
-                        var regitedPointsOfEntryPoint = Agv.currentMapPoint.TargetNormalPoints().SelectMany(pt => pt.GetRegistPoints());
+                        var entryPoints = Agv.currentMapPoint.TargetNormalPoints();
+                        bool isEntryPtRegistedByWorkStationPt = entryPoints.Any(pt => registedPointsOfCurrentWorkstationPt.Any(_pt => _pt.TagNumber == pt.TagNumber));
+                        if (isEntryPtRegistedByWorkStationPt)
+                        {
+                            cannnotUnregistTags.AddRange(entryPoints.GetTagCollection());
+                            //進入點的註冊點們
+                            cannnotUnregistTags.AddRange(entryPoints.SelectMany(pt => pt.GetRegistPoints().GetTagCollection()));
+                        }
 
-                        registedPointsOfCurrentWorkstationPt.Add(Agv.currentMapPoint);
-                        registedPointsOfCurrentWorkstationPt.AddRange(regitedPointsOfEntryPoint);
+                        //先取出AGV當前所有註冊點(除了目前位置)
 
-
-                        var cannotUnregistedTags = registedPointsOfCurrentWorkstationPt.GetTagCollection().ToList();
-                        var toUnregistedPoints = Agv.GetRegistedPoints().Where(point => !cannotUnregistedTags.Contains(point.TagNumber));
-
-                        await StaMap.UnRegistPoints(Agv.Name, toUnregistedPoints.GetTagCollection().ToList(), false, false);
-                        //(bool confirmed, string errMsg) = await StaMap.UnRegistPoint(Agv.Name, EntryPoint.TagNumber);
-                        _log = $"AGV {Agv.Name} 解除註冊=> {string.Join(",", toUnregistedPoints.Select(pt => pt.Graph.Display))}";
+                        var allRegistedPtList = StaMap.GetAllRegistedPointsByName(Agv.Name).SkipWhile(p => p.TagNumber == Agv.currentMapPoint.TagNumber).ToList();
+                        var toUnRegistTagList = allRegistedPtList.Where(pt => !cannnotUnregistTags.Contains(pt.TagNumber)).ToList();
+                        await StaMap.UnRegistPoints(Agv.Name, toUnRegistTagList);
+                        _log = $"AGV {Agv.Name} 解除註冊=> {string.Join(",", toUnRegistTagList.Select(pt => pt.Graph.Display))}";
                         LogInfoAsync(_log, true);
                         Agv.NavigationState.ResetNavigationPoints();
                     }
@@ -287,27 +290,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
                 void RegistPointOfEntryPointNear()
                 {
-                    string[] splitedIndexStr = EntryPoint.InvolvePoint.Split(",");
-                    if (splitedIndexStr.Length > 0)
+                    var toRegistPtList = EntryPoint.GetRegistPoints().ToList();
+                    string registedTagStr = string.Join(",", toRegistPtList.GetTagCollection().ToList());
+                    if (!StaMap.RegistPoint(Agv.Name, toRegistPtList, out string msg, out MapPoint failPt))
                     {
-                        List<int> unregistedInvolvePtTags = EntryPoint.RegistsPointIndexs.Select(_ptIndex => StaMap.GetPointByIndex(_ptIndex))
-                                                                                         .Where(pt => !StaMap.RegistDictionary.Keys.Contains(pt.TagNumber))
-                                                                                         .Select(unRegistedPt => unRegistedPt.TagNumber)
-                                                                                         .ToList();
-                        string _tagsStr = string.Join(",", unregistedInvolvePtTags);
-                        LogInfoAsync($"{Agv.Name} try regist tags-{unregistedInvolvePtTags} when reach port (Unlock entry point is forbidden case)");
-
-                        bool registedAllSuccess = StaMap.RegistPoint(Agv.Name, unregistedInvolvePtTags, out string msg);
-                        if (registedAllSuccess)
-                        {
-                            string _log = $"Regist {_tagsStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case)";
-                            LogInfoAsync(_log, true);
-                        }
-                        else
-                        {
-                            string _log = $"Regist {_tagsStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case) FAIL :{msg}";
-                            LogInfoAsync(_log, true);
-                        }
+                        string _log = $"Regist {registedTagStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case)";
+                        LogInfoAsync(_log, true);
+                    }
+                    else
+                    {
+                        string _log = $"Regist {registedTagStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case) but some point regist  FAIL :{failPt.TagNumber}";
+                        LogInfoAsync(_log, true);
                     }
                 }
 

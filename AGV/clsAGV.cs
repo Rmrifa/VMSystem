@@ -489,8 +489,9 @@ namespace VMSystem.AGV
         public List<MapPoint> RegistedByConflicCheck { get; set; } = new List<MapPoint>();
 
         private List<MapPoint> noUnregistTempertoryPtList = new List<MapPoint>();
-
         public MapPoint previousMapPoint { get; private set; } = new MapPoint("", -1);
+
+        private HashSet<MapPoint> _unregistTempertoryPtQueue = new HashSet<MapPoint>();
 
         public MapPoint currentMapPoint
         {
@@ -517,21 +518,8 @@ namespace VMSystem.AGV
 
                         if (previousMapPoint != null)
                         {
-                            Task.Factory.StartNew(async () =>
-                            {
-                                try
-                                {
-                                    ////前一點若也是未來導航點為sub registed pt
-                                    //bool _isPreviousPtIsRegistedByFutureNavigationPoint = NavigationState.NextNavigtionPoints.Any(pt => pt.GetRegistPoints().Any(pt => pt.TagNumber == previousTag));
-                                    //if (_isPreviousPtIsRegistedByFutureNavigationPoint)
-                                    //    return;
-                                    await StaMap.UnRegistPoint(Name, previousTag);
-                                }
-                                catch (Exception ex)
-                                {
-                                    logger.Error(ex);
-                                }
-                            });
+                            UnRegistPointProcess(value.Clone(), previousMapPoint.Clone());
+
                         }
 
                         StaMap.RegistPoint(Name, value, out string Registerrmsg);
@@ -580,7 +568,42 @@ namespace VMSystem.AGV
         public AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[] AlarmCodes = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[0];
 
 
+        private async Task UnRegistPointProcess(MapPoint currentPt, MapPoint previusPt)
+        {  //新的點的註冊點
 
+            List<MapPoint> stillShouldBeRegitedcandidates = new List<MapPoint>();
+            List<MapPoint> registedByNewPoint = currentPt.GetRegistPoints();
+
+            stillShouldBeRegitedcandidates.AddRange(registedByNewPoint);
+            stillShouldBeRegitedcandidates.AddRange(NavigationState.NextNavigtionPoints.SelectMany(pt => pt.GetRegistPoints()).ToList());
+            try
+            {
+                bool isPreviousPtRegistedStill = stillShouldBeRegitedcandidates.Any(pt => pt.TagNumber == previusPt.TagNumber);
+                if (isPreviousPtRegistedStill)
+                    _unregistTempertoryPtQueue.Add(previousMapPoint);
+                else
+                {
+                    await StaMap.UnRegistPoint(Name, previusPt.TagNumber);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex);
+            }
+            finally
+            {
+                var toRemovePts = _unregistTempertoryPtQueue.Where(pt => !stillShouldBeRegitedcandidates.Any(p => p.TagNumber == pt.TagNumber)).ToList();
+                foreach (var item in toRemovePts)
+                {
+                    _unregistTempertoryPtQueue.Remove(item);
+                    (bool success, string message) = await StaMap.UnRegistPoint(Name, item.TagNumber);
+                    if (!success)
+                    {
+
+                    }
+                }
+            }
+        }
         public HttpHelper AGVHttp { get; set; }
 
         private bool _IsTrafficTaskExecuting = false;
@@ -655,18 +678,35 @@ namespace VMSystem.AGV
         {
             get
             {
-                double _weight = 1;
+                //VehicleMovementStage.woatso
+                VehicleMovementStage[] lowMoveWeightStatges = new[] { VehicleMovementStage.WorkingAtChargeStation,
+                                                                      VehicleMovementStage.WorkingAtDestination,
+                                                                      VehicleMovementStage.WorkingAtSource,
+                                                                      VehicleMovementStage.ParkAtWorkStation,
+                                                                      VehicleMovementStage.LeaveFrom_WorkStation,
+                                                                      VehicleMovementStage.LeaveFrom_ChargeStation
+                };
 
+
+                double _weight = 1;
                 bool isNotOnlineOrDown = main_state == MAIN_STATUS.DOWN || online_state == ONLINE_STATE.OFFLINE;
                 bool isExecutingOrder = this.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
 
-                bool isNotOnMainPath = currentMapPoint.StationType != STATION_TYPE.Normal;
-                bool isWaitingForEnterPassRegion = NavigationState.RegionControlState.IsWaitingForEntryRegion;
-                if (!isExecutingOrder || isNotOnlineOrDown || isNotOnMainPath || isWaitingForEnterPassRegion)
+                if (!isExecutingOrder || isNotOnlineOrDown)
                     return 0;
 
                 ACTION_TYPE orderAction = this.taskDispatchModule.OrderHandler.OrderAction;
                 bool isHighProrityOrder = this.taskDispatchModule.OrderHandler.OrderData.IsHighestPriorityTask;
+
+                VehicleMovementStage currentTaskStage = this.CurrentRunningTask().Stage;
+                bool isWaitingForEnterPassRegion = NavigationState.RegionControlState.IsWaitingForEntryRegion;
+                if (isWaitingForEnterPassRegion)
+                    return 1;
+                if (!isHighProrityOrder && lowMoveWeightStatges.Contains(currentTaskStage))
+                {
+                    return 1;
+                }
+
                 var orderStartTime = this.taskDispatchModule.OrderHandler.OrderData.StartTime;
                 if (orderAction == ACTION_TYPE.Carry)
                 {

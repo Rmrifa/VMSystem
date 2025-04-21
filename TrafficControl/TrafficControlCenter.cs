@@ -292,12 +292,14 @@ namespace VMSystem.TrafficControl
 
                 if (_isNeedWait)
                 {
+                    List<IAGV> conflicVehicles = _result.ConflicToAGVList;
+
                     if ((DateTime.Now - _lastForbiddenNotifyMsgSendTime).TotalSeconds > 1)
                     {
                         NotifyServiceHelper.WARNING($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}尚不允許:{_waitMessage}");
+                        LogLeaveWorkStationNotAllowedInformation(_RaiseReqAGV, _result);
                         _lastForbiddenNotifyMsgSendTime = DateTime.Now;
                     }
-                    List<IAGV> conflicVehicles = _result.ConflicToAGVList;
                     args.WaitSignal.Reset();
                     args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;
                     args.Message = _waitMessage;
@@ -398,6 +400,27 @@ namespace VMSystem.TrafficControl
                 return IsDistanceFarwayEntryPoint && distanceToEntryPointOfCycleStopPt > 2.0;
             }
             #endregion
+        }
+
+        private static void LogLeaveWorkStationNotAllowedInformation(IAGV raiseReqAGV, clsConflicDetectResultWrapper result)
+        {
+
+            string conflicAgvsInfoString = string.Join(";", result.ConflicToAGVList.Select(conflicAgv =>
+             {
+
+                 string conflicAGVInfo = "";
+                 bool isRunningOrder = conflicAgv.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
+                 string currentLocation = conflicAgv.currentMapPoint.ToString();
+                 string mainStatus = conflicAgv.main_state.ToString();
+                 string onlineStatus = conflicAgv.online_state.ToString();
+                 string currentNavigationMesg = conflicAgv.CurrentRunningTask().TrafficWaitingState.Descrption;
+                 conflicAGVInfo = $"[{conflicAgv.Name}] 當前位置:{currentLocation},主狀態:{mainStatus},上線狀態:{onlineStatus}, 當前導航訊息:{(!isRunningOrder ? "(未在執行任務)" : currentNavigationMesg)}]";
+
+                 return conflicAGVInfo;
+             }));
+
+            //throw new NotImplementedException();
+            logger.Info($"{raiseReqAGV.Name}請求退出工作站({raiseReqAGV.currentMapPoint.ToString()}尚不允許,{result.Message},衝突車輛狀態=>{conflicAgvsInfoString}");
         }
 
         private static async Task UnLockRegistProcessWhenLeaveWorkStationReject(IAGV raiseReqAGV)
@@ -502,7 +525,10 @@ namespace VMSystem.TrafficControl
                 releasePtRequest.Message = "超級訂單[取放貨]時不允許解除進入點註冊!";
                 return;
             }
-            releasePtRequest.Accept = true;
+            else
+            {
+                releasePtRequest.Accept = true;
+            }
 
             //車輛任務是否為鄰近Port
             bool _IsGoToNearPortOfCurrentRack(IAGV _agv)
