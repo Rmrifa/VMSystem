@@ -161,7 +161,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     break;
                                 }
 
-                                if (dispatchCenterReturnPath == null || (!_isAGVCurrentPtIsDestine && _isReturnDestineIsSearchStartPt))
+                                if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
+                                {
+                                    Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
+                                    Agv.NavigationState.IsWaitingConflicSolve = false;
+                                    CurrentNavigationState = NAVIGATION_STATE.Avoid;
+                                    break;
+                                }
+                                if (lastPtRgistFail || dispatchCenterReturnPath == null || (!_isAGVCurrentPtIsDestine && _isReturnDestineIsSearchStartPt))
                                 {
                                     //ReleaseTrafficLock(ref getTrafficNavigationPrority);
                                     if (_isReturnDestineIsSearchStartPt)
@@ -191,13 +198,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         break;
                                     }
 
-                                    if (Agv.NavigationState.AvoidActionState.IsAvoidRaising)
-                                    {
-                                        Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
-                                        Agv.NavigationState.IsWaitingConflicSolve = false;
-                                        CurrentNavigationState = NAVIGATION_STATE.Avoid;
-                                        break;
-                                    }
                                     noPathGetTimer.Start();
                                     if (Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
                                     {
@@ -257,6 +257,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                                 else
                                                     UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] 找不到路徑可抵達{finalMapPoint.TagNumber}.");
                                             }
+                                            lastPtRgistFail = false;
                                             Agv.NavigationState.IsWaitingConflicSolve = true;
 
                                         }
@@ -385,6 +386,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         case NAVIGATION_STATE.Avoid:
                             noPathGetTimer.Reset();
                             Agv.NavigationState.IsWaitingConflicSolve = false;
+                            lastPtRgistFail = false;
 
                             if (Agv.NavigationState.AvoidActionState.AvoidPt?.TagNumber == Agv.currentMapPoint.TagNumber)
                             {
