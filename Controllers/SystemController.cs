@@ -1,5 +1,6 @@
 ﻿using AGVSystemCommonNet6.AGVDispatch.RunMode;
 using AGVSystemCommonNet6.Configuration;
+using AGVSystemCommonNet6.Sys.ProgramUpdates;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
@@ -65,6 +66,16 @@ namespace VMSystem.Controllers
         public async Task<IActionResult> AliveCheck()
         {
             return Ok();
+        }
+
+
+        [HttpPost("Update")]
+        [DisableRequestSizeLimit]
+        public async Task<IActionResult> Update()
+        {
+            ProgramUpdateService updateService = new ProgramUpdateService();
+            ProgramUpdateResult result = await updateService.HandleUpdateFileUploaded(Request.Form.Files);
+            return Ok(result);
         }
     }
 }
