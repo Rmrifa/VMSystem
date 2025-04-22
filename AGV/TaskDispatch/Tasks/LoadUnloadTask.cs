@@ -265,7 +265,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                         var allRegistedPtList = StaMap.GetAllRegistedPointsByName(Agv.Name).SkipWhile(p => p.TagNumber == Agv.currentMapPoint.TagNumber).ToList();
                         var toUnRegistTagList = allRegistedPtList.Where(pt => !cannnotUnregistTags.Contains(pt.TagNumber)).ToList();
-                        await StaMap.UnRegistPoints(Agv.Name, toUnRegistTagList);
+                        await StaMap.UnRegistPoints(Agv.Name, toUnRegistTagList, false);
                         _log = $"AGV {Agv.Name} 解除註冊=> {string.Join(",", toUnRegistTagList.Select(pt => pt.Graph.Display))}";
                         LogInfoAsync(_log, true);
                         Agv.NavigationState.ResetNavigationPoints();

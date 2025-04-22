@@ -485,9 +485,6 @@ namespace VMSystem.AGV
             }
         }
 
-        public List<MapPoint> noRegistedByConflicCheck { get; set; } = new List<MapPoint>();
-        public List<MapPoint> RegistedByConflicCheck { get; set; } = new List<MapPoint>();
-
         private List<MapPoint> noUnregistTempertoryPtList = new List<MapPoint>();
         public MapPoint previousMapPoint { get; private set; } = new MapPoint("", -1);
 
@@ -515,7 +512,6 @@ namespace VMSystem.AGV
                             previousMapPoint = value;
                             return;
                         }
-
                         if (previousMapPoint != null)
                         {
                             UnRegistPointProcess(value.Clone(), previousMapPoint.Clone());
@@ -525,27 +521,6 @@ namespace VMSystem.AGV
                         StaMap.RegistPoint(Name, value, out string Registerrmsg);
 
                         TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(new List<string>() { value.Graph.Display });
-
-
-                        if (noRegistedByConflicCheck.Any())
-                        {
-                            var _farPoints = noRegistedByConflicCheck.Where(pt => !pt.GetCircleArea(ref _thisAGV).IsIntersectionTo(currentCircleArea)).ToList();
-                            foreach (var item in _farPoints)
-                            {
-                                StaMap.UnRegistPoint(Name, item);
-                                noRegistedByConflicCheck.Remove(item);
-                            }
-                        }
-                        if (RegistedByConflicCheck.Any())
-                        {
-                            var _farPoints = RegistedByConflicCheck.Where(pt => !this.CurrentRunningTask().RealTimeOptimizePathSearchReuslt.Contains(pt))
-                                                                    .Where(pt => !pt.GetCircleArea(ref _thisAGV, 0.5).IsIntersectionTo(currentCircleArea)).ToList();
-                            foreach (var item in _farPoints)
-                            {
-                                StaMap.UnRegistPoint(Name, item);
-                                RegistedByConflicCheck.Remove(item);
-                            }
-                        }
 
                         previousMapPoint = value;
                         previousMapPoint.Direction = this.states.Coordination.Theta;
