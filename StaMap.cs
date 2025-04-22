@@ -311,7 +311,6 @@ namespace VMSystem
                 IAGV agv = VMSManager.GetAGVByName(Name);
                 if (agv == null && !IsBySystem)
                     return (false, "AGV Entity NULL");
-                var registedPointsByConflic = agv?.RegistedByConflicCheck;
                 var mapPoint = StaMap.GetPointByTagNumber(TagNumber);
                 if (IsBySystem)
                 {
@@ -402,11 +401,11 @@ namespace VMSystem
             return Map.Points.Values.Where(pt => pt.RegistInfo != null).Where(pt => pt.RegistInfo.RegisterAGVName == name).ToList();
         }
 
-        internal static async Task UnRegistPoints(string name, List<MapPoint> unRegistList)
+        internal static async Task UnRegistPoints(string name, List<MapPoint> unRegistList, bool includesSubRegistedPt = true)
         {
             foreach (var point in unRegistList)
             {
-                await UnRegistPoint(name, point);
+                await UnRegistPoint(name, point, UnRegistAddictionRegistPt: includesSubRegistedPt);
             }
         }
 

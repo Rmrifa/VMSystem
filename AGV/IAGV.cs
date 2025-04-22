@@ -56,8 +56,6 @@ namespace VMSystem.AGV
         (bool succsss, int resultCode) AGVOnlineFromAGVS(out string message);
         bool AGVOfflineFromAGVS(out string message);
 
-        List<MapPoint> noRegistedByConflicCheck { get; set; }
-        List<MapPoint> RegistedByConflicCheck { get; set; }
         MapPoint[] PlanningNavigationMapPoints { get; }
 
         int CalculatePathCost(Map map, object toTag);
