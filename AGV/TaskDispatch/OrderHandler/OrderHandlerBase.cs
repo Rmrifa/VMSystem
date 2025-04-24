@@ -554,9 +554,11 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                                                                 {
                                                                     log($"嘗試同步車輛({Agv.Name})的即時異常碼失敗，重試次數：{retryCount}，等待時間：{timeSpan}");
                                                                 });
+
             string agvAlarmsDescription = retryPolicy.Execute(() =>
             {
-                return string.Join(",", Agv.states.Alarm_Code.Where(alarm => alarm.Alarm_Category != 0)
+                var alarmCodeSnapshot = Agv.states.Alarm_Code.ToList(); // thread-safe snapshot
+                return string.Join(",", alarmCodeSnapshot.Where(alarm => alarm.Alarm_Category != 0)
                                                              .OrderByDescending(alarm => alarm.Alarm_ID)
                                                              .Select(alarm => alarm.FullDescription));
             });
