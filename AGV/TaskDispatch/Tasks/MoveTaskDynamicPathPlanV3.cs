@@ -723,8 +723,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             foreach (var _agv in OtherAGV.Where(_vehicle => _isVehicleAtBufferOrChargeStation(_vehicle) && !_vehicle.NavigationState.IsWaitingForLeaveWorkStation))
             {
                 var _agvRegion = PathPlaner.GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(_agv, _agv.currentMapPoint, false);
-
-                if (lastRegion.IsIntersectionTo(_agvRegion))
+                bool isReallyBodyOverlapActually = lastRegion.IsIntersectionTo(_agv.AGVRealTimeGeometery);
+                if (lastRegion.IsIntersectionTo(_agvRegion) && isReallyBodyOverlapActually) //真的有干涉嗎
                 {
                     conflicAGV = _agv;
                     return true;
