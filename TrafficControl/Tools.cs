@@ -226,6 +226,7 @@ namespace VMSystem.TrafficControl
             // 創建新的 MapRectangle 對象
             MapRectangle square = new MapRectangle
             {
+                IsForRotation = true,
                 Corner1 = corner1,
                 Corner2 = corner2,
                 Corner3 = corner3,

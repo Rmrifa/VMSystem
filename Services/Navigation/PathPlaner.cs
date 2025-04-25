@@ -145,6 +145,15 @@ namespace VMSystem.Services.Navigation
                         var conflicRegion = _agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.FirstOrDefault(_pathRegion => _pathRegion.IsIntersectionTo(pathRegion));
                         if (conflicRegion != null)
                         {
+
+                            bool isConflicByRotaionWithcClicAgvIsWaitingForLeaveWorkStationButNoBodyOverlapAcutally = (pathRegion.IsForRotation || pathRegion.StartPoint.TagNumber == pathRegion.EndPoint.TagNumber)
+                                                                                                                        && _agv.NavigationState.IsWaitingForLeaveWorkStation
+                                                                                                                        && !GetRotationGeomtryOfAgvAtSpeficPt(owner, pathRegion.StartPoint).IsIntersectionTo(_agv.AGVRealTimeGeometery);
+                            if (isConflicByRotaionWithcClicAgvIsWaitingForLeaveWorkStationButNoBodyOverlapAcutally)
+                            {
+                                continue;
+                            }
+
                             bool isConflicPtIsAGVCurrentTag = pathRegion.StartPoint.TagNumber == pathRegion.EndPoint.TagNumber && pathRegion.StartPoint.TagNumber == owner.currentMapPoint.TagNumber;
                             bool isSinglePtConflic = pathRegion.StartPoint.TagNumber == pathRegion.EndPoint.TagNumber;//旋轉點
 

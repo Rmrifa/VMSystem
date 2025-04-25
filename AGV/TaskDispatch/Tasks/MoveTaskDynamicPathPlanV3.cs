@@ -267,28 +267,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                                 else
                                 {
-                                    //if (TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV conflicAGV))
-                                    //{
-                                    //    #region 觸發事件嘗試請求該車輛離開
-                                    //    if (!isWorkStationVehicleNeedLeaveAwayRequestRaised)
-                                    //    {
-                                    //        isWorkStationVehicleNeedLeaveAwayRequestRaised = await RaiseLeaveAwayReuest(conflicAGV);
-                                    //    }
-                                    //    #endregion
-
-                                    //    bool hasShortenNewPath = newPath.Any() && newPath.Count() < dispatchCenterReturnPath.Count();
-                                    //    if (hasShortenNewPath)
-                                    //    {
-                                    //        dispatchCenterReturnPath = newPath;
-                                    //    }
-                                    //    else
-                                    //    {
-                                    //        searchStartPt = await ReplanWork("");
-                                    //        await Task.Delay(1000);
-                                    //        CurrentNavigationState = NAVIGATION_STATE.GetPath;
-                                    //    }
-                                    //}
-
                                     if (IsNeedRaisedLeaveWorkStationRequestByDestineIsConflicToVehicleIdlingCheck(dispatchCenterReturnPath, out IAGV conflicAGV) ||
                                         TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out conflicAGV))
                                     {
@@ -742,7 +720,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             var lastRegion = PathPlaner.GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(Agv, dispatchCenterReturnPath.Last());
 
             //與其他不在主幹道上之車輛是否有即時車體干涉
-            foreach (var _agv in OtherAGV.Where(_vehicle => _isVehicleAtBufferOrChargeStation(_vehicle)))
+            foreach (var _agv in OtherAGV.Where(_vehicle => _isVehicleAtBufferOrChargeStation(_vehicle) && !_vehicle.NavigationState.IsWaitingForLeaveWorkStation))
             {
                 var _agvRegion = PathPlaner.GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(_agv, _agv.currentMapPoint, false);
 
