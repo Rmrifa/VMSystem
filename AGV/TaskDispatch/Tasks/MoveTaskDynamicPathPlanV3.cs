@@ -95,6 +95,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 List<MapPoint> spinTraj = new List<MapPoint>();
                 bool rotationForwardToNextPtWhenPathConflc = TrafficControlCenter.TrafficControlParameters.Navigation.RotationForwardToNextPtWhenPathConflc;
                 bool isWorkStationVehicleNeedLeaveAwayRequestRaised = false;
+
+                if (IsRotaionAtFinalPtWillConflicToOtherAGVInBuffer(out IAGV? conflicAGV))
+                {
+                    bool succss = await RaiseLeaveAwayReuest(conflicAGV, "在移動終點旋轉將與停在Buffer或充電站內之車輛衝突");
+                }
+
                 while (true)
                 {
 
@@ -267,14 +273,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                                 else
                                 {
-                                    if (IsNeedRaisedLeaveWorkStationRequestByDestineIsConflicToVehicleIdlingCheck(dispatchCenterReturnPath, out IAGV conflicAGV) ||
-                                        TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out conflicAGV))
+                                    if (TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV _conflicAGV))
                                     {
                                         #region 觸發事件嘗試請求該車輛離開
                                         if (!isWorkStationVehicleNeedLeaveAwayRequestRaised)
                                         {
                                             searchStartPt = await ReplanWork("");
-                                            isWorkStationVehicleNeedLeaveAwayRequestRaised = await RaiseLeaveAwayReuest(conflicAGV);
+                                            isWorkStationVehicleNeedLeaveAwayRequestRaised = await RaiseLeaveAwayReuest(_conflicAGV, "搬運終點被閒置車輛占據");
                                             CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                             continue;
                                         }
@@ -686,9 +691,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             //return base.StartNavigation(_finalMapPoint);
         }
 
-        private async Task<bool> RaiseLeaveAwayReuest(IAGV conflicAGV)
+        private async Task<bool> RaiseLeaveAwayReuest(IAGV? conflicAGV, string reason = "")
         {
-            UpdateMoveStateMessage($"嘗試請求-{conflicAGV.Name}離開 {conflicAGV.currentMapPoint.ToString()}");
+            if (conflicAGV == null)
+                return true;
+
+            UpdateMoveStateMessage($"嘗試請求-{conflicAGV.Name}離開 {conflicAGV.currentMapPoint.ToString()}({reason})");
             bool isWorkStationVehicleNeedLeaveAwayRequestRaised = true;
             var requestArgs = new RequestVehicleLeaveWorkStationArgs
             {
@@ -714,29 +722,27 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             return isWorkStationVehicleNeedLeaveAwayRequestRaised;
         }
 
-        private bool IsNeedRaisedLeaveWorkStationRequestByDestineIsConflicToVehicleIdlingCheck(IEnumerable<MapPoint> dispatchCenterReturnPath, out IAGV conflicAGV)
+        /// <summary>lo
+        /// 
+        /// </summary>
+        /// <param name="conflicAGV"></param>
+        /// <returns></returns>
+        private bool IsRotaionAtFinalPtWillConflicToOtherAGVInBuffer(out IAGV? conflicAGV)
         {
             conflicAGV = null;
-            var lastRegion = PathPlaner.GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(Agv, dispatchCenterReturnPath.Last());
-
+            //最後停在b
+            MapPoint finalPt = finalMapPoint;
+            MapRectangle rotationArea = Tools.CreateSquare(finalMapPoint, Agv.NavigationState.vehicleLength);
             //與其他不在主幹道上之車輛是否有即時車體干涉
-            foreach (var _agv in OtherAGV.Where(_vehicle => _isVehicleAtBufferOrChargeStation(_vehicle) && !_vehicle.NavigationState.IsWaitingForLeaveWorkStation))
-            {
-                var _agvRegion = PathPlaner.GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(_agv, _agv.currentMapPoint, false);
-                bool isReallyBodyOverlapActually = lastRegion.IsIntersectionTo(_agv.AGVRealTimeGeometery);
-                if (lastRegion.IsIntersectionTo(_agvRegion) && isReallyBodyOverlapActually) //真的有干涉嗎
-                {
-                    conflicAGV = _agv;
-                    return true;
-                }
-            }
-
+            conflicAGV = OtherAGV.Where(_vehicle => _isVehicleAtBufferOrChargeStation(_vehicle))
+                                 .FirstOrDefault(_vehicle => rotationArea.IsIntersectionTo(PathPlaner.GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(_vehicle, _vehicle.currentMapPoint, false)));
             bool _isVehicleAtBufferOrChargeStation(IAGV agv)
             {
                 STATION_TYPE[] bufferOrChargeTypes = new[] { STATION_TYPE.Charge_Buffer, STATION_TYPE.Charge, STATION_TYPE.Buffer };
                 return bufferOrChargeTypes.Contains(agv.currentMapPoint.StationType);
             }
-            return false;
+
+            return conflicAGV != null;
         }
 
         private bool TryReplanTrajectoyByWorkStationOccupiedStateCheck(IEnumerable<MapPoint> dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV conflicAGV)
