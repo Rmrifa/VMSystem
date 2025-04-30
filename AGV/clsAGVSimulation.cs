@@ -76,6 +76,7 @@ namespace VMSystem.AGV
                     continue;
                 runningSTatus.Odometry = Mileage;
                 runningSTatus.AppVersion = "Simulation_1.0";
+                runningSTatus.AvailableDiskSpace = DateTime.Now.Month * 1000.0 - DateTime.Now.Second;
                 var clone = runningSTatus.Clone();
                 try
                 {
