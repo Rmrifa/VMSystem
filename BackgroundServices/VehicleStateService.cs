@@ -148,8 +148,10 @@ namespace VMSystem.BackgroundServices
                 dto.TaskDestineStationName = destineDisplay;
                 dto.StationName = currentLocDisplay;
                 dto.AppVersion = agv.states.AppVersion;
+                dto.AvailableDiskSpace = agv.states.AvailableDiskSpace;
                 return dto;
-            };
+            }
+            ;
 
             void GetStationsName(IAGV agv, out string current, out string from, out string to)
             {
