@@ -208,7 +208,9 @@ namespace VMSystem.VMS
                     MiddleLevel = agvDto.MiddleBatLvThreshold,
                     HightLevel = agvDto.HighBatLvThreshold
                 },
-                AGV_ID = agvDto.AGV_ID
+                AGV_ID = agvDto.AGV_ID,
+                AppVersion = agvDto.AppVersion,
+                AvailableDiskSpace = agvDto.AvailableDiskSpace
             };
         }
 

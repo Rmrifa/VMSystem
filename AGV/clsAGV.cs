@@ -74,6 +74,8 @@ namespace VMSystem.AGV
             states.Last_Visited_Node = options.InitTag;
             MapPoint previousPt = StaMap.GetPointByTagNumber(options.InitTag);
             states.Coordination = new clsCoordination(previousPt.X, previousPt.Y, previousPt.Direction);
+            states.AppVersion = options.AppVersion;
+            states.AvailableDiskSpace = options.AvailableDiskSpace;
             this.states = states;
             deepCharger = new DeepCharger(this);
             if (options.Simulation)
