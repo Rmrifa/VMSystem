@@ -336,7 +336,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
                 try
                 {
-                    logger.Warn($"嘗試下載任務給[{Agv.Name}]::{_TaskDonwloadToAGV.ToJson(Formatting.None)}(Try-{retryCnt})");
+                    string tagMap = string.Join("->", _TaskDonwloadToAGV.ExecutingTrajecory.Select(pt => pt.Point_ID));
+                    logger.Warn($"嘗試下載任務給[{Agv.Name}]::Tag Map=[{tagMap}]\r\n {_TaskDonwloadToAGV.ToJson(Formatting.None)}(Try-{retryCnt})");
                     return await _DownloadTaskInvoke(_TaskDonwloadToAGV);
                 }
                 catch (HttpRequestException ex)

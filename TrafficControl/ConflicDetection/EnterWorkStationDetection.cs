@@ -17,7 +17,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
 
         protected override IEnumerable<IAGV> GetOtherVehicles()
         {
-            return base.GetOtherVehicles().Where(agv=>agv.currentMapPoint.StationType== MapPoint.STATION_TYPE.Normal)
+            return base.GetOtherVehicles().Where(agv => agv.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal)
                                           .Where(agv => agv.CurrentRunningTask().ActionType == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.None);
         }
         public override clsConflicDetectResultWrapper Detect()
@@ -32,7 +32,10 @@ namespace VMSystem.TrafficControl.ConflicDetection
             if (conflicVehicles.Any())
             {
                 string agvNames = conflicVehicles.GetNames();
-                return new clsConflicDetectResultWrapper(DETECTION_RESULT.NG, $"等待{agvNames}通過..");
+                return new clsConflicDetectResultWrapper(DETECTION_RESULT.NG, $"等待{agvNames}通過..")
+                {
+                    ConflicToAGVList = conflicVehicles
+                };
             }
             else
             {

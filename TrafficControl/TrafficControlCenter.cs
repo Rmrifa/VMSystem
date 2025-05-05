@@ -281,19 +281,29 @@ namespace VMSystem.TrafficControl
                 clsConflicDetectResultWrapper _parkResult = _LeaveParkDetector.Detect();
                 _waitMessage += _parkResult.Result == DETECTION_RESULT.OK ? "" : "\r\n" + _parkResult.Message;
 
+                List<IAGV> conflicVehicleCollection = new List<IAGV>();
+                conflicVehicleCollection.AddRange(_result.ConflicToAGVList);
+                conflicVehicleCollection.AddRange(workstationLeaveAddictionCheckResult.ConflicToAGVList);
+                conflicVehicleCollection.AddRange(_parkResult.ConflicToAGVList);
+
+                conflicVehicleCollection = conflicVehicleCollection.DistinctBy(v => v.Name)
+                                                                   .OrderByDescending(v =>
+                                                                   {
+                                                                       return v.currentMapPoint.StationType == STATION_TYPE.Normal ? 1000 : 1;
+                                                                   }).ToList();
 
                 var entryPointOfWorkStation = StaMap.GetPointByTagNumber(args.GoalTag);
                 bool _isAllowLeaveByDeadLockDetection = _RaiseReqAGV.NavigationState.LeaveWorkStationHighPriority;
-                bool _isNeedWait = _isAllowLeaveByDeadLockDetection ? false :
+                bool _isNeedWait = _isAllowLeaveByDeadLockDetection ?
+                    (conflicVehicleCollection.Any() && conflicVehicleCollection.Count() > 1) ://強制讓在WIP內互相等待的其中一台退出時，若這一台車衝突檢測的車輛數不止一台，也不允許退出
                     (_result.Result == DETECTION_RESULT.NG || workstationLeaveAddictionCheckResult.Result == DETECTION_RESULT.NG) || _parkResult.Result == DETECTION_RESULT.NG;
 
                 CONFLIC_STATUS_CODE conflicStatus = _result.ConflicStatusCode;
-                _RaiseReqAGV.NavigationState.IsWaitingForLeaveWorkStation = _isNeedWait;
 
                 if (_isNeedWait)
                 {
-                    List<IAGV> conflicVehicles = _result.ConflicToAGVList;
-
+                    _RaiseReqAGV.NavigationState.currentConflicToAGV = conflicVehicleCollection.FirstOrDefault();
+                    _RaiseReqAGV.NavigationState.IsWaitingForLeaveWorkStation = true;
                     if ((DateTime.Now - _lastForbiddenNotifyMsgSendTime).TotalSeconds > 1)
                     {
                         NotifyServiceHelper.WARNING($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}尚不允許:{_waitMessage}");
@@ -308,17 +318,23 @@ namespace VMSystem.TrafficControl
                 else
                 {
                     await Task.Delay(200);
-                    if (!StaMap.RegistPoint(_RaiseReqAGV.Name, entryPointOfWorkStation, out string _erMsg))
+                    if (!StaMap.RegistPoint(_RaiseReqAGV.Name, new MapPoint[] { entryPointOfWorkStation }, out string _erMsg, out MapPoint registFailPt))
                     {
                         //await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
                         NotifyServiceHelper.WARNING($"AGV {_RaiseReqAGV.Name} 請求退出至 Tag-{args.GoalTag}尚不允許!:{_erMsg}");
                         _isNeedWait = true;
+
+                        if (registFailPt != null && StaMap.RegistDictionary.TryGetValue(registFailPt.TagNumber, out clsPointRegistInfo? registInfo) && registInfo != null)
+                            _RaiseReqAGV.NavigationState.currentConflicToAGV = otherAGVList.FirstOrDefault(v => v.Name == registInfo.RegisterAGVName);
+                        _RaiseReqAGV.NavigationState.currentConflicToAGV = _result.ConflicToAGVList.FirstOrDefault();
+                        _RaiseReqAGV.NavigationState.IsWaitingForLeaveWorkStation = true;
                         args.ActionConfirm = clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.WAIT;
                         args.Message = _erMsg;
                     }
                     else
                     {
 
+                        _RaiseReqAGV.NavigationState.IsWaitingForLeaveWorkStation = false;
                         var radius = _RaiseReqAGV.AGVRotaionGeometry.RotationRadius;
                         var forbidPoints = StaMap.Map.Points.Values.Where(pt => pt.CalculateDistance(entryPointOfWorkStation) <= radius);
                         List<MapPoint> _navingPointsForbid = new List<MapPoint>();

@@ -112,7 +112,26 @@ namespace VMSystem.Dispatch
                 {
                     if (WaitingLeaveWorkStationVehicles.Count() > 1)
                     {
-                        PrioritySolverResult result = DeterminPriorityOfVehicles(WaitingLeaveWorkStationVehicles.ToList());
+
+                        //取出互相等待
+                        var waitLeaveVehicles = WaitingLeaveWorkStationVehicles.ToList();
+                        List<IAGV> toSolveConflicVehicles = new List<IAGV>();
+                        for (int i = 0; i < waitLeaveVehicles.Count; i++)
+                        {
+                            var vehicleWaiting = waitLeaveVehicles[i];
+                            var otherVehicle = waitLeaveVehicles.Where(v => v.Name != vehicleWaiting.Name);
+                            var otherVehicleWaitToo = otherVehicle.FirstOrDefault(v => v.NavigationState.currentConflicToAGV.Name == vehicleWaiting.Name);
+
+                            if (otherVehicleWaitToo != null && vehicleWaiting.NavigationState.currentConflicToAGV?.Name == otherVehicleWaitToo.Name)
+                            {
+                                toSolveConflicVehicles.Add(vehicleWaiting);
+                                toSolveConflicVehicles.Add(otherVehicleWaitToo);
+                                break;
+                            }
+                        }
+
+
+                        PrioritySolverResult result = DeterminPriorityOfVehicles(toSolveConflicVehicles);
                         result.lowPriorityVehicle.NavigationState.IsWaitingForLeaveWorkStationTimeout =
                             result.highPriorityVehicle.NavigationState.IsWaitingForLeaveWorkStationTimeout = false;
 
