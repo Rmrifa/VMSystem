@@ -732,10 +732,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             conflicAGV = null;
             //最後停在b
             MapPoint finalPt = finalMapPoint;
-            MapRectangle rotationArea = Tools.CreateSquare(finalMapPoint, Agv.NavigationState.vehicleLength);
+            var rotationArea = PathPlaner.GetRotationGeomtryOfAgvAtSpeficPt(Agv, finalPt);
             //與其他不在主幹道上之車輛是否有即時車體干涉
             conflicAGV = OtherAGV.Where(_vehicle => _isVehicleAtBufferOrChargeStation(_vehicle))
-                                 .FirstOrDefault(_vehicle => rotationArea.IsIntersectionTo(PathPlaner.GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(_vehicle, _vehicle.currentMapPoint, false)));
+                                 .FirstOrDefault(_vehicle => rotationArea.IsIntersectionTo(PathPlaner.GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(_vehicle, _vehicle.states.Coordination, false)));
             bool _isVehicleAtBufferOrChargeStation(IAGV agv)
             {
                 STATION_TYPE[] bufferOrChargeTypes = new[] { STATION_TYPE.Charge_Buffer, STATION_TYPE.Charge, STATION_TYPE.Buffer };

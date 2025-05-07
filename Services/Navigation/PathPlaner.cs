@@ -1,4 +1,5 @@
 ﻿using AGVSystemCommonNet6;
+using AGVSystemCommonNet6.AGVDispatch.Model;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
 using System.Drawing;
@@ -192,12 +193,18 @@ namespace VMSystem.Services.Navigation
             }
         }
 
-        private static MapCircleArea GetRotationGeomtryOfAgvAtSpeficPt(IAGV owner, MapPoint point)
+        public static MapCircleArea GetRotationGeomtryOfAgvAtSpeficPt(IAGV owner, MapPoint point)
         {
             return Tools.CreateCircleArea(ref owner, point);
             //return Tools.CreateSquare(point, owner.NavigationState.rotationSquareSideLen);
         }
 
+        public static MapRectangle GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(IAGV owner, clsCoordination ptCoordination, bool useExpandSize = true)
+        {
+            double width = useExpandSize ? owner.NavigationState.widthWithExpand : owner.NavigationState.vehicleWidth;
+            double length = useExpandSize ? owner.NavigationState.lengthWithExpand : owner.NavigationState.vehicleLength;
+            return Tools.CreateRectangle(ptCoordination.X, ptCoordination.Y, owner.states.Coordination.Theta, width, length);
+        }
 
         public static MapRectangle GetRectangleGeomtryWithExpandOfAgvAtSpeficPt(IAGV owner, MapPoint point, bool useExpandSize = true)
         {
