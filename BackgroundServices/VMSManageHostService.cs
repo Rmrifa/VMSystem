@@ -14,13 +14,13 @@ namespace VMSystem.BackgroundServices
         IServiceProvider serviceProvider;
         AGVSDbContext dbContext;
         SECSConfigsService secsConfigService;
-        public VMSManageHostService(IServiceScopeFactory scopeFactory,IOptions<ChargeStationOrderConfig> ChargeStationDispatchOptions)
+        public VMSManageHostService(IServiceScopeFactory scopeFactory, IOptions<ChargeConfigs> ChargeOptions)
         {
             serviceProvider = scopeFactory.CreateScope().ServiceProvider;
             dbContext = serviceProvider.GetRequiredService<AGVSDbContext>();
             secsConfigService = serviceProvider.GetRequiredService<SECSConfigsService>();
 
-            DispatchCenter.ChargeStationDispatchConfigs = ChargeStationDispatchOptions.Value;
+            DispatchCenter.ChargeStationDispatchConfigs = ChargeOptions.Value.ChargeStationDispatch;
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)

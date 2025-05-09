@@ -33,7 +33,7 @@ try
     _secsConfigsService.InitializeAsync();
     var builder = WebApplication.CreateBuilder(args);
 
-    InjectChargeConfigs(builder);
+    ConfigurationInject.InjectChargeConfigs(builder);
 
     builder.Logging.ClearProviders();
     builder.Logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Information);
@@ -168,15 +168,3 @@ finally
     LogManager.Shutdown();
 }
 
-static void InjectChargeConfigs(WebApplicationBuilder builder)
-{
-    string fileName = "ChargeConfiguration.json";
-    string jsonFIle = Path.Combine(AGVSConfigulator.ConfigsFilesFolder, fileName);
-    if (!File.Exists(jsonFIle))
-    {
-        File.WriteAllText(jsonFIle, new ChargeConfigs().ToJson());
-    }
-
-    builder.Configuration.SetBasePath(AGVSConfigulator.ConfigsFilesFolder).AddJsonFile(fileName, optional: false, reloadOnChange: true);
-    builder.Services.Configure<ChargeStationOrderConfig>(builder.Configuration.GetSection("ChargeStationDispatch"));
-}
