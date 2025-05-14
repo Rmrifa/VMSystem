@@ -210,7 +210,9 @@ namespace VMSystem.VMS
                 },
                 AGV_ID = agvDto.AGV_ID,
                 AppVersion = agvDto.AppVersion,
-                AvailableDiskSpace = agvDto.AvailableDiskSpace
+                AvailableDiskSpace = agvDto.AvailableDiskSpace,
+                BatteryLevel1 = agvDto.BatteryLevel_1,
+                BatteryLevel2 = agvDto.BatteryLevel_2
             };
         }
 

@@ -76,6 +76,7 @@ namespace VMSystem.AGV
             states.Coordination = new clsCoordination(previousPt.X, previousPt.Y, previousPt.Direction);
             states.AppVersion = options.AppVersion;
             states.AvailableDiskSpace = options.AvailableDiskSpace;
+            states.Electric_Volume = new double[2] { options.BatteryLevel1, options.BatteryLevel2 };
             this.states = states;
             deepCharger = new DeepCharger(this);
             if (options.Simulation)
