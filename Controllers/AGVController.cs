@@ -261,6 +261,8 @@ namespace VMSystem.Controllers
 
         private bool IsRemoteBindingIPMatch(IAGV agv)
         {
+            if (agv.options.Simulation)
+                return true;
             return agv.options.IP == HttpContext?.Connection?.RemoteIpAddress?.ToString();
         }
 
