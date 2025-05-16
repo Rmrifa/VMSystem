@@ -26,7 +26,7 @@ namespace VMSystem.Controllers
         [HttpPost("AGVStatus")]
         public async Task<IActionResult> AGVStatus(string AGVName, AGV_TYPE Model, clsRunningStatus status)
         {
-            if (VMSManager.GetAGVByName(AGVName, out var agv))
+            if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
             {
                 agv.states = status;
                 return Ok(new
@@ -51,7 +51,7 @@ namespace VMSystem.Controllers
         {
             try
             {
-                if (VMSManager.GetAGVByName(AGVName, out var agv))
+                if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
                 {
                     bool feedbackConfirmed = await agv.TaskExecuter.HandleVehicleTaskStatusFeedback(feedbackData);
                     if (!feedbackConfirmed)
@@ -76,7 +76,7 @@ namespace VMSystem.Controllers
         [HttpPost("ReportMeasure")]
         public async Task<IActionResult> ReportMeasure(string AGVName, AGV_TYPE Model, [FromBody] clsMeasureResult measureResult)
         {
-            if (VMSManager.GetAGVByName(AGVName, out var agv))
+            if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
             {
                 (agv.taskDispatchModule.OrderHandler as MeasureOrderHandler).MeasureResultFeedback(measureResult);
                 return Ok(new { ReturnCode = 0, Message = "" });
@@ -91,7 +91,7 @@ namespace VMSystem.Controllers
         {
             string errMsg = "";
             ALARMS aramCode = ALARMS.NONE;
-            if (VMSManager.GetAGVByName(AGVName, out var agv))
+            if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
             {
                 if (agv.model == AGV_TYPE.INSPECTION_AGV)
                 {
@@ -136,7 +136,7 @@ namespace VMSystem.Controllers
         [HttpPost("OfflineReq")]
         public async Task<IActionResult> OfflineRequest(string AGVName)
         {
-            if (VMSManager.GetAGVByName(AGVName, out var agv))
+            if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
             {
                 agv.online_state = ONLINE_STATE.OFFLINE;
                 return Ok(new { ReturnCode = 0, Message = "" });
@@ -153,7 +153,7 @@ namespace VMSystem.Controllers
         [HttpGet("OnlineMode")]
         public async Task<IActionResult> OnlineStatusQuery(string AGVName, AGV_TYPE Model = AGV_TYPE.Any)
         {
-            if (VMSManager.GetAGVByName(AGVName, out var agv))
+            if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
             {
                 OnlineModeQueryResponse response = new OnlineModeQueryResponse()
                 {
@@ -183,7 +183,7 @@ namespace VMSystem.Controllers
         [HttpGet("CarrierVirtualID")]
         public async Task<IActionResult> GetCarrierVirtualID(string AGVName, AGV_TYPE Model = AGV_TYPE.Any, CST_TYPE CstType = CST_TYPE.Tray)
         {
-            if (VMSManager.GetAGVByName(AGVName, out var agv))
+            if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
             {
                 var virtual_id = $"UN{DateTime.Now.ToString("yyMMddHHmmssfff")}";
                 if (CstType == CST_TYPE.Tray)
@@ -205,7 +205,7 @@ namespace VMSystem.Controllers
         [HttpGet("GetReadFailCarrierVirtualID")]
         public async Task<IActionResult> GetReadFailCarrierVirtualID(string AGVName, int CargoType = 200)
         {
-            if (VMSManager.GetAGVByName(AGVName, out var agv))
+            if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
             {
                 var virtual_id = CargoType == 200 ? await AGVSConfigulator.GetTrayUnknownFlowID()
                                                   : await AGVSConfigulator.GetRackUnknownFlowID();
@@ -225,7 +225,7 @@ namespace VMSystem.Controllers
         [HttpGet("GetReadMissMatchCarrierVirtualID")]
         public async Task<IActionResult> GetReadMissMatchCarrierVirtualID(string AGVName, int CargoType = 200)
         {
-            if (VMSManager.GetAGVByName(AGVName, out var agv))
+            if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
             {
                 var virtual_id = CargoType == 200 ? await AGVSConfigulator.GetTrayMissMatchFlowID()
                                                   : await AGVSConfigulator.GetRackMissMatchFlowID();
@@ -256,6 +256,12 @@ namespace VMSystem.Controllers
             {
                 throw ex;
             }
+        }
+
+
+        private bool IsRemoteBindingIPMatch(IAGV agv)
+        {
+            return agv.options.IP == HttpContext?.Connection?.RemoteIpAddress?.ToString();
         }
 
     }
