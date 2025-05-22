@@ -290,17 +290,28 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
                 void RegistPointOfEntryPointNear()
                 {
-                    var toRegistPtList = EntryPoint.GetRegistPoints().ToList();
-                    string registedTagStr = string.Join(",", toRegistPtList.GetTagCollection().ToList());
-                    if (!StaMap.RegistPoint(Agv.Name, toRegistPtList, out string msg, out MapPoint failPt))
+                    try
                     {
-                        string _log = $"Regist {registedTagStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case)";
-                        LogInfoAsync(_log, true);
+
+                        var toRegistPtList = EntryPoint.GetRegistPoints().ToList();
+                        if (!toRegistPtList.Any())
+                            return;
+                        string registedTagStr = string.Join(",", toRegistPtList.GetTagCollection().ToList());
+                        if (!StaMap.RegistPoint(Agv.Name, toRegistPtList, out string msg, out MapPoint failPt))
+                        {
+                            string _log = $"Regist {registedTagStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case) but some point regist  FAIL :{failPt?.TagNumber}";
+                            LogInfoAsync(_log, true);
+                        }
+                        else
+                        {
+                            string _log = $"Regist {registedTagStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case)";
+                            LogInfoAsync(_log, true);
+                        }
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        string _log = $"Regist {registedTagStr} for {Agv.Name} when entry port (Unlock entry point is forbidden case) but some point regist  FAIL :{failPt.TagNumber}";
-                        LogInfoAsync(_log, true);
+                        LogInfoAsync(ex.Message, true);
+
                     }
                 }
 
