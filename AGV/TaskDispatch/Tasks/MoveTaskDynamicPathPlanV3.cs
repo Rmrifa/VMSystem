@@ -478,13 +478,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 {
                                     throw new AGVRejectTaskException(responseOfVehicle.ReturnCode);
                                 }
-                                //if (_trajectoryResponse.Any())
-                                //{
-                                //    var nextPathB = _trajectoryResponse.ToMapPoints().ToList();
-                                //    int currentPtIndexOfVehicle = nextPathB.FindIndex(pt => pt.TagNumber == Agv.currentMapPoint.TagNumber);
-                                //    nextPathB = nextPathB.Skip(currentPtIndexOfVehicle).ToList();
-                                //    Agv.NavigationState.UpdateNavigationPoints(nextPathB);
-                                //}
+
+                                await WaitAGVRunning();
+
                                 Agv.NavigationState.IsWaitingConflicSolve = false;
 
                                 CurrentNavigationState = NAVIGATION_STATE.WaitingVehicleArriveDestine;

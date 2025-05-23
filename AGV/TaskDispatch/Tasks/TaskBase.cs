@@ -706,6 +706,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         internal string PauseNavigationReason { get; set; } = "";
         public OrderHandlerBase orderHandler { get; internal set; }
 
+
+        protected async Task WaitAGVRunning()
+        {
+            while (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
+            {
+                if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN || IsTaskCanceled)
+                    return;
+
+                await Task.Delay(10);
+            }
+        }
+
         /// <summary>
         /// 等待AGV主狀態不為RUN
         /// </summary>
