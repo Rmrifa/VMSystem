@@ -709,14 +709,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         protected async Task WaitAGVRunning()
         {
+            if (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
+                return;
+
+            Stopwatch sw = Stopwatch.StartNew();
             while (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
             {
-                if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN || IsTaskCanceled)
+                if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN || IsTaskCanceled || sw.Elapsed.TotalSeconds > 5)
                     return;
-
                 await Task.Delay(10);
             }
         }
+
 
         /// <summary>
         /// 等待AGV主狀態不為RUN

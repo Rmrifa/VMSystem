@@ -111,13 +111,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             _ = Task.Run(async () =>
             {
                 await SetOrderProgress(VehicleMovementStage.Not_Start_Yet);
-
-                if (OrderData.isVehicleAssignedChanged)
-                {
-                    NotifyServiceHelper.INFO($"{this.Agv.Name} 接收任務轉移-開始執行任務");
-                    OrderData.isVehicleAssignedChanged = false;
-                    await ModifyOrder(OrderData);
-                }
                 await SyncTrafficStateFromAGVSystem();
                 double beginMileageOfVehicle = Agv.states.Odometry;
                 _SetOrderAsRunningState();

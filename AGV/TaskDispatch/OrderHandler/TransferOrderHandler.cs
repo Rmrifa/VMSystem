@@ -2,17 +2,12 @@
 using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
-using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.MCS;
 using AGVSystemCommonNet6.Microservices.ResponseModel;
-using AGVSystemCommonNet6.Microservices.VMS;
-using System.Diagnostics.CodeAnalysis;
-using System.Threading.Tasks;
+using AGVSystemCommonNet6.Notify;
 using VMSystem.Extensions;
-using VMSystem.TrafficControl;
 using static AGVSystemCommonNet6.Microservices.MCS.MCSCIMService;
-using static SQLite.SQLite3;
 
 namespace VMSystem.AGV.TaskDispatch.OrderHandler
 {
@@ -99,6 +94,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     if (OrderData.To_Slot == "-1")
                         OrderData.To_Slot = "-2";
                 }
+                if (OrderData.isVehicleAssignedChanged)
+                {
+                    NotifyServiceHelper.INFO($"{this.Agv.Name} 接收任務轉移-開始執行任務");
+                    OrderData.isVehicleAssignedChanged = false;
+                    await ModifyOrder(OrderData);
+                }
                 clsAGVSTaskReportResponse result = new clsAGVSTaskReportResponse() { confirm = false, message = "[TransferOrderHandler.StartOrder] error" };
                 if (OrderData.bypass_eq_status_check == true)
                 {
@@ -132,6 +133,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 else
                 {
                     this.Agv = Agv;
+                    await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.To_Station_Tag, ACTION_TYPE.Load, false, Agv.Name);
+                    await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.From_Station_Tag, ACTION_TYPE.Unload, false, Agv.Name);
                     _SetOrderAsFaiiureState(result.message, result.AlarmCode);
                 }
             }
