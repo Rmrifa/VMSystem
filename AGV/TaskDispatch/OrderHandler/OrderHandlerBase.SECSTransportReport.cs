@@ -24,12 +24,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             await MCSCIMService.TransferInitiatedReport(transportCommand);
         }
 
-        public async Task SECS_TransferCompletedReport(AGVSystemCommonNet6.Alarm.ALARMS alarm)
+        public async Task SECS_TransferCompletedReport(AGVSystemCommonNet6.Alarm.ALARMS alarm, bool bypassOrderTransferedCheck = false)
         {
             try
             {
                 AGVSystemCommonNet6.Microservices.MCSCIM.TransferReportConfiguration.clsResultCodes transferResultCodes = secsConfigsService.transferReportConfiguration.ResultCodes;
-                if (OrderData.isVehicleAssignedChanged)
+                if (!bypassOrderTransferedCheck && OrderData.isVehicleAssignedChanged)
                     return;
 
                 if (alarm == ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte || alarm == ALARMS.CANNOT_DISPATCH_LOAD_TASK_WHEN_AGV_NO_CARGO)

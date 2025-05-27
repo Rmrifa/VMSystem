@@ -94,12 +94,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     if (OrderData.To_Slot == "-1")
                         OrderData.To_Slot = "-2";
                 }
-                if (OrderData.isVehicleAssignedChanged)
-                {
-                    NotifyServiceHelper.INFO($"{this.Agv.Name} 接收任務轉移-開始執行任務");
-                    OrderData.isVehicleAssignedChanged = false;
-                    await ModifyOrder(OrderData);
-                }
                 clsAGVSTaskReportResponse result = new clsAGVSTaskReportResponse() { confirm = false, message = "[TransferOrderHandler.StartOrder] error" };
                 if (OrderData.bypass_eq_status_check == true)
                 {
@@ -125,7 +119,9 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     if (this.OrderData.IsFromAGV && !Agv.IsCargoExistAndCarrierIDExist())
                     {
 
-                        _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte);
+                        await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.To_Station_Tag, ACTION_TYPE.Load, false, Agv.Name);
+                        await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.From_Station_Tag, ACTION_TYPE.Unload, false, Agv.Name);
+                        _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte, bypassOrderTransferedCheck: true);
                         return;
                     }
                     await base.StartOrder(Agv);
@@ -135,7 +131,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     this.Agv = Agv;
                     await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.To_Station_Tag, ACTION_TYPE.Load, false, Agv.Name);
                     await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.From_Station_Tag, ACTION_TYPE.Unload, false, Agv.Name);
-                    _SetOrderAsFaiiureState(result.message, result.AlarmCode);
+                    _SetOrderAsFaiiureState(result.message, result.AlarmCode, bypassOrderTransferedCheck: true);
                 }
             }
         }
@@ -171,9 +167,9 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             base._SetOrderAsFinishState();
         }
 
-        protected override void _SetOrderAsFaiiureState(string FailReason, ALARMS alarm)
+        protected override void _SetOrderAsFaiiureState(string FailReason, ALARMS alarm, bool bypassOrderTransferedCheck = false)
         {
-            SECS_TransferCompletedReport(alarm);
+            SECS_TransferCompletedReport(alarm, bypassOrderTransferedCheck);
             base._SetOrderAsFaiiureState(FailReason, alarm);
         }
 
