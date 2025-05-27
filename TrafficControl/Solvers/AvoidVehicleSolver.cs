@@ -220,7 +220,7 @@ namespace VMSystem.TrafficControl.Solvers
 
             List<int> tagsOfNearByCarryWorkStations = GetTagsOfNearByCarryWorkStations();
 
-            var allParkablePoints = StaMap.Map.Points.Values.Where(pt => pt.StationType != MapPoint.STATION_TYPE.Normal)
+            var allParkablePoints = StaMap.Map.Points.Values.Where(pt => pt.StationType != MapPoint.STATION_TYPE.Normal && pt.StationType != MapPoint.STATION_TYPE.EQ && pt.StationType != MapPoint.STATION_TYPE.Buffer_EQ)
                                                             .Where(pt => pt.TagNumber != Vehicle.currentMapPoint.TagNumber)
                                                             .Where(pt => pt.IsAvoid || pt.IsChargeAble()) //可停車點
                                                             .Where(pt => !VMSManager.AllAGV.Select(v => v.currentMapPoint.TagNumber).Contains(pt.TagNumber)) //沒有車子停著的點
