@@ -21,6 +21,7 @@ using static AGVSystemCommonNet6.clsEnums;
 using static AGVSystemCommonNet6.MAP.MapPoint;
 using AGVSystemCommonNet6.HttpTools;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using AGVSystemCommonNet6.AGVDispatch;
 
 namespace VMSystem.AGV
 {
@@ -38,6 +39,7 @@ namespace VMSystem.AGV
         private BarcodeMoveArguments _currentBarcodeMoveArgs = new BarcodeMoveArguments();
         private SemaphoreSlim SemaphoreSlim = new SemaphoreSlim(1, 1);
         public clsRunningStatus runningSTatus = new clsRunningStatus();
+        private clsAGVSConnection AGVS;
         private double Mileage = 0;
         public clsAGVSimulation() { }
         public clsAGVSimulation(clsAGVTaskDisaptchModule dispatcherModule)
@@ -64,8 +66,21 @@ namespace VMSystem.AGV
             runningSTatus.Coordination = new clsCoordination(loc.X, loc.Y, loc.Direction);
             runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.IDLE;
             BatterSimulation();
-            ReportRunningStatusSimulation();
+            //ReportRunningStatusSimulation();
+            AGVS = new clsAGVSConnection("127.0.0.1", 5036, "127.0.0.1", agvStates.Model)
+            {
+                EQName = agvStates.AGV_Name,
+                UseWebAPI = true
+            };
+            AGVS.OnWebAPIProtocolGetRunningStatus = GetRunningStatus;
+            AGVS.Start();
         }
+
+        private clsRunningStatus GetRunningStatus()
+        {
+            return this.runningSTatus.Clone();
+        }
+
 
         private async Task ReportRunningStatusSimulation()
         {
@@ -132,6 +147,10 @@ namespace VMSystem.AGV
                     runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.RUN;
                     _currentBarcodeMoveArgs.Feedback.TaskStatus = data.Action_Type == ACTION_TYPE.None ? TASK_RUN_STATUS.NAVIGATING : TASK_RUN_STATUS.ACTION_START;
                     await BarcodeMove(_currentBarcodeMoveArgs, token);
+                    if (token.IsCancellationRequested && runningSTatus.AGV_Status == MAIN_STATUS.DOWN)
+                    {
+                        return;
+                    }
                     bool _hasUnRecoveryAlarm = runningSTatus.Alarm_Code.Any(al => al.Alarm_Level == 1);
                     if (_hasUnRecoveryAlarm)
                     {
@@ -139,8 +158,7 @@ namespace VMSystem.AGV
                         await Task.Delay(200);
                         _currentBarcodeMoveArgs.Feedback.TaskStatus = TASK_RUN_STATUS.ACTION_FINISH;
                         await WaitStatusNotRunReported();
-                        dispatcherModule.TaskFeedback(_currentBarcodeMoveArgs.Feedback); //回報任務狀態
-                        agv.TaskExecuter.HandleVehicleTaskStatusFeedback(_currentBarcodeMoveArgs.Feedback);
+                        TaskStatusFeedBack(_currentBarcodeMoveArgs.Feedback);
                         return;
                     }
 
@@ -180,8 +198,7 @@ namespace VMSystem.AGV
                     _currentBarcodeMoveArgs.Feedback.PointIndex = hasAction ? 0 : _currentBarcodeMoveArgs.Feedback.PointIndex;
                     _currentBarcodeMoveArgs.Feedback.TaskStatus = TASK_RUN_STATUS.ACTION_FINISH;
                     await WaitStatusNotRunReported();
-                    dispatcherModule.TaskFeedback(_currentBarcodeMoveArgs.Feedback); //回報任務狀態
-                    agv.TaskExecuter.HandleVehicleTaskStatusFeedback(_currentBarcodeMoveArgs.Feedback);
+                    TaskStatusFeedBack(_currentBarcodeMoveArgs.Feedback);
                 }
                 catch (Exception ex)
                 {
@@ -196,7 +213,6 @@ namespace VMSystem.AGV
                     catch (Exception)
                     {
                     }
-                    runningSTatus.Alarm_Code = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[0];
                 }
                 //runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.IDLE;
 
@@ -205,8 +221,7 @@ namespace VMSystem.AGV
                     _args.orderTrajectory = _args.orderTrajectory.Reverse();
                     _args.Feedback.PointIndex = 1;
                     _args.Feedback.TaskStatus = TASK_RUN_STATUS.NAVIGATING;
-                    dispatcherModule.TaskFeedback(_args.Feedback); //回報任務狀態
-                    agv.TaskExecuter.HandleVehicleTaskStatusFeedback(_args.Feedback);
+                    TaskStatusFeedBack(_args.Feedback);
                     _ = Task.Run(() => ReportTaskStateToEQSimulator(_args.action, _args.nextMoveTrajectory.First().Point_ID.ToString()));
                     await BarcodeMove(_args, _token, homing: true);
                     _CargoStateSimulate(_args.action, _args.CSTID, _args.isIDMissmatchSimulation, _args.isIDReadFailSimulation);
@@ -236,6 +251,19 @@ namespace VMSystem.AGV
             return new TaskDownloadRequestResponse() { ReturnCode = TASK_DOWNLOAD_RETURN_CODES.OK };
         }
 
+        private async Task TaskStatusFeedBack(FeedbackData feedbackData, bool isTaskCanceled = false)
+        {
+            try
+            {
+                await AGVS.TryTaskFeedBackAsync(feedbackData.TaskName, feedbackData.TaskSimplex, feedbackData.TaskSequence, feedbackData.PointIndex, feedbackData.TaskStatus,
+                    runningSTatus.Last_Visited_Node, runningSTatus.Coordination, CancellationToken.None, isTaskCanceled);
+
+            }
+            catch (Exception ex)
+            {
+            }
+
+        }
         private async Task WaitCarrierIDReported(string cSTID)
         {
             while (agv.states.CSTID.FirstOrDefault() != cSTID)
@@ -254,23 +282,21 @@ namespace VMSystem.AGV
 
 
                 moveArgs.nextMoveTrajectory = moveArgs.action == ACTION_TYPE.Measure ? moveArgs.orderTrajectory : moveArgs.orderTrajectory.Skip(currentTagIndex).ToArray();
-
-                clsMapPoint[] Trajectory = moveArgs.nextMoveTrajectory.Count() == 1 ?
-                                            moveArgs.nextMoveTrajectory.ToArray() : moveArgs.nextMoveTrajectory.Where(pt => pt.Point_ID != currentTag).ToArray();
+                bool _isSinglePt = moveArgs.nextMoveTrajectory.Count() == 1;
+                clsMapPoint[] Trajectory = _isSinglePt ? moveArgs.nextMoveTrajectory.ToArray() : moveArgs.nextMoveTrajectory.Where(pt => pt.Point_ID != currentTag).ToArray();
                 ACTION_TYPE action = moveArgs.action;
 
                 var taskFeedbackData = moveArgs.Feedback;
 
-                int feedBackCode = dispatcherModule.TaskFeedback(taskFeedbackData).Result; //回報任務狀態
-                agv.TaskExecuter.HandleVehicleTaskStatusFeedback(taskFeedbackData);
+                TaskStatusFeedBack(taskFeedbackData);  //回報任務狀態
 
                 int idx = 0;
                 //轉向第一個點
-                if (moveArgs.action == ACTION_TYPE.None)
+                if (!_isSinglePt && moveArgs.action == ACTION_TYPE.None)
                 {
                     await TurnToNextPoint(Trajectory);
                 }
-                if (Trajectory[0].Point_ID == runningSTatus.Last_Visited_Node)
+                if (!_isSinglePt && Trajectory[0].Point_ID == runningSTatus.Last_Visited_Node)
                 {
                     Trajectory = Trajectory.Skip(1).ToArray();
                 }
@@ -324,8 +350,7 @@ namespace VMSystem.AGV
                         await Task.Delay(1);
                     }
 
-                    feedBackCode = dispatcherModule.TaskFeedback(taskFeedbackData).Result; //回報任務狀態
-                    agv.TaskExecuter.HandleVehicleTaskStatusFeedback(taskFeedbackData);
+                    TaskStatusFeedBack(taskFeedbackData);
 
 
                     if (action == ACTION_TYPE.Measure && !homing)
@@ -639,7 +664,7 @@ namespace VMSystem.AGV
             runningSTatus.Alarm_Code = currentAlarms.ToArray();
         }
 
-        internal void EMO()
+        internal async void EMO()
         {
             runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.DOWN;
             runningSTatus.Alarm_Code = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[1]
@@ -653,25 +678,70 @@ namespace VMSystem.AGV
                          Alarm_ID = 20,
                  }
             };
-            CancelTask(delay: 10);
-            agv.AGVOfflineFromAGV(out string msg);
+            waitReplanflag = false;
+            moveCancelTokenSource?.Cancel();
+            TaskCancelTokenSource?.Cancel();
+
+            await WaitAlarmCodeReported(new List<AlarmCodes>() { AlarmCodes.EMS });
+
+            _currentBarcodeMoveArgs.Feedback.TaskStatus = TASK_RUN_STATUS.ACTION_FINISH;
+            while (AGVS.previousRunningStatusReport_via_WEBAPI.Alarm_Code.Length == 0)
+            {
+                await Task.Delay(10);
+            }
+            TaskStatusFeedBack(_currentBarcodeMoveArgs.Feedback);
+
+        }
+        private async Task WaitAlarmCodeReported(List<AlarmCodes> alarms_tracking)
+        {
+            string _alarm_codes_str = string.Join(",", alarms_tracking);
+            bool alarm_reported()
+            {
+                List<int> alarm_codes_reported = new List<int>();
+                if (AGVS.UseWebAPI)
+                {
+                    lock (AGVS.previousRunningStatusReport_via_WEBAPI)
+                    {
+                        alarm_codes_reported = AGVS.previousRunningStatusReport_via_WEBAPI.Alarm_Code.Select(al => al.Alarm_ID).ToList();
+                    }
+                }
+                else
+                {
+                    lock (AGVS.previousRunningStatusReport_via_TCPIP)
+                    {
+                        alarm_codes_reported = AGVS.previousRunningStatusReport_via_TCPIP.Alarm_Code.Select(al => al.Alarm_ID).ToList();
+                    }
+                }
+                return alarms_tracking.All(alarm => alarm_codes_reported.Contains((int)alarm));
+            }
+
+            CancellationTokenSource cancel_wait = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (!alarm_reported())
+            {
+                await Task.Delay(1);
+                if (cancel_wait.IsCancellationRequested)
+                {
+                    return;
+                }
+            }
         }
         internal void CancelTask(int delay = 1000)
         {
             Task.Run(async () =>
             {
-                await Task.Delay(delay); //模擬車控走行到一半還不能馬上停下的狀況
-
-                waitReplanflag = false;
-                moveCancelTokenSource?.Cancel();
-                TaskCancelTokenSource?.Cancel();
-
                 if (runningSTatus.AGV_Status != clsEnums.MAIN_STATUS.RUN)
                 {
                     _currentBarcodeMoveArgs.Feedback.TaskStatus = TASK_RUN_STATUS.ACTION_FINISH;
                     await WaitStatusNotRunReported();
-                    agv.TaskExecuter.HandleVehicleTaskStatusFeedback(_currentBarcodeMoveArgs.Feedback);
+                    TaskStatusFeedBack(_currentBarcodeMoveArgs.Feedback, true);
+                    return;
                 }
+                await Task.Delay(delay); //模擬車控走行到一半還不能馬上停下的狀況
+                waitReplanflag = false;
+                moveCancelTokenSource?.Cancel();
+                TaskCancelTokenSource?.Cancel();
+
+
             });
 
             //runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.IDLE;

@@ -156,7 +156,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             await WaitAGVNotRunning(message);
             Agv.TaskExecuter.Init();
             UpdateStateDisplayMessage($"Agv.TaskExecuter.Init...");
-            await Task.Delay(500);
+            await Task.Delay(200);
         }
 
 
@@ -510,20 +510,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         Debouncer _SendCancleRequestToAGVDebouncer = new Debouncer();
         internal async Task SendCancelRequestToAGV()
         {
-            _SendCancleRequestToAGVDebouncer.Debounce(async () =>
+            try
             {
-                try
-                {
-                    if (Agv == null)
-                        return;
-                    await Agv?.TaskExecuter?.TaskCycleStop(this.OrderData?.TaskName);
-                }
-                catch (Exception ex)
-                {
-                    logger?.Error(ex);
-                    throw ex;
-                }
-            }, 200);
+                if (Agv == null)
+                    return;
+                await Agv?.TaskExecuter?.TaskCycleStop(this.OrderData?.TaskName);
+            }
+            catch (Exception ex)
+            {
+                logger?.Error(ex);
+                throw ex;
+            }
         }
 
         internal void Replan(List<int> tags)
@@ -555,7 +552,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             Agv.OnTaskCancel += TaskCancelHandler;
             Agv.TaskExecuter.OnActionFinishReported += ActionFinishFeedbackHandler;
-            _WaitAGVTaskDoneMRE.WaitOne();
+            _WaitAGVTaskDoneMRE.WaitOne(TimeSpan.FromSeconds(Debugger.IsAttached?10:180));
         }
 
         public virtual bool IsThisTaskDone(FeedbackData feedbackData)
@@ -780,12 +777,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
                 Stopwatch stopwatch = Stopwatch.StartNew();
                 await Task.Delay(100);
-                if (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
+                bool _isAGVRun = Agv.main_state == clsEnums.MAIN_STATUS.RUN;
+                if (!_isAGVRun)
                 {
                     await Task.Delay(300);
                 }
 
-                string logMsg = $"{message} :: Waiting for {Agv.Name} main status not RUN and Action Finish Report...";
+                string logMsg = $"{message} :: Waiting for [{Agv.Name}] main status not RUN and Action Finish Report...";
                 NotifyServiceHelper.WARNING(logMsg);
                 while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
                 {
@@ -799,6 +797,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
                 logger.Trace($"AGV Not RUN. Now is {Agv.main_state}");
                 stopwatch.Stop();
+
                 bool inTime = waitActionFinishReportedManualRestEvent.WaitOne(TimeSpan.FromSeconds(3));
                 if (!inTime)
                 {

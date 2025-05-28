@@ -652,7 +652,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 async Task<MapPoint> ReplanWork(string message, bool cycleStopCommandSend = true, bool unRegistPtIncluedSubRegistedPt = false)
                 {
                     await CycleStopRequestAsync(message);
-                    await WaitAGVNotRunningAndActionFinishReported("Cycle Stop");
                     await StaMap.UnRegistPointsOfAGVRegisted(Agv, unRegistPtIncluedSubRegistedPt);
                     Agv.NavigationState.ResetNavigationPoints();
                     _previsousTrajectorySendToAGV.Clear();
@@ -661,11 +660,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             catch (TaskCanceledException ex)
             {
-                UpdateStateDisplayMessage($"任務取消中");
-                await WaitAGVNotRunningAndActionFinishReported("任務取消");
-
                 if (Agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN)
                     throw new AGVStatusDownException();
+                UpdateStateDisplayMessage($"任務取消中");
+                await WaitAGVNotRunningAndActionFinishReported("任務取消");
                 throw ex;
             }
             catch (Exception ex)
