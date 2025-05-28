@@ -149,6 +149,8 @@ namespace VMSystem.BackgroundServices
                 dto.StationName = currentLocDisplay;
                 dto.AppVersion = agv.states.AppVersion;
                 dto.AvailableDiskSpace = agv.states.AvailableDiskSpace;
+                dto.ForkHorizontalPosition = agv.states.ForkStatus.HorizonPose;
+                dto.ForkVerticalPosition = agv.states.ForkStatus.VerticalPose;
                 return dto;
             }
             ;
