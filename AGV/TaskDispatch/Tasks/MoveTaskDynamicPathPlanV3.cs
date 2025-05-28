@@ -670,7 +670,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             finally
             {
-                await WaitAGVNotRunning();
+                await WaitAGVNotRunningAndActionFinishReported();
                 StaMap.OnDefaultMapChanged -= PathFinder_OnDefaultMapChanged;
                 mapUse = null;
                 Agv.NavigationState.StateReset();

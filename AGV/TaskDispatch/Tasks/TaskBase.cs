@@ -751,6 +751,54 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             logger.Trace($"AGV Not RUN. Now is{Agv.main_state}");
             stopwatch.Stop();
         }
+        protected async Task WaitAGVNotRunningAndActionFinishReported(string message = "")
+        {
+            logger.Info($"Start wait AGV Not Running and ActionFinishReported..Begin Status={Agv.main_state}.(Trigger by :{message})");
+
+            bool isActionFinishReported = false;
+            using ManualResetEvent waitActionFinishReportedManualRestEvent = new ManualResetEvent(false);
+            Agv.TaskExecuter.OnActionFinishReported += TaskExecuter_OnActionFinishReported;
+            void TaskExecuter_OnActionFinishReported(object? sender, FeedbackData e)
+            {
+                logger.Trace($"{Agv.Name} ActionFinishReported ,TaskSimplex={e.TaskSimplex}");
+                isActionFinishReported = true;
+                waitActionFinishReportedManualRestEvent.Set();
+            }
+            try
+            {
+                Stopwatch stopwatch = Stopwatch.StartNew();
+                await Task.Delay(100);
+                if (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
+                {
+                    await Task.Delay(500);
+                }
+
+                while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
+                {
+                    if (stopwatch.Elapsed.TotalSeconds > 3)
+                    {
+                        string logMsg = $"Waiting for {Agv.Name} main status not RUN...({message})";
+                        NotifyServiceHelper.WARNING(logMsg);
+                        logger?.Trace(logMsg);
+                        stopwatch.Restart();
+                    }
+                    await Task.Delay(10);
+                }
+                logger.Trace($"AGV Not RUN. Now is{Agv.main_state}");
+                stopwatch.Stop();
+                bool inTime = waitActionFinishReportedManualRestEvent.WaitOne(TimeSpan.FromSeconds(10));
+                logger.Trace($"Wait Action Finish Reported {(inTime ? "In-Time" : "Timeout!!!!!!")}");
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex);
+            }
+            finally
+            {
+                Agv.TaskExecuter.OnActionFinishReported -= TaskExecuter_OnActionFinishReported;
+            }
+        }
+
         /// <summary>
         /// 暫停當前導航
         /// </summary>
