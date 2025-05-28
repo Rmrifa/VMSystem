@@ -113,7 +113,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     throw new AGVStatusDownException();
                 ChangeWorkStationMoveStateForwarding();
                 ChangeWorkStationMoveStateBackwarding(1000);
-                await WaitAGVTaskDone();
+                await WaitAGVNotRunningAndActionFinishReported($"{ActionType} Action:");
                 LogInfoAsync("LUDLD Action End.");
                 if (this.ActionType == ACTION_TYPE.Unload)
                     UpdateActualCarrierIDFromAGVStateReported();
@@ -352,8 +352,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 MapPoint ptOfRotate = StaMap.GetPointByTagNumber(trajectory.Last().Point_ID);
                 ptOfRotate.Direction = avoidTheta;
                 Agv.NavigationState.UpdateNavigationPoints(new List<MapPoint> { ptOfRotate });
-                WaitAGVReachWorkStationMRE.Reset();
-                Agv.TaskExecuter.OnActionFinishReported += TaskExecuter_OnActionFinishReported;
                 string taskDownloadInfoStr = "Trajectory= " + string.Join("->", taskObj.Trajectory.Select(pt => pt.Point_ID)) + $",Theta={taskObj.Trajectory.Last().Theta}";
                 LogInfoAsync($"{Agv.Name} 即將旋轉至避車角度:{avoidTheta} !", true);
                 (TaskDownloadRequestResponse response, clsMapPoint[] trajectoryReturn) = await Agv.TaskExecuter.TaskDownload(this, taskObj, IsRotateToAvoidAngleTask: true);
@@ -364,7 +362,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     LogInfoAsync($"{Agv.Name} turn to avoid angle task download  failed.");
                     return;
                 }
-                WaitAGVReachWorkStationMRE.WaitOne();
+                await WaitAGVRunning();
+                await WaitAGVNotRunningAndActionFinishReported("Rotation to avoid angle");
             }
             catch (Exception ex)
             {

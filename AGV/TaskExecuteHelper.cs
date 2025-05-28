@@ -334,6 +334,10 @@ namespace VMSystem.AGV
                         }
                         return angle;
                     }
+                    else if (_TaskDonwloadToAGV.Trajectory.Length==1 && IsRotateToAvoidAngleTask)
+                    {
+                        return _TaskDonwloadToAGV.Trajectory.Last().Theta;
+                    }
                     else if (_TaskDonwloadToAGV.Trajectory.Length > 1)
                     {
                         //停車角度為倒數第二個點往最後一個點的朝向角度
