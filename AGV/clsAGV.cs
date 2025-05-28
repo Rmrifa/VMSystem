@@ -388,31 +388,56 @@ namespace VMSystem.AGV
                 }
             }
         }
-
+        private clsAlarmDto _lastDisconnectAlarmDto;
         public bool connected
         {
             get => _connected;
             set
             {
                 if (value)
+                {
                     lastTimeAliveCheckTime = DateTime.Now;
+
+                    if (_lastDisconnectAlarmDto != null)
+                    {
+                        _lastDisconnectAlarmDto=null;
+                        AlarmManagerCenter.SetAlarmCheckedAsync(this.Name, ALARMS.AGVS_DISCONNECT_WITH_VMS, "Automation");
+                    }
+
+                }
+
+                if (!value && main_state == MAIN_STATUS.RUN)
+                {
+                    AlarmManagerCenter.AddAlarmAsync(ALARMS.AGVS_DISCONNECT_WITH_VMS, level: ALARM_LEVEL.WARNING, Equipment_Name: this.Name, location: currentMapPoint.Graph.Display).ContinueWith(t =>
+                    {
+                        _lastDisconnectAlarmDto = t.Result;
+                    });
+                    return;
+                }
 
                 if (_connected != value)
                 {
                     bool reconnected = !_connected && value;
-                    if (reconnected && online_state_when_disconnected == ONLINE_STATE.ONLINE)
-                    {
-                        logger.Info("Re-online request to AGV when reconnected");
-                        (bool succsss, int resultCode) = AGVOnlineFromAGVS(out string msg);
-                        if (!succsss)
-                        {
-                            logger.Error($"AGV Re-Online Request Failed: {msg}");
-                            online_state = ONLINE_STATE.OFFLINE;
-                        }
-                        else
-                            online_state = ONLINE_STATE.ONLINE;
-                    }
+
                     _connected = value;
+
+                    if (reconnected )
+                    {
+                        if (online_state_when_disconnected == ONLINE_STATE.ONLINE)
+                        {
+
+                            logger.Info("Re-online request to AGV when reconnected");
+                            (bool succsss, int resultCode) = AGVOnlineFromAGVS(out string msg);
+                            if (!succsss)
+                            {
+                                logger.Error($"AGV Re-Online Request Failed: {msg}");
+                                online_state = ONLINE_STATE.OFFLINE;
+                            }
+                            else
+                                online_state = ONLINE_STATE.ONLINE;
+                        }
+                    }
+
                     if (!_connected)
                     {
                         online_state_when_disconnected = online_state;
@@ -831,7 +856,7 @@ namespace VMSystem.AGV
                             //availabilityHelper.UpdateAGVMainState(main_state);
                             continue;
                         }
-                        if ((DateTime.Now - lastTimeAliveCheckTime).TotalSeconds > (Debugger.IsAttached ? 60 : 20))
+                        if ((DateTime.Now - lastTimeAliveCheckTime).TotalSeconds > (Debugger.IsAttached ? 5 : 20))
                         {
                             connected = false;
                         }
