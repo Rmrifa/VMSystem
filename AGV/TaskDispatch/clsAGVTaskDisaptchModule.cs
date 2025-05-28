@@ -44,7 +44,8 @@ namespace VMSystem.AGV
             ChargingButBatteryUnderMiddleLevel,
             BatteryStatusError,
             SystemError,
-            Disconnection
+            Disconnection,
+            Initializing
         }
 
         internal int previousNoUsableChargerTag = -1;
@@ -332,7 +333,8 @@ namespace VMSystem.AGV
             {
                 if (!agv.connected)
                     return AGV_ORDERABLE_STATUS.Disconnection;
-
+                if (agv.main_state == MAIN_STATUS.Initializing)
+                    return AGV_ORDERABLE_STATUS.Initializing;
                 if (agv.main_state == clsEnums.MAIN_STATUS.DOWN)
                     return AGV_ORDERABLE_STATUS.AGV_STATUS_ERROR;
 
@@ -501,6 +503,9 @@ namespace VMSystem.AGV
                                 OrderHandler.RunningTask.UpdateStateDisplayMessage("OFFLINE");
                                 break;
                             case AGV_ORDERABLE_STATUS.EXECUTING_RESUME:
+                                break;
+                            case AGV_ORDERABLE_STATUS.Initializing:
+                                OrderHandler.RunningTask.UpdateStateDisplayMessage("Initializing");
                                 break;
                             default:
                                 break;
