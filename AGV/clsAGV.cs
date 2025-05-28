@@ -400,9 +400,22 @@ namespace VMSystem.AGV
                 if (_connected != value)
                 {
                     bool reconnected = !_connected && value;
+                    if (reconnected && online_state_when_disconnected == ONLINE_STATE.ONLINE)
+                    {
+                        logger.Info("Re-online request to AGV when reconnected");
+                        (bool succsss, int resultCode) = AGVOnlineFromAGVS(out string msg);
+                        if (!succsss)
+                        {
+                            logger.Error($"AGV Re-Online Request Failed: {msg}");
+                            online_state = ONLINE_STATE.OFFLINE;
+                        }
+                        else
+                            online_state = ONLINE_STATE.ONLINE;
+                    }
                     _connected = value;
                     if (!_connected)
                     {
+                        online_state_when_disconnected = online_state;
                         online_mode_req = online_state = ONLINE_STATE.OFFLINE;
                     }
                 }
@@ -413,6 +426,9 @@ namespace VMSystem.AGV
         public ONLINE_STATE online_mode_req { get; set; } = ONLINE_STATE.OFFLINE;
 
         public clsEnums.ONLINE_STATE _online_state;
+
+        public clsEnums.ONLINE_STATE online_state_when_disconnected = ONLINE_STATE.OFFLINE;
+
         public virtual clsEnums.ONLINE_STATE online_state
         {
             get => _online_state;
