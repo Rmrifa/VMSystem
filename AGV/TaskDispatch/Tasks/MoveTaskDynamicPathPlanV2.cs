@@ -934,7 +934,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             finalMapPoint = this.OrderData.GetFinalMapPoint(this.Agv, this.Stage);
             DestineTag = finalMapPoint.TagNumber;
             await StartNavigation(finalMapPoint);
-            await Task.Delay(500);
+            //await Task.Delay(500);
         }
 
         protected virtual async Task<bool> RestoreClosedPathes(string triggerBy = "")

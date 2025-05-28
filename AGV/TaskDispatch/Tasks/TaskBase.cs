@@ -746,7 +746,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             if (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
             {
-                await Task.Delay(500);
+                await Task.Delay(100);
             }
 
             while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
@@ -782,28 +782,31 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 await Task.Delay(100);
                 if (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
                 {
-                    await Task.Delay(500);
+                    await Task.Delay(300);
                 }
 
+                string logMsg = $"{message} :: Waiting for {Agv.Name} main status not RUN and Action Finish Report...";
+                NotifyServiceHelper.WARNING(logMsg);
                 while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
                 {
                     if (stopwatch.Elapsed.TotalSeconds > 3)
                     {
-                        string logMsg = $"{message} :: Waiting for {Agv.Name} main status not RUN and Action Finish Report...";
                         NotifyServiceHelper.WARNING(logMsg);
                         logger?.Trace(logMsg);
                         stopwatch.Restart();
                     }
                     await Task.Delay(10);
                 }
-                logger.Trace($"AGV Not RUN. Now is{Agv.main_state}");
+                logger.Trace($"AGV Not RUN. Now is {Agv.main_state}");
                 stopwatch.Stop();
-                bool inTime = waitActionFinishReportedManualRestEvent.WaitOne(TimeSpan.FromSeconds(10));
+                bool inTime = waitActionFinishReportedManualRestEvent.WaitOne(TimeSpan.FromSeconds(3));
                 if (!inTime)
                 {
                     OnWaitVehicleActionFinishReportedTimeout?.Invoke(this, new WaitActionFinishTimeoutEventargs(this.Agv, this));
                 }
-                logger.Trace($"Wait Action Finish Reported {(inTime ? "In-Time" : "Timeout!!!!!!")}");
+                string msg = $"Wait Action Finish Reported {(inTime ? "In-Time" : "Timeout!!!!!!")}";
+                logger.Trace(msg);
+                NotifyServiceHelper.INFO(msg);
             }
             catch (Exception ex)
             {
