@@ -760,7 +760,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             logger.Trace($"AGV Not RUN. Now is{Agv.main_state}");
             stopwatch.Stop();
         }
-        protected async Task WaitAGVNotRunningAndActionFinishReported(string message = "")
+        protected async Task WaitAGVNotRunningAndActionFinishReported(string message ,CancellationToken cancellationToken)
         {
             logger.Info($"Start wait AGV Not Running and ActionFinishReported..Begin Status={Agv.main_state}.(Trigger by :{message})");
 
@@ -780,7 +780,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 bool _isAGVRun = Agv.main_state == clsEnums.MAIN_STATUS.RUN;
                 if (!_isAGVRun)
                 {
-                    await Task.Delay(300);
+                    await Task.Delay(300, cancellationToken);
                 }
 
                 string logMsg = $"{message} :: Waiting for [{Agv.Name}] main status not RUN and Action Finish Report...";
@@ -793,7 +793,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         logger?.Trace(logMsg);
                         stopwatch.Restart();
                     }
-                    await Task.Delay(10);
+                    await Task.Delay(10, cancellationToken);
                 }
                 logger.Trace($"AGV Not RUN. Now is {Agv.main_state}");
                 stopwatch.Stop();
@@ -806,6 +806,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 string msg = $"Wait Action Finish Reported {(inTime ? "In-Time" : "Timeout!!!!!!")}";
                 logger.Trace(msg);
                 NotifyServiceHelper.INFO(msg);
+            }
+            catch (TaskCanceledException ex)
+            {
+                throw ex;
             }
             catch (Exception ex)
             {

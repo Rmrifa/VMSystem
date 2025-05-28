@@ -529,7 +529,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             {
 
                                 //if (subStage == Stage)
-                                await WaitAGVNotRunningAndActionFinishReported("Destine Reach");
+                                await WaitAGVNotRunningAndActionFinishReported("Destine Reach", _TaskCancelTokenSource.Token);
                                 //else
                                 //    await WaitAGVNotRunning();
                                 if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
@@ -663,7 +663,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 if (Agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN)
                     throw new AGVStatusDownException();
                 UpdateStateDisplayMessage($"任務取消中");
-                await WaitAGVNotRunningAndActionFinishReported("任務取消");
+                await WaitAGVNotRunningAndActionFinishReported("任務取消", CancellationToken.None);
                 throw ex;
             }
             catch (Exception ex)

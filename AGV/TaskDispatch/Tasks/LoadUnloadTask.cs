@@ -113,13 +113,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     throw new AGVStatusDownException();
                 ChangeWorkStationMoveStateForwarding();
                 ChangeWorkStationMoveStateBackwarding(1000);
-                await WaitAGVNotRunningAndActionFinishReported($"{ActionType} Action:");
+                await WaitAGVNotRunningAndActionFinishReported($"{ActionType} Action:", _TaskCancelTokenSource.Token);
                 LogInfoAsync("LUDLD Action End.");
                 if (this.ActionType == ACTION_TYPE.Unload)
                     UpdateActualCarrierIDFromAGVStateReported();
                 UpdateLDULDTime();
                 await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, EQPoint.TagNumber, ActionType, true, Agv.Name);
-
             }
             catch (AGVStatusDownException)
             {
@@ -363,7 +362,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     return;
                 }
                 await WaitAGVRunning();
-                await WaitAGVNotRunningAndActionFinishReported("Rotation to avoid angle");
+                await WaitAGVNotRunningAndActionFinishReported("Rotation to avoid angle", _TaskCancelTokenSource.Token);
             }
             catch (Exception ex)
             {
