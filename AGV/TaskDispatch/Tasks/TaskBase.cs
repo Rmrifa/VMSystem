@@ -789,7 +789,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 {
                     if (stopwatch.Elapsed.TotalSeconds > 3)
                     {
-                        string logMsg = $"Waiting for {Agv.Name} main status not RUN...({message})";
+                        string logMsg = $"{message} :: Waiting for {Agv.Name} main status not RUN and Action Finish Report...";
                         NotifyServiceHelper.WARNING(logMsg);
                         logger?.Trace(logMsg);
                         stopwatch.Restart();
