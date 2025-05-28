@@ -34,13 +34,25 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
     public abstract partial class TaskBase : clsTaskDatabaseWriteableAbstract
     {
+        public class WaitActionFinishTimeoutEventargs : EventArgs
+        {
+            public readonly IAGV vehicle;
+            public readonly TaskBase runningTask;
+            public WaitActionFinishTimeoutEventargs(IAGV vehicle, TaskBase runningTask)
+            {
+                this.vehicle = vehicle;
+                this.runningTask = runningTask;
+
+            }
+        }
+
         public delegate Task<clsMoveTaskEvent> BeforeMoveToNextGoalDelegate(clsMoveTaskEvent args);
         public static BeforeMoveToNextGoalDelegate BeforeMoveToNextGoalTaskDispatch;
 
         public delegate clsLeaveFromWorkStationConfirmEventArg BeforeLeaveFromWorkStationDelegate(clsLeaveFromWorkStationConfirmEventArg args);
         public static BeforeLeaveFromWorkStationDelegate BeforeLeaveFromWorkStation;
         public static event EventHandler<PathConflicRequest> OnPathConflicForSoloveRequest;
-
+        public static event EventHandler<WaitActionFinishTimeoutEventargs> OnWaitVehicleActionFinishReportedTimeout;
         public event EventHandler OnTaskDone;
 
         protected Map CurrentMap => StaMap.Map;
@@ -787,6 +799,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 logger.Trace($"AGV Not RUN. Now is{Agv.main_state}");
                 stopwatch.Stop();
                 bool inTime = waitActionFinishReportedManualRestEvent.WaitOne(TimeSpan.FromSeconds(10));
+                if (!inTime)
+                {
+                    OnWaitVehicleActionFinishReportedTimeout?.Invoke(this, new WaitActionFinishTimeoutEventargs(this.Agv, this));
+                }
                 logger.Trace($"Wait Action Finish Reported {(inTime ? "In-Time" : "Timeout!!!!!!")}");
             }
             catch (Exception ex)

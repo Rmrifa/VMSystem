@@ -46,6 +46,7 @@ namespace VMSystem.TrafficControl
             SystemModes.OnRunModeON += HandleRunModeOn;
             TaskBase.BeforeMoveToNextGoalTaskDispatch += ProcessTaskRequest;
             TaskBase.OnPathConflicForSoloveRequest += HandleOnPathConflicForSoloveRequest;
+            TaskBase.OnWaitVehicleActionFinishReportedTimeout += HandleWaitVehicleActionFinishReportedTimeout;
             MoveTaskDynamicPathPlanV3.OnRequestVehicleLeaveWorkStationRequest += HandleOnRequestVehicleLeaveWorkStationRequest;
             LoadUnloadTask.OnReleaseEntryPointRequesting += LoadUnloadTask_OnReleaseEntryPointRequesting;
             LoadAtDestineTask.OnAGVDownBeforeEnteryToWorkstation += LoadAtDestineTask_OnAGVDownBeforeEnteryToWorkstation;
@@ -53,6 +54,10 @@ namespace VMSystem.TrafficControl
             logger.Debug("TrafficControlCenter Initialized");
         }
 
+        private static void HandleWaitVehicleActionFinishReportedTimeout(object? sender, TaskBase.WaitActionFinishTimeoutEventargs e)
+        {
+            AlarmManagerCenter.AddAlarmAsync(ALARMS.WaitVehicleActionFinishReportedTimeout, ALARM_SOURCE.AGVS, level: ALARM_LEVEL.WARNING, Equipment_Name: e.vehicle.Name, taskName: e.runningTask.TaskName);
+        }
 
         private static void LoadAtDestineTask_OnAGVDownBeforeEnteryToWorkstation(object? sender, (IAGV agv, List<int> alarmCodes) e)
         {
