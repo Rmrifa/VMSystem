@@ -21,6 +21,7 @@
 		<AssemblyInfoVersionType>SettingsVersion</AssemblyInfoVersionType>
 		<InheritWinAppVersionFrom>None</InheritWinAppVersionFrom>
 		<AssemblyVersionSettings>IncrementOnDemand.IncrementOnDemand.IncrementOnDemand.None</AssemblyVersionSettings>
+		<WarningLevel>0</WarningLevel>
 	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
 		<ShouldCreateLogs>True</ShouldCreateLogs>
@@ -32,6 +33,7 @@
 		<InheritWinAppVersionFrom>None</InheritWinAppVersionFrom>
 		<AssemblyVersionSettings>IncrementOnDemand.IncrementOnDemand.IncrementOnDemand.None</AssemblyVersionSettings>
 		<AssemblyInfoVersionType>SettingsVersion</AssemblyInfoVersionType>
+		<WarningLevel>0</WarningLevel>
 	</PropertyGroup>
 	<PropertyGroup>
 		<NoWarn>$(NoWarn);1591</NoWarn>
