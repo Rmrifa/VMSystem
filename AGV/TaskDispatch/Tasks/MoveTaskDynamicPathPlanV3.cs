@@ -342,7 +342,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 if (result.ReturnCode == 0)
                                 {
-                                    await WaitAGVNotRunning("等待原地旋轉面向下一點位完成..");
+                                    await WaitAGVRunning();
+                                    await WaitAGVNotRunningAndActionFinishReported("等待原地旋轉面向下一點位完成..", _TaskCancelTokenSource.Token);
+
+                                    if (_TaskCancelTokenSource.IsCancellationRequested)
+                                        break;
+
+                                    //await WaitAGVNotRunning("等待原地旋轉面向下一點位完成..");
                                     searchStartPt = await ReplanWork("等待原地旋轉面向下一點位完成..", unRegistPtIncluedSubRegistedPt: true);
                                     tempDestine = finalMapPoint;
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
