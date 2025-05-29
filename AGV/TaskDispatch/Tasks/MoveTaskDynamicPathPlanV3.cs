@@ -342,6 +342,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 if (result.ReturnCode == 0)
                                 {
+                                    ReleaseTrafficLock(ref getTrafficNavigationPrority);
+
                                     await WaitAGVRunning();
                                     await WaitAGVNotRunningAndActionFinishReported("等待原地旋轉面向下一點位完成..", _TaskCancelTokenSource.Token);
 
@@ -349,8 +351,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         break;
 
                                     //await WaitAGVNotRunning("等待原地旋轉面向下一點位完成..");
-                                    searchStartPt = await ReplanWork("等待原地旋轉面向下一點位完成..", unRegistPtIncluedSubRegistedPt: true);
+                                    searchStartPt = await ReplanWork("等待原地旋轉面向下一點位完成..", cycleStopCommandSend: false, unRegistPtIncluedSubRegistedPt: true);
                                     tempDestine = finalMapPoint;
+                                    await Task.Delay(50);
                                     CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                     break;
                                 }
@@ -657,7 +660,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 async Task<MapPoint> ReplanWork(string message, bool cycleStopCommandSend = true, bool unRegistPtIncluedSubRegistedPt = false)
                 {
-                    await CycleStopRequestAsync(message);
+                    if (cycleStopCommandSend)
+                        await CycleStopRequestAsync(message);
                     await StaMap.UnRegistPointsOfAGVRegisted(Agv, unRegistPtIncluedSubRegistedPt);
                     Agv.NavigationState.ResetNavigationPoints();
                     _previsousTrajectorySendToAGV.Clear();

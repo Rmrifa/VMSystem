@@ -404,17 +404,23 @@ namespace VMSystem.AGV
         public void UpdateNavigationPoints(IEnumerable<MapPoint> pathPoints)
         {
             List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
-            NextNavigtionPoints = pathPoints.ToList();
-            //NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), vehicleLength, vehicleWidth, vehicleLength);
-            NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), lengthWithExpand, widthWithExpand, rotationSquareSideLen
+
+            lock (NextNavigtionPoints)
+                NextNavigtionPoints = pathPoints.ToList();
+
+            lock (NextPathOccupyRegions)
+                NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), lengthWithExpand, widthWithExpand, rotationSquareSideLen
                                                                                     , firstRotateSquareLen: rotationSquareSideLen, isUseForCalculateConflic: false);
         }
 
         public void ResetNavigationPoints(bool useOriginalVehicleSize = false)
         {
-            NextNavigtionPoints = new List<MapPoint> { Vehicle.currentMapPoint };
+            lock (NextNavigtionPoints)
+                NextNavigtionPoints = new List<MapPoint> { Vehicle.currentMapPoint };
             bool isAgvAtMainPath = Vehicle.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal;
-            NextPathOccupyRegions = _CreateInitOcuupyRegions(useOriginalVehicleSize: true);
+
+            lock (NextPathOccupyRegions)
+                NextPathOccupyRegions = _CreateInitOcuupyRegions(useOriginalVehicleSize: true);
         }
         public void ResetNavigationPointsOfPathCalculation()
         {
