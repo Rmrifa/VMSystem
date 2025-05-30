@@ -96,7 +96,7 @@ namespace VMSystem.AGV
                         logger.Warn(logMsg);
                         NotifyServiceHelper.WARNING(logMsg);
 
-                        await TaskCycleStop(lastTaskDonwloadToAGV.Task_Name);
+                        await CycleStopAndWaitActionFinish(lastTaskDonwloadToAGV.Task_Name);
                         //重新生成軌跡
                         int vehicleCurrentTag = Vehicle.states.Last_Visited_Node;
                         if (_TaskDonwloadToAGV.Action_Type == ACTION_TYPE.None)
@@ -334,7 +334,7 @@ namespace VMSystem.AGV
                         }
                         return angle;
                     }
-                    else if (_TaskDonwloadToAGV.Trajectory.Length==1 && IsRotateToAvoidAngleTask)
+                    else if (_TaskDonwloadToAGV.Trajectory.Length == 1 && IsRotateToAvoidAngleTask)
                     {
                         return _TaskDonwloadToAGV.Trajectory.Last().Theta;
                     }
@@ -474,21 +474,49 @@ namespace VMSystem.AGV
             }
         }
 
+        public class CycleStopRequestedEventArgs : EventArgs
+        {
+            public readonly bool isNotProcessed;
+            public CycleStopRequestedEventArgs(bool isNotProcessed)
+            {
+                this.isNotProcessed = isNotProcessed;
+            }
+
+        }
+
+        internal event EventHandler<CycleStopRequestedEventArgs> onCycleStopRequested;
         /// <summary>
         /// 請求車輛結束當前任務並等待車輛回報ACTION_FINISH
         /// </summary>
         /// <returns></returns>
-        internal async Task TaskCycleStop(string TaskName)
+        internal async Task CycleStopAndWaitActionFinish(string TaskName)
         {
+
+            Task WaitActionFinishReportedTask = new Task(async () =>
+            {
+                WaitACTIONFinishReportedMRE.Reset();
+                bool isAGVIDLE = Vehicle.main_state != clsEnums.MAIN_STATUS.RUN;
+                logger.Trace("TaskCycleStop: Waiting for AGV report ACTION_FINISH");
+                bool actionFinishDone = WaitACTIONFinishReportedMRE.WaitOne(isAGVIDLE ? TimeSpan.FromSeconds(10) : TimeSpan.FromMinutes(3));
+                if (!actionFinishDone)
+                    logger.Warn("Wait Action_Finish Timeout" + $"{(isAGVIDLE ? "-對閒置中的AGV下發Cycle Stop但沒有收到Action Finish回報!" : "")}");
+                else
+                    logger.Info("Vehicle Action_Finish Reported!");
+            });
+
             try
             {
                 if (lastTaskDonwloadToAGV == null)
+                {
+                    onCycleStopRequested?.Invoke(this, new CycleStopRequestedEventArgs(true));
                     return;
+                }
 
                 if (lastTaskDonwloadToAGV.Action_Type != ACTION_TYPE.None)
                 {
                     logger.Warn("TaskCycleStop: Not support for non-normal move task!");
                     NotifyServiceHelper.WARNING($"{Vehicle.Name} TaskCycleStop: Not support for non-normal move task!");
+                    onCycleStopRequested?.Invoke(this, new CycleStopRequestedEventArgs(true));
                     return;
                 }
                 clsCancelTaskCmd reset_cmd = new clsCancelTaskCmd()
@@ -497,7 +525,9 @@ namespace VMSystem.AGV
                     Task_Name = TaskName,
                     TimeStamp = DateTime.Now,
                 };
-                WaitACTIONFinishReportedMRE.Reset();
+
+                WaitActionFinishReportedTask.Start();
+
                 SimpleRequestResponse taskStateResponse = new SimpleRequestResponse();
                 bool isAGVIDLE = Vehicle.main_state != clsEnums.MAIN_STATUS.RUN;
                 if (Vehicle.simulationMode)
@@ -515,21 +545,16 @@ namespace VMSystem.AGV
                         taskStateResponse = Vehicle.TcpClientHandler.SendTaskCancelMessage(reset_cmd);
                     }
                 }
+
+                onCycleStopRequested?.Invoke(this, new CycleStopRequestedEventArgs(false));
                 logger.Info($"Task Cycle Stop To AGV:\n{reset_cmd.ToJson()}");
                 logger.Info($"AGV Response Of Task Cycle Stop:\n{taskStateResponse.ToJson()}");
 
+                if (taskStateResponse.ReturnCode != RETURN_CODE.OK)
+                    WaitACTIONFinishReportedMRE.Set();
 
-                if (taskStateResponse.ReturnCode == RETURN_CODE.OK)
-                {
-                    logger.Trace("TaskCycleStop: Waiting for AGV report ACTION_FINISH");
+                await WaitActionFinishReportedTask;
 
-                    bool actionFinishDone = WaitACTIONFinishReportedMRE.WaitOne(isAGVIDLE ? TimeSpan.FromSeconds(10) : TimeSpan.FromMinutes(3));
-                    if (!actionFinishDone)
-
-                        logger.Warn("Wait Action_Finish Timeout" + $"{(isAGVIDLE ? "-對閒置中的AGV下發Cycle Stop但沒有收到Action Finish回報!" : "")}");
-                    else
-                        logger.Info("Vehicle Action_Finish Reported!");
-                }
             }
             catch (Exception ex)
             {
@@ -582,6 +607,11 @@ namespace VMSystem.AGV
                 }
             });
 
+        }
+
+        internal void InvokeCycleStopRequested()
+        {
+            onCycleStopRequested?.Invoke(this, new CycleStopRequestedEventArgs(false));
         }
     }
 }

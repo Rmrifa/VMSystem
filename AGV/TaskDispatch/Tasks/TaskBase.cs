@@ -458,10 +458,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             var result = await TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(pointNames);
             return (result.confirm, result.message, pointNames);
         }
+
+        protected bool sendCycleStopRequestToAGVWhenOrderCanceled = true;
+
         public virtual async Task CancelTask(string hostAction = "", bool sendCycleStopToAGV = true)
         {
             try
             {
+                sendCycleStopRequestToAGVWhenOrderCanceled = sendCycleStopToAGV;
                 OrderHandlerBase? currentOrderHandler = Agv.CurrentOrderHandler();
                 TransportCommandDto transferCommand = currentOrderHandler?.transportCommand;
                 if (currentOrderHandler != null && transferCommand != null && !string.IsNullOrEmpty(hostAction))
@@ -488,8 +492,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 _TaskCancelTokenSource.Cancel();
                 IsTaskCanceled = true;
                 this.Dispose();
-                if (sendCycleStopToAGV)
-                    await SendCancelRequestToAGV();
                 NavigationResume(isResumeByWaitTimeout: false);
             }
             catch (Exception ex)
@@ -514,7 +516,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
                 if (Agv == null)
                     return;
-                await Agv?.TaskExecuter?.TaskCycleStop(this.OrderData?.TaskName);
+                await Agv?.TaskExecuter?.CycleStopAndWaitActionFinish(this.OrderData?.TaskName);
             }
             catch (Exception ex)
             {
@@ -552,7 +554,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             Agv.OnTaskCancel += TaskCancelHandler;
             Agv.TaskExecuter.OnActionFinishReported += ActionFinishFeedbackHandler;
-            _WaitAGVTaskDoneMRE.WaitOne(TimeSpan.FromSeconds(Debugger.IsAttached?10:180));
+            _WaitAGVTaskDoneMRE.WaitOne(TimeSpan.FromSeconds(Debugger.IsAttached ? 10 : 180));
         }
 
         public virtual bool IsThisTaskDone(FeedbackData feedbackData)
@@ -760,29 +762,31 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             logger.Trace($"AGV Not RUN. Now is{Agv.main_state}");
             stopwatch.Stop();
         }
-        protected async Task WaitAGVNotRunningAndActionFinishReported(string message ,CancellationToken cancellationToken)
-        {
-            logger.Info($"Start wait AGV Not Running and ActionFinishReported..Begin Status={Agv.main_state}.(Trigger by :{message})");
 
-            bool isActionFinishReported = false;
-            using ManualResetEvent waitActionFinishReportedManualRestEvent = new ManualResetEvent(false);
-            Agv.TaskExecuter.OnActionFinishReported += TaskExecuter_OnActionFinishReported;
-            void TaskExecuter_OnActionFinishReported(object? sender, FeedbackData e)
-            {
-                logger.Trace($"{Agv.Name} ActionFinishReported ,TaskSimplex={e.TaskSimplex}");
-                isActionFinishReported = true;
-                waitActionFinishReportedManualRestEvent.Set();
-            }
+
+        public enum WAIT_AGV_ACTION_FINISH_SITUATION
+        {
+            TASK_CANCELED,
+            MOVE_ACTION_DONE
+        }
+
+        protected async Task WaitAGVNotRunningAndActionFinishReported(string message, WAIT_AGV_ACTION_FINISH_SITUATION situation, CancellationToken cancellationToken)
+        {
             try
             {
-                Stopwatch stopwatch = Stopwatch.StartNew();
-                await Task.Delay(100);
-                bool _isAGVRun = Agv.main_state == clsEnums.MAIN_STATUS.RUN;
-                if (!_isAGVRun)
+                logger.Info($"Start wait AGV Not Running and ActionFinishReported..Begin Status={Agv.main_state}.(Trigger by :{message})");
+                if (situation == WAIT_AGV_ACTION_FINISH_SITUATION.TASK_CANCELED)
                 {
-                    await Task.Delay(300, cancellationToken);
+                    ManualResetEvent waitCycleStopReguestedMRE = new ManualResetEvent(false);
+                    Agv.TaskExecuter.onCycleStopRequested += TaskExecuter_onCycleStopRequested;
+                    void TaskExecuter_onCycleStopRequested(object? sender, TaskExecuteHelper.CycleStopRequestedEventArgs e)
+                    {
+                        Agv.TaskExecuter.onCycleStopRequested -= TaskExecuter_onCycleStopRequested;
+                        waitCycleStopReguestedMRE.Set();
+                    }
+                    waitCycleStopReguestedMRE.WaitOne();
                 }
-
+                Stopwatch stopwatch = Stopwatch.StartNew();
                 string logMsg = $"{message} :: Waiting for [{Agv.Name}] main status not RUN and Action Finish Report...";
                 NotifyServiceHelper.WARNING(logMsg);
                 while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
@@ -798,11 +802,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 logger.Trace($"AGV Not RUN. Now is {Agv.main_state}");
                 stopwatch.Stop();
 
-                bool inTime = waitActionFinishReportedManualRestEvent.WaitOne(TimeSpan.FromSeconds(3));
+
+                bool inTime = Agv.TaskExecuter.WaitACTIONFinishReportedMRE.WaitOne(TimeSpan.FromSeconds(3));
+
                 if (!inTime)
-                {
                     OnWaitVehicleActionFinishReportedTimeout?.Invoke(this, new WaitActionFinishTimeoutEventargs(this.Agv, this));
-                }
+
                 string msg = $"Wait Action Finish Reported {(inTime ? "In-Time" : "Timeout!!!!!!")}";
                 logger.Trace(msg);
                 NotifyServiceHelper.INFO(msg);
@@ -817,9 +822,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             finally
             {
-                Agv.TaskExecuter.OnActionFinishReported -= TaskExecuter_OnActionFinishReported;
             }
         }
+
 
         /// <summary>
         /// 暫停當前導航

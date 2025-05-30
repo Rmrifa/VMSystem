@@ -345,7 +345,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     ReleaseTrafficLock(ref getTrafficNavigationPrority);
 
                                     await WaitAGVRunning();
-                                    await WaitAGVNotRunningAndActionFinishReported("等待原地旋轉面向下一點位完成..", _TaskCancelTokenSource.Token);
+                                    await WaitAGVNotRunningAndActionFinishReported("等待原地旋轉面向下一點位完成..", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, _TaskCancelTokenSource.Token);
 
                                     if (_TaskCancelTokenSource.IsCancellationRequested)
                                         break;
@@ -538,7 +538,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             {
 
                                 //if (subStage == Stage)
-                                await WaitAGVNotRunningAndActionFinishReported("Destine Reach", _TaskCancelTokenSource.Token);
+                                await WaitAGVNotRunningAndActionFinishReported("Destine Reach", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, _TaskCancelTokenSource.Token);
                                 //else
                                 //    await WaitAGVNotRunning();
                                 if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
@@ -673,7 +673,21 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 if (Agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN)
                     throw new AGVStatusDownException();
                 UpdateStateDisplayMessage($"任務取消中");
-                await WaitAGVNotRunningAndActionFinishReported("任務取消", CancellationToken.None);
+
+                Task waitAgvActionFinishReportedTask = new Task(() => WaitAGVNotRunningAndActionFinishReported("任務取消", WAIT_AGV_ACTION_FINISH_SITUATION.TASK_CANCELED, CancellationToken.None));
+
+                if (!sendCycleStopRequestToAGVWhenOrderCanceled && Agv.main_state == clsEnums.MAIN_STATUS.RUN)
+                {
+                    waitAgvActionFinishReportedTask.Start();
+                    await Task.Delay(500);
+                    Agv.TaskExecuter.InvokeCycleStopRequested();
+                    await waitAgvActionFinishReportedTask;
+                }
+                else
+                {
+                    await SendCancelRequestToAGV();
+                }
+
                 throw ex;
             }
             catch (Exception ex)

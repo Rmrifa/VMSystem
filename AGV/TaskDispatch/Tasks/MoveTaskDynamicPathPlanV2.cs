@@ -655,7 +655,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                                                  RegionManager.IsRegionEnterable(Agv, Agv.NavigationState.RegionControlState.NextToGoRegion))
                             {
                                 CycleStopByWaitingRegionIsEnterable = true;
-                                await Agv.TaskExecuter.TaskCycleStop(OrderData.TaskName);
+                                await Agv.TaskExecuter.CycleStopAndWaitActionFinish(OrderData.TaskName);
                                 _previsousTrajectorySendToAGV.Clear();
                                 break;
                             }
