@@ -64,7 +64,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 Agv.OnAGVStatusDown += HandleAGVStatusDown;
                 await base.SendTaskToAGV();
                 ChangeWorkStationMoveStateBackwarding();
-                await WaitAGVTaskDone();
+                //await WaitAGVTaskDone();
+                await WaitAGVRunning();
+                await WaitAGVNotRunningAndActionFinishReported("Discharge", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, _TaskCancelTokenSource.Token);
                 if (OrderData.Action == ACTION_TYPE.Carry)
                 {
                     await MCSCIMService.VehicleDepartedReport(Agv.AgvIDStr, OrderData.soucePortID);

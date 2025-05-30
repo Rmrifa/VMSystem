@@ -160,10 +160,18 @@ namespace VMSystem.AGV
                 try
                 {
                     //一般走行須等待AGV上報 Navagating; otherwise 需等待AGV上報 Action_Start
-                    ManualResetEvent waitReportMRE = _TaskDonwloadToAGV.Action_Type == ACTION_TYPE.None ? WaitNavigatingReportedMRE : WaitActionStartReportedMRE;
-                    waitReportMRE.Reset();
-                    _LogDownloadRequest(_TaskDonwloadToAGV);
 
+                    Task<bool> waitTaskStatusFeedbackTask = Task.Run(() =>
+                    {
+                        Vehicle.CurrentRunningTask().LogInfoAsync("Wait AGV Task Status Feedback when task send");
+                        ManualResetEvent waitReportMRE = _TaskDonwloadToAGV.Action_Type == ACTION_TYPE.None ? WaitNavigatingReportedMRE : WaitActionStartReportedMRE;
+                        waitReportMRE.Reset();
+                        logger.Trace($"Start wait AGV Report Navigation Status.)");
+                        bool intime = waitReportMRE.WaitOne(TimeSpan.FromSeconds(3));
+                        return intime;
+                    });
+
+                    _LogDownloadRequest(_TaskDonwloadToAGV);
                     TaskDownloadRequestResponse taskStateResponse = new TaskDownloadRequestResponse();
 
                     if (Vehicle.options.Simulation)
@@ -175,19 +183,17 @@ namespace VMSystem.AGV
                         else
                             taskStateResponse = Vehicle.TcpClientHandler.SendTaskMessage(_TaskDonwloadToAGV);
                     }
-
                     logger.Info($"Response Of Task Download:\n{taskStateResponse.ToJson()}");
-                    if (taskStateResponse.ReturnCode == TASK_DOWNLOAD_RETURN_CODES.OK)
+
+                    if (taskStateResponse.ReturnCode != TASK_DOWNLOAD_RETURN_CODES.OK)
                     {
-                        logger.Trace($"Start wait AGV Report Navigation Status.)");
-                        bool seted = waitReportMRE.WaitOne(TimeSpan.FromSeconds(3));
-                        logger.Trace($"AGV Report Navigation Status => {(seted ? "Success" : "Timeout!")})");
+                        WaitNavigatingReportedMRE.Set();
+                        WaitActionStartReportedMRE.Set();
                     }
-                    else
-                    {
-                        //log 
-                        logger.Warn($"Task is Reject by AGV! ReturnCode={taskStateResponse.ReturnCode}");
-                    }
+
+                    bool inTime = await waitTaskStatusFeedbackTask;
+
+                    Vehicle.CurrentRunningTask().LogInfoAsync($"Wait AGV Task Status Feedback Result:{(inTime ? "In-Time" : "Timeout!!!")}");
 
                     return (taskStateResponse, _TaskDonwloadToAGV.ExecutingTrajecory);
                 }
