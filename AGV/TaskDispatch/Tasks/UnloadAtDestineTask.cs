@@ -3,6 +3,7 @@ using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.Microservices.MCS;
+using AGVSystemCommonNet6.Microservices.ResponseModel;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -39,6 +40,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         internal override async Task<(bool confirmed, ALARMS alarm_code, string message)> DistpatchToAGV()
         {
+
+            if (!OrderData.bypass_eq_status_check)
+            {
+                clsAGVSTaskReportResponse response = await VMSystem.Services.AGVSServicesTool.LoadUnloadActionStartReport(OrderData, this, isStartLDULDAction: true);
+                if (response.confirm == false)
+                {
+                    await HandleAGVSRejectLDULDActionStartReport(response.AlarmCode, response.message);
+                    return (response.confirm, response.AlarmCode, response.message);
+                }
+            }
+
             MCSCIMService.VehicleArrivedReport(Agv.AgvIDStr, OrderData.destinePortID).ContinueWith(async t =>
             {
                 await MCSCIMService.VehicleAcquireStartedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.destinePortID);
