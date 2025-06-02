@@ -33,7 +33,8 @@ namespace VMSystem.Extensions
         {
             if (agv == null)
                 return null;
-            return agv.taskDispatchModule.OrderHandler.RunningTask;
+            lock (agv.taskDispatchModule.OrderHandler)
+                return agv.taskDispatchModule.OrderHandler.RunningTask;
         }
         public static OrderHandlerBase CurrentOrderHandler(this IAGV agv)
         {

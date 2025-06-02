@@ -344,6 +344,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 {
                                     ReleaseTrafficLock(ref getTrafficNavigationPrority);
 
+                                    UpdateMoveStateMessage($"Rotate forward to next point...");
                                     await WaitAGVRunning();
                                     await WaitAGVNotRunningAndActionFinishReported("等待原地旋轉面向下一點位完成..", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, _TaskCancelTokenSource.Token);
 

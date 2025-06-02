@@ -41,7 +41,7 @@ namespace VMSystem.AGV
         private AGVSystemCommonNet6.Microservices.VMS.clsAGVOptions.PROTOCOL CommunicationProtocol => Vehicle.options.Protocol;
         private NLog.Logger logger;
 
-        internal ManualResetEvent WaitACTIONFinishReportedMRE = new ManualResetEvent(false);
+        internal ManualResetEvent WaitACTIONFinishReportedMRE = new ManualResetEvent(true);
         internal ManualResetEvent WaitNavigatingReportedMRE = new ManualResetEvent(false);
         internal ManualResetEvent WaitActionStartReportedMRE = new ManualResetEvent(false);
         private SemaphoreSlim TaskExecuteSemaphoreSlim = new SemaphoreSlim(1, 1);
@@ -512,13 +512,13 @@ namespace VMSystem.AGV
 
             try
             {
-                if (lastTaskDonwloadToAGV == null)
-                {
-                    onCycleStopRequested?.Invoke(this, new CycleStopRequestedEventArgs(true));
-                    return;
-                }
+                //if (lastTaskDonwloadToAGV == null)
+                //{
+                //    onCycleStopRequested?.Invoke(this, new CycleStopRequestedEventArgs(true));
+                //    return;
+                //}
 
-                if (lastTaskDonwloadToAGV.Action_Type != ACTION_TYPE.None)
+                if (lastTaskDonwloadToAGV != null && lastTaskDonwloadToAGV.Action_Type != ACTION_TYPE.None)
                 {
                     logger.Warn("TaskCycleStop: Not support for non-normal move task!");
                     NotifyServiceHelper.WARNING($"{Vehicle.Name} TaskCycleStop: Not support for non-normal move task!");
