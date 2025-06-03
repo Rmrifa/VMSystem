@@ -174,6 +174,7 @@ namespace VMSystem.AGV
                     _LogDownloadRequest(_TaskDonwloadToAGV);
                     TaskDownloadRequestResponse taskStateResponse = new TaskDownloadRequestResponse();
 
+                    WaitACTIONFinishReportedMRE.Reset();
                     if (Vehicle.options.Simulation)
                         taskStateResponse = Vehicle.AgvSimulation.ExecuteTask(_TaskDonwloadToAGV).Result;
                     else

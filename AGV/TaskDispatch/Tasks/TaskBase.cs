@@ -770,7 +770,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             MOVE_ACTION_DONE
         }
 
-        protected async Task WaitAGVNotRunningAndActionFinishReported(string message, WAIT_AGV_ACTION_FINISH_SITUATION situation, CancellationToken cancellationToken)
+        protected async Task WaitAGVNotRunningAndActionFinishReported(string message, WAIT_AGV_ACTION_FINISH_SITUATION situation, CancellationToken cancellationToken, int waitActionFinishReportTimeout = 30)
         {
             try
             {
@@ -786,31 +786,66 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     }
                     waitCycleStopReguestedMRE.WaitOne();
                 }
-                Stopwatch stopwatch = Stopwatch.StartNew();
-                string logMsg = $"{message} :: Waiting for [{Agv.Name}] main status not RUN and Action Finish Report...";
-                NotifyServiceHelper.WARNING(logMsg);
-                while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
+
+                Task waitMainStatusNotRunTask = Task.Run(async () =>
                 {
-                    if (stopwatch.Elapsed.TotalSeconds > 3)
+                    string logMsg = $"{message} :: Waiting for [{Agv.Name}] main status not RUN..";
+                    NotifyServiceHelper.WARNING(logMsg);
+                    while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
                     {
+                        try
+                        {
+                            await Task.Delay(3000, cancellationToken);
+                        }
+                        catch (Exception)
+                        {
+                            return;
+                        }
                         NotifyServiceHelper.WARNING(logMsg);
                         logger?.Trace(logMsg);
-                        stopwatch.Restart();
                     }
-                    await Task.Delay(10, cancellationToken);
-                }
-                logger.Trace($"AGV Not RUN. Now is {Agv.main_state}");
-                stopwatch.Stop();
+                    logger.Trace($"AGV Not RUN. Now is {Agv.main_state}");
+
+                });
 
 
-                bool inTime = Agv.TaskExecuter.WaitACTIONFinishReportedMRE.WaitOne(TimeSpan.FromSeconds(3));
+                Task waitActionFinishReportedTask = new Task(async () =>
+                {
+                    CancellationTokenSource cancelShowCts = new CancellationTokenSource();
+                    Task _showWaitFinishReportedMsgTask = Task.Run(async () =>
+                    {
+                        string logMsg = $"{message} :: Waiting for [{Agv.Name}] Action Finish Reported...";
+                        NotifyServiceHelper.WARNING(logMsg);
+                        while (true)
+                        {
+                            try
+                            {
+                                await Task.Delay(3000, cancelShowCts.Token);
+                                NotifyServiceHelper.WARNING(logMsg);
+                            }
+                            catch (Exception)
+                            {
+                                return;
+                            }
+                        }
+                    });
 
-                if (!inTime)
-                    OnWaitVehicleActionFinishReportedTimeout?.Invoke(this, new WaitActionFinishTimeoutEventargs(this.Agv, this));
+                    bool inTime = Agv.TaskExecuter.WaitACTIONFinishReportedMRE.WaitOne(TimeSpan.FromSeconds(waitActionFinishReportTimeout));
+                    cancelShowCts.Cancel();
+                    if (!inTime)
+                        OnWaitVehicleActionFinishReportedTimeout?.Invoke(this, new WaitActionFinishTimeoutEventargs(this.Agv, this));
 
-                string msg = $"Wait Action Finish Reported {(inTime ? "In-Time" : "Timeout!!!!!!")}";
-                logger.Trace(msg);
-                NotifyServiceHelper.INFO(msg);
+                    string msg = $"Wait Action Finish Reported {(inTime ? "In-Time" : "Timeout!!!!!!")}";
+                    logger.Trace(msg);
+                    NotifyServiceHelper.INFO(msg);
+                });
+
+
+                await waitMainStatusNotRunTask;
+                waitActionFinishReportedTask.Start();
+                await waitActionFinishReportedTask;
+
+
             }
             catch (TaskCanceledException ex)
             {
