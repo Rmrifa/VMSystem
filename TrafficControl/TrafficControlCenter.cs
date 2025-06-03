@@ -198,14 +198,7 @@ namespace VMSystem.TrafficControl
         {
             logger.Trace($"Get {AGVName} Leave from work station(Tag-{eQTag}) request");
             IAGV agv = VMSManager.GetAGVByName(AGVName);
-            ACTION_TYPE currentAction = agv.CurrentRunningTask().ActionType;
-            clsMapPoint[] agvCurrentHomingTraj = agv.CurrentRunningTask().TaskDonwloadToAGV.Homing_Trajectory;
-            bool _isDischargeOrUnParkActionOfAGV = currentAction == ACTION_TYPE.Discharge || currentAction == ACTION_TYPE.Unpark;
-
-            int entryTag = _isDischargeOrUnParkActionOfAGV ? agvCurrentHomingTraj.Last().Point_ID :
-                                                             agvCurrentHomingTraj.First().Point_ID;
-            var EntryPointOfEQ = StaMap.GetPointByTagNumber(entryTag);
-
+            var EntryPointOfEQ = StaMap.GetPointByTagNumber(eQTag);
             clsLeaveFromWorkStationConfirmEventArg response = await TrafficControlCenter.HandleAgvLeaveFromWorkstationRequest(new clsLeaveFromWorkStationConfirmEventArg()
             {
                 Agv = agv,
