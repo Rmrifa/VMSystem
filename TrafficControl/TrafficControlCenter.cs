@@ -198,7 +198,16 @@ namespace VMSystem.TrafficControl
         {
             logger.Trace($"Get {AGVName} Leave from work station(Tag-{eQTag}) request");
             IAGV agv = VMSManager.GetAGVByName(AGVName);
-            var EntryPointOfEQ = StaMap.GetPointByTagNumber(eQTag);
+
+            MapPoint raisedLeavePtEq = StaMap.GetPointByTagNumber(eQTag);
+
+            MapPoint EntryPointOfEQ = raisedLeavePtEq.StationType == STATION_TYPE.Normal ? raisedLeavePtEq : _GetEntryPointOfEqTag(raisedLeavePtEq);
+
+            if (EntryPointOfEQ == null)
+            {
+                return (false, "請求退出的站點選取失敗");
+            }
+
             clsLeaveFromWorkStationConfirmEventArg response = await TrafficControlCenter.HandleAgvLeaveFromWorkstationRequest(new clsLeaveFromWorkStationConfirmEventArg()
             {
                 Agv = agv,
@@ -225,6 +234,12 @@ namespace VMSystem.TrafficControl
 
             }
             return (allowLeve, message);
+
+
+            MapPoint _GetEntryPointOfEqTag(MapPoint eqPt)
+            {
+                return eqPt.TargetNormalPoints().FirstOrDefault(pt => pt.StationType == STATION_TYPE.Normal);
+            }
         }
 
 
@@ -232,7 +247,6 @@ namespace VMSystem.TrafficControl
 
         internal static async Task<clsLeaveFromWorkStationConfirmEventArg> HandleAgvLeaveFromWorkstationRequest(clsLeaveFromWorkStationConfirmEventArg args)
         {
-            await Task.Delay(300);
             IAGV _RaiseReqAGV = args.Agv;
             bool _waitTrafficHandleSignalTimeout = true;
             try
@@ -315,7 +329,6 @@ namespace VMSystem.TrafficControl
                 }
                 else
                 {
-                    await Task.Delay(200);
                     if (!StaMap.RegistPoint(_RaiseReqAGV.Name, new MapPoint[] { entryPointOfWorkStation }, out string _erMsg, out MapPoint registFailPt))
                     {
                         //await UnLockRegistProcessWhenLeaveWorkStationReject(_RaiseReqAGV);
