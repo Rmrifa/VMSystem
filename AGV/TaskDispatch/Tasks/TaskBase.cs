@@ -600,9 +600,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
                 if (this.Stage == VehicleMovementStage.WorkingAtSource) //取貨
                 {
+                    string carrierIDReportByAgv = Agv.states.CSTID[0];
+                    bool isAgvReportCarrierIDMathchCarrierIDAssignOfOrder = OrderData.Carrier_ID == carrierIDReportByAgv;
+
+                    logger.Trace($"Carrier ID Report By {Agv.Name}:{carrierIDReportByAgv},Match? {isAgvReportCarrierIDMathchCarrierIDAssignOfOrder}(Expect:{OrderData.Carrier_ID})");
+
                     MaterialInstallStatus cargoinstall = (Agv.states.Cargo_Status == 0) ? MaterialInstallStatus.NG : MaterialInstallStatus.OK;
                     MaterialType cargotype = (Agv.states.CargoType == 1) ? MaterialType.Frame : MaterialType.Tray;
-                    MaterialIDStatus idmatch = (OrderData.Carrier_ID == "" || OrderData.Carrier_ID == null || OrderData.Carrier_ID == Agv.states.CSTID[0]) ? MaterialIDStatus.OK : MaterialIDStatus.NG;
+                    MaterialIDStatus idmatch = (OrderData.Carrier_ID == "" || OrderData.Carrier_ID == null || isAgvReportCarrierIDMathchCarrierIDAssignOfOrder) ? MaterialIDStatus.OK : MaterialIDStatus.NG;
                     MaterialManager.CreateMaterialInfo(OrderData.Carrier_ID, ActualID: Agv.states.CSTID[0], SourceStation: OrderData.From_Station, TargetStation: Agv.Name,
                         TaskSource: OrderData.From_Station, TaskTarget: OrderData.To_Station, installStatus: cargoinstall, IDStatus: idmatch, materialType: cargotype, materialCondition: MaterialCondition.Transfering);
                     if (cargoinstall != MaterialInstallStatus.OK)
