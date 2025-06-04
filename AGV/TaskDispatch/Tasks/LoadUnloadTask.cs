@@ -105,12 +105,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 UpdateEQActionMessageDisplay();
                 Agv.OnAGVStatusDown += HandleAGVStatusDown;
+
                 await base.SendTaskToAGV();
-                if (AgvStatusDownFlag)
+                await WaitAGVRunning();
+
+                if (Agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN || AgvStatusDownFlag)
                     throw new AGVStatusDownException();
+
                 await WaitAGVReachWorkStationTag();
-                if (AgvStatusDownFlag)
+
+                if (Agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN || AgvStatusDownFlag)
                     throw new AGVStatusDownException();
+
                 ChangeWorkStationMoveStateForwarding();
                 ChangeWorkStationMoveStateBackwarding(1000);
                 await WaitAGVNotRunningAndActionFinishReported($"{ActionType} Action:", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, _TaskCancelTokenSource.Token);

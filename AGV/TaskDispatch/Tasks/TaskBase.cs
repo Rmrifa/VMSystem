@@ -729,6 +729,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return;
 
             Stopwatch sw = Stopwatch.StartNew();
+            NotifyServiceHelper.WARNING($"Wait [{Agv.Name}] main status RUN...");
             while (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
             {
                 if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN || IsTaskCanceled || sw.Elapsed.TotalSeconds > 5)

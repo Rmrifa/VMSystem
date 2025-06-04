@@ -48,7 +48,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             try
             {
                 await base.SendTaskToAGV();
-                await WaitAGVTaskDone();
+                await WaitAGVRunning();
+                await WaitAGVNotRunningAndActionFinishReported("Charge Task", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, _TaskCancelTokenSource.Token, waitActionFinishReportTimeout: 3);
             }
             finally
             {
