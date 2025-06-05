@@ -63,6 +63,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 StaMap.RegistPoint(Agv.Name, TaskDonwloadToAGV.ExecutingTrajecory.GetTagList(), out var msg);
                 Agv.OnAGVStatusDown += HandleAGVStatusDown;
                 await base.SendTaskToAGV();
+                await WaitAGVRunning();
                 ChangeWorkStationMoveStateBackwarding();
                 await WaitAGVNotRunningAndActionFinishReported("Discharge", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, _TaskCancelTokenSource.Token);
                 if (OrderData.Action == ACTION_TYPE.Carry)
