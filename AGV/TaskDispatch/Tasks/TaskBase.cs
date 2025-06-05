@@ -797,17 +797,22 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 {
                     string logMsg = $"{message} :: Waiting for [{Agv.Name}] main status not RUN..";
                     NotifyServiceHelper.WARNING(logMsg);
+                    Stopwatch msgNotifyStopwatch = Stopwatch.StartNew();
                     while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
                     {
                         try
                         {
-                            await Task.Delay(3000, cancellationToken);
+                            await Task.Delay(100, cancellationToken);
                         }
                         catch (Exception)
                         {
                             return;
                         }
-                        NotifyServiceHelper.WARNING(logMsg);
+                        if (msgNotifyStopwatch.Elapsed.TotalSeconds >= 3)
+                        {
+                            NotifyServiceHelper.WARNING(logMsg);
+                            msgNotifyStopwatch.Restart();
+                        }
                         logger?.Trace(logMsg);
                     }
                     logger.Trace($"AGV Not RUN. Now is {Agv.main_state}");
@@ -822,6 +827,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     {
                         string logMsg = $"{message} :: Waiting for [{Agv.Name}] Action Finish Reported...";
                         NotifyServiceHelper.WARNING(logMsg);
+                        Stopwatch msgNotifyStopwatch = Stopwatch.StartNew();
                         while (true)
                         {
                             try
