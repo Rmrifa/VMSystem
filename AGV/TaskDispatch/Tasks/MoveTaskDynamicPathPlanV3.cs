@@ -27,6 +27,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 {
     public class MoveTaskDynamicPathPlanV3 : MoveTaskDynamicPathPlanV2
     {
+
+
         public static ReguestVehicleLeaveWorkStationDelegate OnRequestVehicleLeaveWorkStationRequest;
         public class RequestVehicleLeaveWorkStationArgs
         {
@@ -38,6 +40,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         public delegate void ReguestVehicleLeaveWorkStationDelegate(RequestVehicleLeaveWorkStationArgs args);
 
+        private int reportedPointIndexStored = -1;
         Map? mapUse;
         MapPoint nextWaitingRegionPassablePoint;
         bool featurePtDisabledFlag = false;
@@ -68,6 +71,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse = StaMap.Map.Clone();
                 mapUse.Note = mapNote;
                 Agv.OnMapPointChanged += Agv_OnMapPointChanged;
+                Agv.TaskExecuter.OnNavigatingReported += TaskExecuter_OnNavigatingReported;
                 //前置作業
                 await StaMap.UnRegistPointsOfAGVRegisted(Agv);
                 Agv.NavigationState.ResetNavigationPoints();
@@ -661,6 +665,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 async Task<MapPoint> ReplanWork(string message, bool cycleStopCommandSend = true, bool unRegistPtIncluedSubRegistedPt = false)
                 {
+                    reportedPointIndexStored = -1;
                     if (cycleStopCommandSend)
                         await CycleStopRequestAsync(message);
                     await StaMap.UnRegistPointsOfAGVRegisted(Agv, unRegistPtIncluedSubRegistedPt);
@@ -702,6 +707,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse = null;
                 Agv.NavigationState.StateReset();
                 Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
+                Agv.TaskExecuter.OnNavigatingReported -= TaskExecuter_OnNavigatingReported;
                 ReleaseTrafficLock();
                 InvokeTaskDoneEvent();
 
@@ -712,6 +718,28 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse.Note = mapNote;
             }
             //return base.StartNavigation(_finalMapPoint);
+        }
+
+        private void TaskExecuter_OnNavigatingReported(object? sender, FeedbackData feedbackData)
+        {
+
+            int pointIndex = feedbackData.PointIndex; //0->1->2->3
+            int pointTagReported = _previsousTrajectorySendToAGV[pointIndex].Point_ID;
+
+            logger.Trace($"Navigating status reported. Tag:{pointTagReported}");
+
+            bool isNotUpdate = pointIndex == reportedPointIndexStored;
+            bool isLostTag = pointIndex - reportedPointIndexStored > 1;
+            bool isMisstag = isNotUpdate || isLostTag;
+
+            if (isMisstag)
+            {
+                if (isLostTag)
+                {
+                    logger.Warn($"miss tag.new index=> {pointTagReported}. last index => {reportedPointIndexStored}");
+                }
+            }
+            reportedPointIndexStored = pointIndex;
         }
 
         private async Task<bool> RaiseLeaveAwayReuest(IAGV? conflicAGV, string reason = "")
