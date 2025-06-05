@@ -27,6 +27,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 {
     public class MoveTaskDynamicPathPlanV3 : MoveTaskDynamicPathPlanV2
     {
+
+
         public static ReguestVehicleLeaveWorkStationDelegate OnRequestVehicleLeaveWorkStationRequest;
         public class RequestVehicleLeaveWorkStationArgs
         {
@@ -38,6 +40,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         public delegate void ReguestVehicleLeaveWorkStationDelegate(RequestVehicleLeaveWorkStationArgs args);
 
+        private int reportedPointIndexStored = -1;
         Map? mapUse;
         MapPoint nextWaitingRegionPassablePoint;
         bool featurePtDisabledFlag = false;
@@ -68,6 +71,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse = StaMap.Map.Clone();
                 mapUse.Note = mapNote;
                 Agv.OnMapPointChanged += Agv_OnMapPointChanged;
+                Agv.TaskExecuter.OnNavigatingReported += TaskExecuter_OnNavigatingReported;
                 //前置作業
                 await StaMap.UnRegistPointsOfAGVRegisted(Agv);
                 Agv.NavigationState.ResetNavigationPoints();
@@ -661,6 +665,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 async Task<MapPoint> ReplanWork(string message, bool cycleStopCommandSend = true, bool unRegistPtIncluedSubRegistedPt = false)
                 {
+                    reportedPointIndexStored = -1;
                     if (cycleStopCommandSend)
                         await CycleStopRequestAsync(message);
                     await StaMap.UnRegistPointsOfAGVRegisted(Agv, unRegistPtIncluedSubRegistedPt);
@@ -702,6 +707,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse = null;
                 Agv.NavigationState.StateReset();
                 Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
+                Agv.TaskExecuter.OnNavigatingReported -= TaskExecuter_OnNavigatingReported;
                 ReleaseTrafficLock();
                 InvokeTaskDoneEvent();
 
@@ -712,6 +718,69 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse.Note = mapNote;
             }
             //return base.StartNavigation(_finalMapPoint);
+        }
+        List<int> keepRegistTags = new List<int>();
+        private void TaskExecuter_OnNavigatingReported(object? sender, FeedbackData feedbackData)
+        {
+            Task.Run(async () =>
+            {
+                await Task.Delay(200);
+                if (!_previsousTrajectorySendToAGV.Any())
+                    return;
+
+                int pointIndex = feedbackData.PointIndex; //0->1->2->3
+                int pointTagReported = _previsousTrajectorySendToAGV[pointIndex].Point_ID;
+
+                logger.Trace($"Navigating status reported. Tag:{pointTagReported}");
+
+                List<MapPoint> stillShouldBeRegitedcandidates = new List<MapPoint>();
+                List<MapPoint> registedByNewPoint = Agv.currentMapPoint.GetRegistPoints();
+                stillShouldBeRegitedcandidates.AddRange(registedByNewPoint);
+                stillShouldBeRegitedcandidates.AddRange(Agv.NavigationState.NextNavigtionPoints.SelectMany(pt => pt.GetRegistPoints()).ToList());
+
+                bool isNotUpdate = pointIndex == reportedPointIndexStored;
+                bool isLostTag = pointIndex - reportedPointIndexStored > 1;
+                bool isMisstag = isNotUpdate || isLostTag;
+
+                if (keepRegistTags.Any())
+                {
+                    List<int> needUnRegistTagsOfBypassed = keepRegistTags.Where(tag => stillShouldBeRegitedcandidates.All(ptTrack => ptTrack.TagNumber != tag)).ToList();
+                    if (needUnRegistTagsOfBypassed.Any())
+                    {
+                        logger.Trace($"解除前次被保留註冊的 miss tag=>{string.Join(",", needUnRegistTagsOfBypassed)}");
+
+                        Agv.NavigationState.RemoveMissTagPtOfNextNavigationPoints(needUnRegistTagsOfBypassed);
+                        StaMap.UnRegistPoints(Agv.Name, needUnRegistTagsOfBypassed);
+                    }
+                }
+
+                if (isMisstag)
+                {
+                    if (isLostTag)
+                    {
+                        // new 4 => last 1  , miss 2,3
+                        int missNum = pointIndex - reportedPointIndexStored - 1; //4-1-1 = 2
+
+                        List<int> missTags = _previsousTrajectorySendToAGV.Skip(reportedPointIndexStored + 1).Take(missNum)
+                                                            .Select(pt => pt.Point_ID).ToList();
+
+                        logger.Warn($"miss tag.new index=> {pointIndex}. last index => {reportedPointIndexStored}");
+                        logger.Warn($"miss tags => {string.Join(",", missTags)} ");
+
+                        NotifyServiceHelper.WARNING($"{Agv.Name} miss tag => {string.Join(",", missTags)} ");
+
+                        List<int> needUnRegistTags = missTags.Where(tag => stillShouldBeRegitedcandidates.All(ptTrack => ptTrack.TagNumber != tag)).ToList();
+                        keepRegistTags = missTags.Where(tag => !needUnRegistTags.Contains(tag)).ToList();
+
+                        logger.Warn($"計算不屬於導航中點位的子註冊點所以重新解除註冊的 tags => {string.Join(",", needUnRegistTags)} ");
+
+                        Agv.NavigationState.RemoveMissTagPtOfNextNavigationPoints(needUnRegistTags);
+
+                        StaMap.UnRegistPoints(Agv.Name, needUnRegistTags);
+                    }
+                }
+                reportedPointIndexStored = pointIndex;
+            });
         }
 
         private async Task<bool> RaiseLeaveAwayReuest(IAGV? conflicAGV, string reason = "")
