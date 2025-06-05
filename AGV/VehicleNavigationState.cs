@@ -490,6 +490,12 @@ namespace VMSystem.AGV
                 NotifyServiceHelper.ERROR($"{Vehicle.Name} 避車至 {avoidDestinePoint.Graph.Display} 失敗.");
             }
         }
+
+        internal void RemoveMissTagPtOfNextNavigationPoints(List<int> needUnRegistTags)
+        {
+            var newNavPoints = NextNavigtionPoints.Where(pt => !needUnRegistTags.Contains(pt.TagNumber)).ToList();
+            UpdateNavigationPoints(newNavPoints);
+        }
     }
 
 

@@ -747,7 +747,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
             logger.Trace($"Start wait AGV Not Running..Begin Status={Agv.main_state}.(Trigger by :{message})");
-            await Task.Delay(100);
 
             if (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
             {
@@ -796,6 +795,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 Task waitMainStatusNotRunTask = Task.Run(async () =>
                 {
                     string logMsg = $"{message} :: Waiting for [{Agv.Name}] main status not RUN..";
+                    logger?.Trace(logMsg);
                     NotifyServiceHelper.WARNING(logMsg);
                     Stopwatch msgNotifyStopwatch = Stopwatch.StartNew();
                     while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
@@ -808,12 +808,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         {
                             return;
                         }
+
                         if (msgNotifyStopwatch.Elapsed.TotalSeconds >= 3)
                         {
                             NotifyServiceHelper.WARNING(logMsg);
+                            logger?.Trace(logMsg);
                             msgNotifyStopwatch.Restart();
                         }
-                        logger?.Trace(logMsg);
                     }
                     logger.Trace($"AGV Not RUN. Now is {Agv.main_state}");
 
