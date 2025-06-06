@@ -1,9 +1,11 @@
 ﻿using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
+using AGVSystemCommonNet6.Notify;
 using Microsoft.Data.SqlClient.Server;
 using VMSystem.AGV;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl;
+using static AGVSystemCommonNet6.DATABASE.DatabaseCaches;
 
 namespace VMSystem.Extensions
 {
@@ -113,6 +115,44 @@ namespace VMSystem.Extensions
         {
             List<double> axisAngles = new List<double>() { 0, 90, 180, -180, -90 };
             return axisAngles.Any(axisAngle => Tools.CalculateTheateDiff(axisAngle, angle) < 10);
+        }
+
+        /// <summary>
+        /// 嘗試解除註冊那些不應該被註冊的點位
+        /// </summary>
+        /// <param name="vehicle"></param>
+        /// <param name="unregistedPoints"></param>
+        /// <returns></returns>
+        public static bool TryUnRegistNoNeedToRegistPointsOfVehicle(this IAGV vehicle, out List<MapPoint> unregistedPoints)
+        {
+            lock (vehicle.NavigationState.NextNavigtionPoints)
+            {
+
+                unregistedPoints = new();
+                var allRegistedPointsOfVehicle = vehicle.GetRegistedPoints();
+
+                List<MapPoint> allNavigatingPt = vehicle.NavigationState.NextNavigtionPoints.ToList();
+                List<MapPoint> allSubRegistPointOfNavigatingPt = allNavigatingPt.SelectMany(pt => pt.GetRegistPoints()).ToList();
+
+                //combine 
+                List<int> allNeedToRegistingPointsTags = allNavigatingPt.Union(allSubRegistPointOfNavigatingPt).Select(pt => pt.TagNumber).ToList();
+                allNeedToRegistingPointsTags.Add(vehicle.currentMapPoint.TagNumber);
+                unregistedPoints = allRegistedPointsOfVehicle.Where(pt => !allNeedToRegistingPointsTags.Contains(pt.TagNumber)).ToList();
+
+                bool anyPtsNeedToUnregised = unregistedPoints.Any();
+
+                if (!anyPtsNeedToUnregised)
+                    return false;
+
+                StaMap.UnRegistPoints(vehicle.Name, unregistedPoints.ToList());
+                vehicle.NavigationState.RemoveMissTagPtOfNextNavigationPoints(unregistedPoints.GetTagCollection().ToList());
+
+                string logMessage = $"更新導航路徑-已將 [{vehicle.Name}] 殘留不應該註冊的點位解除註冊!({string.Join(",", unregistedPoints.Select(pt => pt.TagNumber))})";
+                vehicle.CurrentRunningTask()?.LogInfoAsync(logMessage, true);
+                //NotifyServiceHelper.WARNING(logMessage);
+
+                return true;
+            }
         }
     }
 }

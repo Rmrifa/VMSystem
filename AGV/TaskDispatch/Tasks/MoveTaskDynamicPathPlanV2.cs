@@ -1261,6 +1261,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                                                                      .DistinctBy(tag => tag);
                       if (!IsTaskCanceled)
                           UpdateMoveStateMessage($"{string.Join("->", ocupyRegionTags)}");
+
+                      Task.Delay(500).ContinueWith(t => Agv.TryUnRegistNoNeedToRegistPointsOfVehicle(out _));
                   }
                   catch (Exception ex)
                   {

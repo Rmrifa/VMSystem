@@ -129,6 +129,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         Agv.TaskExecuter.Init();
                         Agv.NavigationState.StateReset();
                         _CurrnetTaskFinishResetEvent.Reset();
+                        StaMap.UnRegistPointsOfAGVRegisted(Agv);
+
                         TaskBase task = SequenceTaskQueue.Dequeue();
                         task.orderHandler = this;
                         task.TaskName = OrderData.TaskName;
@@ -142,7 +144,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         log($"[{Agv.Name}] Task-{task.ActionType} 開始");
 
                         await SetOrderProgress(task.Stage);
-
                         var dispatch_result = await task.DistpatchToAGV();
                         if (!dispatch_result.confirmed)
                         {

@@ -411,6 +411,7 @@ namespace VMSystem.AGV
             lock (NextPathOccupyRegions)
                 NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), lengthWithExpand, widthWithExpand, rotationSquareSideLen
                                                                                     , firstRotateSquareLen: rotationSquareSideLen, isUseForCalculateConflic: false);
+            Vehicle.TryUnRegistNoNeedToRegistPointsOfVehicle(out _);
         }
 
         public void ResetNavigationPoints(bool useOriginalVehicleSize = false)

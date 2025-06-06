@@ -71,7 +71,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse = StaMap.Map.Clone();
                 mapUse.Note = mapNote;
                 Agv.OnMapPointChanged += Agv_OnMapPointChanged;
-                Agv.TaskExecuter.OnNavigatingReported += TaskExecuter_OnNavigatingReported;
+                //Agv.TaskExecuter.OnNavigatingReported += TaskExecuter_OnNavigatingReported;
                 //前置作業
                 await StaMap.UnRegistPointsOfAGVRegisted(Agv);
                 Agv.NavigationState.ResetNavigationPoints();

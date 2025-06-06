@@ -2,7 +2,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Text;
+using VMSystem.Extensions;
 using VMSystem.TrafficControl;
+using VMSystem.VMS;
 using static SQLite.SQLite3;
 
 namespace VMSystem.Controllers
@@ -58,6 +60,25 @@ namespace VMSystem.Controllers
         public async Task<IActionResult> GetRegistState()
         {
             return Ok(StaMap.RegistDictionary.Select(pair => new { tag = pair.Key, register = pair.Value.RegisterAGVName }).ToList());
+        }
+
+
+        [HttpPost("UnRegistNoNeedRegistingPointOfVehicle")]
+        public async Task<IActionResult> UnRegistNoNeedRegistingPointOfVehicle(string vehicleName)
+        {
+            VMSManager.TryGetAGV(vehicleName, out var agv);
+            if (agv == null)
+            {
+                return NotFound(new { message = "AGV not found" });
+            }
+
+            var result = agv.TryUnRegistNoNeedToRegistPointsOfVehicle(out var points);
+            return Ok(new
+            {
+                confirm = result,
+                message = result ? "Unregistered successfully" : "No point need to unregister",
+                points = points.Select(p => new { tag = p.TagNumber, display = p.Graph.Display }).ToList()
+            });
         }
     }
 }
