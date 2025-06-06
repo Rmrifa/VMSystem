@@ -71,7 +71,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 mapUse = StaMap.Map.Clone();
                 mapUse.Note = mapNote;
                 Agv.OnMapPointChanged += Agv_OnMapPointChanged;
-                //Agv.TaskExecuter.OnNavigatingReported += TaskExecuter_OnNavigatingReported;
+                Agv.TaskExecuter.OnNavigatingReported += TaskExecuter_OnNavigatingReported;
                 //前置作業
                 await StaMap.UnRegistPointsOfAGVRegisted(Agv);
                 Agv.NavigationState.ResetNavigationPoints();
@@ -260,6 +260,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                                     Agv.NavigationState.IsWaitingConflicSolve = false;
                                                     UpdateMoveStateMessage($"找不到路徑可抵達{finalMapPoint.TagNumber}...");
                                                     LogInfoAsync($"找不到路徑可抵達{finalMapPoint.TagNumber}...", true);
+                                                    noPathGetTimer.Restart();
                                                     await RestoreClosedPathes();
                                                     await Task.Delay(1000);
                                                     continue;
@@ -396,7 +397,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             subStage = VehicleMovementStage.AvoidPath;
                             tempDestine = Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine;
                             CurrentNavigationState = NAVIGATION_STATE.GetPath;
-                            await Task.Delay(500);
+                            await Task.Delay(100);
                             break;
                         case NAVIGATION_STATE.GoPassibleRegionWaitingPoint:
 
@@ -571,7 +572,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 waitReachAvoidPtTimer.Reset();
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
                                 searchStartPt = await ReplanWork("Arrive Avoid Pt and replan to final goal", unRegistPtIncluedSubRegistedPt: true);
-                                await Task.Delay(1000);
                                 subStage = Stage;
                                 tempDestine = finalMapPoint;
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;
@@ -772,7 +772,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         List<int> needUnRegistTags = missTags.Where(tag => stillShouldBeRegitedcandidates.All(ptTrack => ptTrack.TagNumber != tag)).ToList();
                         keepRegistTags = missTags.Where(tag => !needUnRegistTags.Contains(tag)).ToList();
 
-                        logger.Warn($"計算不屬於導航中點位的子註冊點所以重新解除註冊的 tags => {string.Join(",", needUnRegistTags)} ");
+                        LogInfoAsync($"計算不屬於導航中點位的子註冊點所以重新解除註冊的 tags => {string.Join(",", needUnRegistTags)} ", true);
 
                         Agv.NavigationState.RemoveMissTagPtOfNextNavigationPoints(needUnRegistTags);
 
