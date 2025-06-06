@@ -26,6 +26,15 @@ namespace VMSystem.Controllers
             bool result = StaMap.RegistPointBySystem(map_point, out var err_msg);
             return Ok(new { result = result, message = err_msg });
         }
+
+
+        [HttpPost("RegistTag")]
+        public async Task<IActionResult> RegistTag(string AgvName, int Tag_Number)
+        {
+            bool success = StaMap.RegistPoint(AgvName, new int[] { Tag_Number }, out string err_msg);
+            return Ok(new { result = success, message = err_msg });
+        }
+
         [HttpGet("Unregist")]
         public async Task<IActionResult> Unregist(int Tag_Number)
         {

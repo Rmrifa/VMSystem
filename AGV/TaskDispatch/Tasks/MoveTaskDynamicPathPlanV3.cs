@@ -783,28 +783,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             });
         }
 
-        private void TaskExecuter_OnNavigatingReported(object? sender, FeedbackData feedbackData)
-        {
-
-            int pointIndex = feedbackData.PointIndex; //0->1->2->3
-            int pointTagReported = _previsousTrajectorySendToAGV[pointIndex].Point_ID;
-
-            logger.Trace($"Navigating status reported. Tag:{pointTagReported}");
-
-            bool isNotUpdate = pointIndex == reportedPointIndexStored;
-            bool isLostTag = pointIndex - reportedPointIndexStored > 1;
-            bool isMisstag = isNotUpdate || isLostTag;
-
-            if (isMisstag)
-            {
-                if (isLostTag)
-                {
-                    logger.Warn($"miss tag.new index=> {pointTagReported}. last index => {reportedPointIndexStored}");
-                }
-            }
-            reportedPointIndexStored = pointIndex;
-        }
-
         private async Task<bool> RaiseLeaveAwayReuest(IAGV? conflicAGV, string reason = "")
         {
             if (conflicAGV == null)
