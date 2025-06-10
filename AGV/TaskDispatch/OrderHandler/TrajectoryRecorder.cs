@@ -89,11 +89,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             var result = await helper.StoreTrajectory(taskID, agvName, _TrajectoryTempStorage.ToJson(Newtonsoft.Json.Formatting.None));
             if (!result.success)
             {
-                NotifyServiceHelper.SUCCESS($"任務-{orderData.TaskName}軌跡數據儲存至資料庫失敗:{result.error_msg}");
                 logger.Error($"[{agv.Name}] trajectory store of task {taskID} DB ERROR : {result.error_msg}");
             }
-            else
-                NotifyServiceHelper.SUCCESS($"任務-{orderData.TaskName}軌跡數據已儲存至資料庫");
         }
     }
 }

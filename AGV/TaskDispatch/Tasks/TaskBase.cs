@@ -729,12 +729,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return;
 
             Stopwatch sw = Stopwatch.StartNew();
-            NotifyServiceHelper.WARNING($"Wait [{Agv.Name}] main status RUN...");
+            LogInfoAsync($"WaitAGVRunning: [{Agv.Name}] main status RUN... (Elapsed={sw.Elapsed.TotalSeconds})");
             while (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
             {
                 if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN || IsTaskCanceled || sw.Elapsed.TotalSeconds > 5)
                     return;
                 await Task.Delay(10);
+                if (sw.Elapsed.TotalSeconds > 5)
+                {
+                    LogInfoAsync($"WaitAGVRunning: [{Agv.Name}] main status RUN... (Elapsed={sw.Elapsed.TotalSeconds})");
+                    sw.Restart();
+                }
             }
         }
 
@@ -850,7 +855,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                     string msg = $"Wait Action Finish Reported {(inTime ? "In-Time" : "Timeout!!!!!!")}";
                     logger.Trace(msg);
-                    NotifyServiceHelper.INFO(msg);
                 });
 
 
