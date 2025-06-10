@@ -145,7 +145,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 var pathChise = _isWaitingForLoadUnloadingVehicle || isWorkStationVehicleNeedLeaveAwayRequestRaised ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong, _isWaitingForNotMovableVehicle);
                                 currentPathChioseType = pathChise;
-                                if (pathChise == PATH_CHIOSE.SHOREST_PATH)
+
+                                if (currentPathChioseType == PATH_CHIOSE.SHOREST_PATH && shorest != null && shorest.movablePath != null)
+                                {
+                                    var moveablePathOfShortPath = shorest.movablePath.ToList();
+                                    if (moveablePathOfShortPath.Any() && moveablePathOfShortPath.Any(pt => pt.IsRegisted(Agv)))
+                                        currentPathChioseType = PATH_CHIOSE.SECONDARY_PATH;
+                                }
+
+                                if (currentPathChioseType == PATH_CHIOSE.SHOREST_PATH)
                                 {
                                     if (shorest == null)
                                         continue;
@@ -291,6 +299,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         #endregion
                                         await Task.Delay(1000);
                                         continue;
+                                    }
+
+                                    if (IsRotationOnEntryPointHasWhenWorkStationHasVehicle(dispatchCenterReturnPath, out MapRectangle[] pathesConflic))
+                                    {
+                                        LogInfoAsync($"{Agv.Name} 需轉向但位於有車輛停放的工作站進入點，動態關閉多路徑-{string.Join("&", pathesConflic.Select(p => p.ToString()))}", true);
+                                        Agv.NavigationState.CurrentConflicRegion = pathesConflic.First();
+                                        throw new RotatingOnSpinForbidPtException(pathesConflic.ToList());
                                     }
 
                                     if (IsRotationOnEntryPointHasWhenWorkStationHasVehicle(dispatchCenterReturnPath, out MapRectangle firstForwardPathRect))
@@ -1244,5 +1259,30 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
 
 
+        private bool IsRotationOnEntryPointHasWhenWorkStationHasVehicle(IEnumerable<MapPoint>? path, out MapRectangle[] conflicPathes)
+        {
+            conflicPathes = null;
+            bool beginDetect = IsRotationOnEntryPointHasWhenWorkStationHasVehicle(path, out MapRectangle _);
+            if (!beginDetect)
+                return false;
+            else
+            {
+                //擴充. 返回所有須迴轉路線
+
+                MapPoint firstPoint = path.First();
+
+                conflicPathes = firstPoint.TargetNormalPoints().Where(nextPoint => _willRotation(new List<MapPoint>() { firstPoint, nextPoint }))
+                                                                .Select(nextPoint => new MapRectangle() { StartPoint = firstPoint, EndPoint = nextPoint })
+                                                                .ToArray();
+                bool _willRotation(List<MapPoint> path)
+                {
+                    double agvCurrentAngle = Agv.states.Coordination.Theta;
+                    double forwardAngleToNextPoint = Tools.CalculationForwardAngle(path[0], path[1]);
+                    double angleToTurn = Tools.CalculateTheateDiff(agvCurrentAngle, forwardAngleToNextPoint);
+                    return angleToTurn > 45;
+                }
+                return conflicPathes.Any();
+            }
+        }
     }
 }

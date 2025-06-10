@@ -137,7 +137,7 @@ namespace VMSystem.Extensions
                 //combine 
                 List<int> allNeedToRegistingPointsTags = allNavigatingPt.Union(allSubRegistPointOfNavigatingPt).Select(pt => pt.TagNumber).ToList();
                 allNeedToRegistingPointsTags.Add(vehicle.currentMapPoint.TagNumber);
-                unregistedPoints = allRegistedPointsOfVehicle.Where(pt => !allNeedToRegistingPointsTags.Contains(pt.TagNumber)).ToList();
+                unregistedPoints = allRegistedPointsOfVehicle.Where(pt => pt.TagNumber != 0 && !allNeedToRegistingPointsTags.Contains(pt.TagNumber)).ToList();
 
                 bool anyPtsNeedToUnregised = unregistedPoints.Any();
 
@@ -148,7 +148,7 @@ namespace VMSystem.Extensions
                 vehicle.NavigationState.RemoveMissTagPtOfNextNavigationPoints(unregistedPoints.GetTagCollection().ToList());
 
                 string logMessage = $"更新導航路徑-已將 [{vehicle.Name}] 殘留不應該註冊的點位解除註冊!({string.Join(",", unregistedPoints.Select(pt => pt.TagNumber))})";
-                vehicle.CurrentRunningTask()?.LogInfoAsync(logMessage, true);
+                vehicle.CurrentRunningTask()?.LogInfoAsync(logMessage, false);
                 //NotifyServiceHelper.WARNING(logMessage);
 
                 return true;

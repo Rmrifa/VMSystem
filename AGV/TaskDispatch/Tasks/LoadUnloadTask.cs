@@ -240,59 +240,56 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 WaitAGVReachWorkStationMRE.Set();
                 string currentNavPath = string.Join("->", Agv.NavigationState.NextNavigtionPoints.GetTagCollection());
                 string _log = $"AGV {Agv.Name} [{ActionType}] 到達工作站- {EQPoint.Graph.Display}({currentNavPath})";
-                LogInfoAsync(_log, true);
-                await Task.Delay(20);
-                //Agv.NavigationState.ResetNavigationPoints();
+                LogInfoAsync(_log, false);
 
-                if (TrafficControl.TrafficControlCenter.TrafficControlParameters.Basic.UnLockEntryPointWhenParkAtEquipment) //釋放入口點
+                //確認設備站點是否有設定要 lock 進入點
+
+                var homingTrajMapPoints = this.TaskDonwloadToAGV.Homing_Trajectory.ToMapPoints();
+                bool isEntryPointLockedByWorkStationPoint = homingTrajMapPoints.Last().GetRegistPoints().Any(pt => pt.TagNumber == homingTrajMapPoints.First().TagNumber);
+
+                ReleaseEntryPtRequest releaseEntryPointByTrafficControlCenterCheck = new ReleaseEntryPtRequest()
                 {
-                    ReleaseEntryPtRequest request = new ReleaseEntryPtRequest()
-                    {
-                        Agv = Agv,
-                        EntryPoint = EntryPoint,
-                        Accept = false
-                    };
-                    OnReleaseEntryPointRequesting?.Invoke(this, request);
-                    if (request.Accept)
-                    {
-                        List<int> cannnotUnregistTags = new List<int>();
-                        var registedPointsOfCurrentWorkstationPt = Agv.currentMapPoint.GetRegistPoints().ToList();
-                        var entryPoints = Agv.currentMapPoint.TargetNormalPoints();
-                        bool isEntryPtRegistedByWorkStationPt = entryPoints.Any(pt => registedPointsOfCurrentWorkstationPt.Any(_pt => _pt.TagNumber == pt.TagNumber));
-                        if (isEntryPtRegistedByWorkStationPt)
-                        {
-                            cannnotUnregistTags.AddRange(entryPoints.GetTagCollection());
-                            //進入點的註冊點們
-                            cannnotUnregistTags.AddRange(entryPoints.SelectMany(pt => pt.GetRegistPoints().GetTagCollection()));
-                        }
+                    Agv = Agv,
+                    EntryPoint = EntryPoint,
+                    Accept = false
+                };
+                OnReleaseEntryPointRequesting?.Invoke(this, releaseEntryPointByTrafficControlCenterCheck);
 
-                        //先取出AGV當前所有註冊點(除了目前位置)
+                bool isReleaseEntryPointCheck = releaseEntryPointByTrafficControlCenterCheck.Accept;
 
-                        var allRegistedPtList = StaMap.GetAllRegistedPointsByName(Agv.Name).SkipWhile(p => p.TagNumber == Agv.currentMapPoint.TagNumber).ToList();
-                        var toUnRegistTagList = allRegistedPtList.Where(pt => !cannnotUnregistTags.Contains(pt.TagNumber)).ToList();
-                        await StaMap.UnRegistPoints(Agv.Name, toUnRegistTagList, false);
-                        _log = $"AGV {Agv.Name} 解除註冊=> {string.Join(",", toUnRegistTagList.Select(pt => pt.Graph.Display))}";
-                        LogInfoAsync(_log, true);
-                        Agv.NavigationState.ResetNavigationPoints();
-                    }
-                    else
-                    {
-                        _log = $"{Agv.Name} 請求Release Tag {EntryPoint.TagNumber} 已被系統拒絕,原因:{request.Message}";
-                        LogInfoAsync(_log, true);
-                        //將進入點的鎖定點也都註冊掉
-                        RegistPointOfEntryPointNear();
-                    }
+                //將行駛路徑涵蓋區域變更為 EQ-> 進入點(半車長)
 
-                }
-                else
+                bool isEntryPointNeedLock = isEntryPointLockedByWorkStationPoint || !isReleaseEntryPointCheck;
+                if (isEntryPointNeedLock)
                 {
                     //將進入點的鎖定點也都註冊掉
                     RegistPointOfEntryPointNear();
-
-                    if (TrafficControl.TrafficControlCenter.TrafficControlParameters.Basic.ResetNavigationPathRegionWhenLoadUnloadAtEquipment)
-                        Agv.NavigationState.ResetNavigationPoints();
-
+                    Agv.NavigationState.UpdateNavigationPoints(homingTrajMapPoints.Reverse(), true);
                 }
+                else //釋放入口點[註冊]
+                {
+                    List<int> cannnotUnregistTags = new List<int>();
+
+                    cannnotUnregistTags.Add(homingTrajMapPoints.Last().TagNumber);
+                    //進入點的註冊點們 
+                    cannnotUnregistTags.AddRange(homingTrajMapPoints.Last().GetRegistPoints().GetTagCollection().ToList());
+
+
+                    logger.Trace($"不可解除註冊的 Tag=>{string.Join(",", cannnotUnregistTags)}");
+                    //先取出AGV當前所有註冊點(除了目前位置)
+
+                    var allRegistedPtList = StaMap.GetAllRegistedPointsByName(Agv.Name).ToList();
+                    var toUnRegistTagList = cannnotUnregistTags.Any() ? allRegistedPtList.Where(pt => !cannnotUnregistTags.Contains(pt.TagNumber)).ToList() : allRegistedPtList;
+                    await StaMap.UnRegistPoints(Agv.Name, toUnRegistTagList, false);
+                    _log = $"AGV {Agv.Name} 解除註冊=> {string.Join(",", toUnRegistTagList.Select(pt => pt.Graph.Display))}";
+                    LogInfoAsync(_log, true);
+                    Agv.NavigationState.ResetNavigationPoints();
+                }
+
+                var registingPoints = Agv.GetRegistedPoints();
+
+                LogInfoAsync($"{Agv.Name} current registed point: {string.Join(",", registingPoints.GetTagCollection())}", true);
+
                 void RegistPointOfEntryPointNear()
                 {
                     try

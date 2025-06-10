@@ -800,8 +800,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 Task waitMainStatusNotRunTask = Task.Run(async () =>
                 {
                     string logMsg = $"{message} :: Waiting for [{Agv.Name}] main status not RUN..";
-                    logger?.Trace(logMsg);
-                    NotifyServiceHelper.WARNING(logMsg);
+                    LogInfoAsync(logMsg, true);
                     Stopwatch msgNotifyStopwatch = Stopwatch.StartNew();
                     while (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
                     {
@@ -816,8 +815,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                         if (msgNotifyStopwatch.Elapsed.TotalSeconds >= 3)
                         {
-                            NotifyServiceHelper.WARNING(logMsg);
-                            logger?.Trace(logMsg);
+                            LogInfoAsync(logMsg);
                             msgNotifyStopwatch.Restart();
                         }
                     }
@@ -832,14 +830,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     Task _showWaitFinishReportedMsgTask = Task.Run(async () =>
                     {
                         string logMsg = $"{message} :: Waiting for [{Agv.Name}] Action Finish Reported...";
-                        NotifyServiceHelper.WARNING(logMsg);
+                        LogInfoAsync(logMsg, true);
+
                         Stopwatch msgNotifyStopwatch = Stopwatch.StartNew();
                         while (true)
                         {
                             try
                             {
                                 await Task.Delay(3000, cancelShowCts.Token);
-                                NotifyServiceHelper.WARNING(logMsg);
+                                LogInfoAsync(logMsg);
                             }
                             catch (Exception)
                             {
@@ -990,6 +989,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public int GoalTag;
         public LEAVE_WORKSTATION_ACTION ActionConfirm = LEAVE_WORKSTATION_ACTION.OK;
         public ManualResetEvent WaitSignal = new ManualResetEvent(false);
+        public bool isDischarge = false;
 
         public string Message { get; internal set; }
     }

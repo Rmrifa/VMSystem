@@ -173,8 +173,46 @@ namespace VMSystem.AGV
             var rect = Tools.CreateRectangle(x, y, theta, width, length, tag, tag);
             return new List<MapRectangle>() { rect };
         }
-        private List<MapRectangle> GeneratePathConverGeometry(List<MapPoint> navingPathToCalculate, double length, double width, double rotateLen, double firstRotateSquareLen, bool isUseForCalculateConflic)
+        private List<MapRectangle> GeneratePathConverGeometry(List<MapPoint> navingPathToCalculate, double length, double width, double rotateLen, double firstRotateSquareLen
+                                                                , bool isUseForCalculateConflic, bool useHalfLenOfEndPoint = false)
         {
+
+            if (useHalfLenOfEndPoint && navingPathToCalculate.Count() >= 2)
+            {
+                //將最後一個點的座標往前
+                PointF lastPtF = new PointF((float)navingPathToCalculate.Last().X, (float)navingPathToCalculate.Last().Y);
+                PointF lastSecondaryPtF = new PointF((float)navingPathToCalculate[navingPathToCalculate.Count() - 2].X, (float)navingPathToCalculate[navingPathToCalculate.Count() - 2].Y);
+
+                PointF newLastPtF = MoveTowards(lastSecondaryPtF, lastPtF, (float)(length / 2.0));
+
+                navingPathToCalculate.Last().X = newLastPtF.X;
+                navingPathToCalculate.Last().Y = newLastPtF.Y;
+
+                PointF MoveTowards(PointF A, PointF B, float distance)
+                {
+                    // 計算向量 BA
+                    float dx = A.X - B.X;
+                    float dy = A.Y - B.Y;
+
+                    // 計算長度
+                    float length = (float)Math.Sqrt(dx * dx + dy * dy);
+
+                    // 避免除以 0
+                    if (length == 0)
+                        return B;
+
+                    // 單位向量
+                    float ux = dx / length;
+                    float uy = dy / length;
+
+                    // 新座標：B + 單位向量 * 距離（方向是往 A 靠近）
+                    return new PointF(
+                        B.X + ux * distance,
+                        B.Y + uy * distance
+                    );
+                }
+            }
+
             navingPathToCalculate = navingPathToCalculate.DistinctBy(pt => pt.TagNumber).ToList();
             List<MapRectangle> outputs = new List<MapRectangle>();
             var lastPt = navingPathToCalculate.Last();
@@ -401,7 +439,7 @@ namespace VMSystem.AGV
             //LOG.TRACE($"[{Vehicle.Name}] Update NavigationPointsForPathCalculation: {string.Join("->", NextNavigtionPointsForPathCalculation.Select(pt => pt.TagNumber))} ");
         }
 
-        public void UpdateNavigationPoints(IEnumerable<MapPoint> pathPoints)
+        public void UpdateNavigationPoints(IEnumerable<MapPoint> pathPoints, bool useHalfLenOfEndPoint = false)
         {
             List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
 
@@ -409,8 +447,14 @@ namespace VMSystem.AGV
                 NextNavigtionPoints = pathPoints.ToList();
 
             lock (NextPathOccupyRegions)
-                NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(), lengthWithExpand, widthWithExpand, rotationSquareSideLen
-                                                                                    , firstRotateSquareLen: rotationSquareSideLen, isUseForCalculateConflic: false);
+                NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(),
+                                                                   lengthWithExpand,
+                                                                   widthWithExpand,
+                                                                   rotationSquareSideLen,
+                                                                   firstRotateSquareLen: rotationSquareSideLen,
+                                                                   isUseForCalculateConflic: false,
+                                                                   useHalfLenOfEndPoint: useHalfLenOfEndPoint);
+
             Vehicle.TryUnRegistNoNeedToRegistPointsOfVehicle(out _);
         }
 

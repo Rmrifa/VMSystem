@@ -55,7 +55,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 await WaitLeaveWorkStationAllowable(new clsLeaveFromWorkStationConfirmEventArg
                 {
                     Agv = this.Agv,
-                    GoalTag = TaskDonwloadToAGV.Destination
+                    GoalTag = TaskDonwloadToAGV.Destination,
+                    isDischarge = true
                 });
                 MapPoint stationPt = StaMap.GetPointByTagNumber(this.TaskDonwloadToAGV.Homing_Trajectory.Last().Point_ID);
 
@@ -133,10 +134,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
 
 
-                clsLeaveFromWorkStationConfirmEventArg result = new clsLeaveFromWorkStationConfirmEventArg();
-                while ((result = await TrafficControlCenter.HandleAgvLeaveFromWorkstationRequest(args)).ActionConfirm != clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.OK)
+                while ((args = await TrafficControlCenter.HandleAgvLeaveFromWorkstationRequest(args)).ActionConfirm != clsLeaveFromWorkStationConfirmEventArg.LEAVE_WORKSTATION_ACTION.OK)
                 {
-                    TrafficWaitingState.SetStatusWaitingConflictPointRelease(new List<int>(), result.Message);
+                    TrafficWaitingState.SetStatusWaitingConflictPointRelease(new List<int>(), args.Message);
                     await Task.Delay(100);
                     if (IsTaskCanceled || disposedValue || args.Agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
                     {

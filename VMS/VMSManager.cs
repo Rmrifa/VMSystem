@@ -375,7 +375,8 @@ namespace VMSystem.VMS
                 {
                     await Task.Delay(100);
                 }
-                agv.NavigationState.ResetNavigationPoints();
+                if (agv.main_state != MAIN_STATUS.DOWN)
+                    agv.NavigationState.ResetNavigationPoints();
                 return (true, "");
             }
             else

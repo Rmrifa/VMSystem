@@ -127,8 +127,16 @@ namespace VMSystem.Extensions
 
         public static bool IsRegisted(this MapPoint point, IAGV requestAGV)
         {
-            var registPt = StaMap.RegistDictionary.FirstOrDefault(pair => pair.Key == point.TagNumber && pair.Value.RegisterAGVName != requestAGV.Name && pair.Value.IsRegisted);
-            return registPt.Value != null;
+            try
+            {
+
+                var registPt = StaMap.RegistDictionary.FirstOrDefault(pair => pair.Key == point.TagNumber && pair.Value.RegisterAGVName != requestAGV.Name && pair.Value.IsRegisted);
+                return registPt.Value != null;
+            }
+            catch (Exception ex)
+            {
+                throw ex;
+            }
         }
 
         public static bool IsAnyVehicleConflicTo(this IEnumerable<MapRectangle> coveryRegion, IAGV requestAGV)

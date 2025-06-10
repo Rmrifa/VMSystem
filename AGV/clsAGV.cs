@@ -257,6 +257,12 @@ namespace VMSystem.AGV
                     NavigationState.UpdateRemainNavigationDistance();
                     lastNavigationRemainUpdateTime = DateTime.Now;
                 }
+
+                //若 AGV當機，但位置變更->通常都是作業員在推車子移動，為了避免作業員把車推至其他點位後但未做初始化
+                if (main_state == MAIN_STATUS.DOWN)
+                    NavigationState.ResetNavigationPoints();
+
+
             }
         }
 
@@ -400,7 +406,7 @@ namespace VMSystem.AGV
 
                     if (_lastDisconnectAlarmDto != null)
                     {
-                        _lastDisconnectAlarmDto=null;
+                        _lastDisconnectAlarmDto = null;
                         AlarmManagerCenter.SetAlarmCheckedAsync(this.Name, ALARMS.AGVS_DISCONNECT_WITH_VMS, "Automation");
                     }
 
@@ -421,7 +427,7 @@ namespace VMSystem.AGV
 
                     _connected = value;
 
-                    if (reconnected )
+                    if (reconnected)
                     {
                         if (online_state_when_disconnected == ONLINE_STATE.ONLINE)
                         {

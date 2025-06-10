@@ -167,6 +167,8 @@ namespace VMSystem.AGV
                     {
                         await Task.Delay(TimeSpan.FromSeconds(parameters.WorkingTimeAwait));
                         int GoalTag = _currentBarcodeMoveArgs.orderTrajectory.First().Point_ID;
+
+                        await Task.Delay(1000);
                         while (!await _confirmLeaveWorkStationConfirm())
                         {
                             await Task.Delay(500);
