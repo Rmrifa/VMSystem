@@ -139,13 +139,6 @@ namespace VMSystem.AGV
                     SourceSlot = int.Parse(order.From_Slot)
                 };
 
-                //若路徑中包含閃避模式3的點位需確認 下一點的設備PORT是不是有AGV停駐
-                bool changed = DynamicDisableDogeMode3(ref _TaskDonwloadToAGV);
-                if (changed)
-                {
-                    NotifyServiceHelper.WARNING($"{Vehicle.Name} 導航路徑原有閃避模式3點位動態調整為0。(因設備內有其他車輛)");
-                }
-
                 int _sequence = int.Parse(sequence + "");
                 string _newTaskSimplex = ExecutingTaskName + "_" + _sequence;
                 _TaskDonwloadToAGV.Task_Sequence = _sequence;

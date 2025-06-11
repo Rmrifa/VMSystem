@@ -75,6 +75,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         internal DestineChangeBase DestineChanger { get; set; } = null;
         internal AGV.TaskDispatch.OrderHandler.OrderTransferSpace.OrderTransfer? OrderTransfer { get; set; } = null;
+
+        private string _lastRealTimeNavigationMessage = string.Empty;
+
         protected virtual void HandleAGVStatusDown(object? sender, EventArgs e)
         {
             AgvStatusDownFlag = true;
@@ -444,7 +447,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             bool _isPathAvoiding = Stage == VehicleMovementStage.AvoidPath;
             string _msgDisplay = $"[{(_isPathAvoiding ? "避車" : OrderData.ActionName)}]-{(_isPathAvoiding ? "避讓點" : "終點")} : {GetDestineDisplay()}\r\n({msg})";
-            TrafficWaitingState.SetDisplayMessage(_msgDisplay);
+
+            if (_lastRealTimeNavigationMessage != _msgDisplay)
+            {
+                logger.Info($"[Move State Message]: {_msgDisplay.Replace("\r\n", "_")}");
+                TrafficWaitingState.SetDisplayMessage(_msgDisplay);
+                _lastRealTimeNavigationMessage = _msgDisplay;
+            }
             //LogInfoAsync($"[UpdateMoveStateMessage] {_msgDisplay}");
         }
 

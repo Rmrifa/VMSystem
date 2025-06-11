@@ -260,6 +260,10 @@ namespace VMSystem
                         {
                             logger.Info($"{Name} Regist {TagNumber} (Now is {agv.currentMapPoint.TagNumber})");
                         }
+                        else if (mpt.RegistInfo.RegisterAGVName == agv.Name)
+                        {
+                            logger.Info($"{Name} Regist {TagNumber} (Now is {agv.currentMapPoint.TagNumber})[Registed Previous.]");
+                        }
                     }
 
                 }
