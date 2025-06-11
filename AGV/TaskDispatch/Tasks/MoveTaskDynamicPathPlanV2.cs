@@ -447,7 +447,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 continue;
                             }
 
-                            if (!StaMap.RegistPoint(Agv.Name, nextPath, out var msg, out _))
+                            if (!StaMap.RegistPoint(Agv.Name, nextPath, out var msg, out MapPoint _))
                             {
                                 UpdateMoveStateMessage(msg);
                                 await CycleStopRequestAsync($"註冊點位失敗({msg})");

@@ -131,13 +131,7 @@ namespace VMSystem.Extensions
                 unregistedPoints = new();
                 var allRegistedPointsOfVehicle = vehicle.GetRegistedPoints();
 
-                List<MapPoint> allNavigatingPt = vehicle.NavigationState.NextNavigtionPoints.ToList();
-                List<MapPoint> allSubRegistPointOfNavigatingPt = allNavigatingPt.SelectMany(pt => pt.GetRegistPoints()).ToList();
-
-                //combine 
-                List<int> allNeedToRegistingPointsTags = allNavigatingPt.Union(allSubRegistPointOfNavigatingPt).Select(pt => pt.TagNumber).ToList();
-                allNeedToRegistingPointsTags.Add(vehicle.currentMapPoint.TagNumber);
-                unregistedPoints = allRegistedPointsOfVehicle.Where(pt => pt.TagNumber != 0 && !allNeedToRegistingPointsTags.Contains(pt.TagNumber)).ToList();
+                unregistedPoints = allRegistedPointsOfVehicle.Where(pt => pt.TagNumber != 0 && pt.IsShouldBeUnregistedBySpeficVehicleCheck(vehicle)).ToList();
 
                 bool anyPtsNeedToUnregised = unregistedPoints.Any();
 
@@ -153,6 +147,29 @@ namespace VMSystem.Extensions
 
                 return true;
             }
+        }
+
+        /// <summary>
+        /// 該點位是否應該是被解除註冊(miss tag)
+        /// </summary>
+        /// <param name="point"></param>
+        /// <param name="vehicle"></param>
+        /// <returns></returns>
+        public static bool IsShouldBeUnregistedBySpeficVehicleCheck(this MapPoint point, IAGV vehicle)
+        {
+            if (point == null)
+                return true;
+            if (vehicle == null)
+                return false;
+
+            List<MapPoint> allNavigatingPt = vehicle.NavigationState.NextNavigtionPoints.ToList();
+            List<MapPoint> allSubRegistPointOfNavigatingPt = allNavigatingPt.SelectMany(pt => pt.GetRegistPoints()).ToList();
+            //combine 
+            List<int> allNeedToRegistingPointsTags = allNavigatingPt.Union(allSubRegistPointOfNavigatingPt).Select(pt => pt.TagNumber).ToList();
+            allNeedToRegistingPointsTags.Add(vehicle.currentMapPoint.TagNumber);
+            allNeedToRegistingPointsTags = allNeedToRegistingPointsTags.Union(vehicle.currentMapPoint.GetRegistPoints().Select(pt => pt.TagNumber).ToList()).ToList();
+
+            return !allNeedToRegistingPointsTags.Contains(point.TagNumber);
         }
     }
 }

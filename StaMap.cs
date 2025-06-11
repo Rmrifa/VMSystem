@@ -192,6 +192,24 @@ namespace VMSystem
             }
             return true;
         }
+
+
+        internal static bool RegistPoint(string Name, IEnumerable<MapPoint> mapPoints, out string error_message, out List<MapPoint> registFailPtList)
+        {
+            registFailPtList = new List<MapPoint>();
+
+            error_message = string.Empty;
+            foreach (var item in mapPoints)
+            {
+                if (!RegistPoint(Name, item, out error_message))
+                {
+                    registFailPtList.Add(item);
+                }
+
+            }
+            return registFailPtList.Count() == 0;
+        }
+
         internal static bool RegistPointBySystem(MapPoint mapPoint, out string error_message, string AGVName = "")
         {
             return RegistPoint("System", mapPoint, out error_message, true);

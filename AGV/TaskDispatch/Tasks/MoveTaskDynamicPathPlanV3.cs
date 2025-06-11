@@ -22,6 +22,7 @@ using AGVSystemCommonNet6.Notify;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using System.Threading.Tasks;
 using static AGVSystemCommonNet6.MAP.MapPoint;
+using AGVSystemCommonNet6.DATABASE;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -480,14 +481,40 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 _previsousTrajectorySendToAGV.AddRange(newTraj);
                                 _previsousTrajectorySendToAGV = _previsousTrajectorySendToAGV.DistinctBy(pt => pt.Point_ID).ToList();
 
-                                if (!StaMap.RegistPoint(Agv.Name, dispatchCenterReturnPath, out string msg, out MapPoint registFailPt))
+                                if (!StaMap.RegistPoint(Agv.Name, dispatchCenterReturnPath, out string msg, out List<MapPoint> registFailPtList))
                                 {
-                                    lastPtRgistFail = true;
-                                    UpdateMoveStateMessage(msg);
-                                    searchStartPt = await ReplanWork("註冊點位失敗");
-                                    CurrentNavigationState = NAVIGATION_STATE.GetPath;
-                                    Agv.NavigationState.currentConflicToAGV = OtherAGV.FirstOrDefault(v => v.Name == StaMap.RegistDictionary[registFailPt.TagNumber].RegisterAGVName);
-                                    break;
+                                    int autoUnregistCnt = 0;
+                                    MapPoint firstCannotUnregistPt = null;
+                                    foreach (var item in registFailPtList)
+                                    {
+                                        IAGV _registFailPtOwner = OtherAGV.FirstOrDefault(v => v.Name == StaMap.RegistDictionary[item.TagNumber].RegisterAGVName);
+                                        if (_registFailPtOwner != null && item != null && item.IsShouldBeUnregistedBySpeficVehicleCheck(_registFailPtOwner))
+                                        {
+                                            //因為一個不該被註冊住的點位而導致註冊點位失敗...
+                                            (bool success, string _msg) = await StaMap.UnRegistPoint("SYSTEM AGENT", item.TagNumber, IsBySystem: true);
+                                            LogInfoAsync($"[偵測點位因其他車輛({_registFailPtOwner.Name})因解除但未解除註冊而註冊失敗] 系統自動將點位 {item.ToString()} 解除註冊- {(success ? "成功" : $"失敗:{_msg}")}", true);
+                                            autoUnregistCnt += success ? 1 : 0;
+                                        }
+                                        else
+                                        {
+                                            firstCannotUnregistPt = item;
+                                        }
+                                    }
+
+                                    bool isAllGarbegeRegistPtClear = autoUnregistCnt == registFailPtList.Count();
+                                    if (!isAllGarbegeRegistPtClear)
+                                    {
+                                        if (firstCannotUnregistPt != null)
+                                        {
+                                            IAGV _registFailPtOwner = OtherAGV.FirstOrDefault(v => v.Name == StaMap.RegistDictionary[firstCannotUnregistPt.TagNumber].RegisterAGVName);
+                                            lastPtRgistFail = true;
+                                            UpdateMoveStateMessage(msg);
+                                            searchStartPt = await ReplanWork("註冊點位失敗");
+                                            CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                            Agv.NavigationState.currentConflicToAGV = _registFailPtOwner;
+                                            break;
+                                        }
+                                    }
                                 }
 
                                 if (_previsousTrajectorySendToAGV.Any())
