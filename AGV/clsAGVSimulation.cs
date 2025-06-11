@@ -199,7 +199,54 @@ namespace VMSystem.AGV
                         await Task.Delay(200);
                     _currentBarcodeMoveArgs.Feedback.PointIndex = hasAction ? 0 : _currentBarcodeMoveArgs.Feedback.PointIndex;
                     _currentBarcodeMoveArgs.Feedback.TaskStatus = TASK_RUN_STATUS.ACTION_FINISH;
+
+                    if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Unload && _currentBarcodeMoveArgs.isIDMissmatchSimulation)
+                    {
+                        runningSTatus.Alarm_Code = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[]{
+                            new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode(){
+                                Alarm_Level =  1,
+                                Alarm_Category=2,
+                                Alarm_Description ="SoftwareEMS",
+                                Alarm_Description_EN="SoftwareEMS",
+                                Alarm_ID = (int)AlarmCodes.SoftwareEMS
+                            },
+                            new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode(){
+                                Alarm_Level =  1,
+                                Alarm_Category=2,
+                                Alarm_Description ="Cst_ID_Not_Match",
+                                Alarm_Description_EN="Cst_ID_Not_Match",
+                                Alarm_ID = (int)AlarmCodes.Cst_ID_Not_Match
+                            }
+
+                        };
+                        runningSTatus.AGV_Status = MAIN_STATUS.DOWN;
+                    }
+
+                    if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Unload && _currentBarcodeMoveArgs.isIDReadFailSimulation)
+                    {
+                        runningSTatus.Alarm_Code = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[]{
+                             new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode(){
+                                Alarm_Level =  1,
+                                Alarm_Category=2,
+                                Alarm_Description ="SoftwareEMS",
+                                Alarm_Description_EN="SoftwareEMS",
+                                Alarm_ID = (int)AlarmCodes.SoftwareEMS
+                            },
+                            new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode(){
+                                Alarm_Level =  1,
+                                Alarm_Category=2,
+                                Alarm_Description ="Read_Cst_ID_Fail",
+                                Alarm_Description_EN="Read_Cst_ID_Fail",
+                                Alarm_ID = (int)AlarmCodes.Read_Cst_ID_Fail}
+                        };
+                        runningSTatus.AGV_Status = MAIN_STATUS.DOWN;
+                    }
+
                     await WaitStatusNotRunReported();
+
+                    if (runningSTatus.AGV_Status == MAIN_STATUS.DOWN)
+                        agv.online_state = ONLINE_STATE.OFFLINE;
+
                     TaskStatusFeedBack(_currentBarcodeMoveArgs.Feedback);
                 }
                 catch (Exception ex)
@@ -692,6 +739,7 @@ namespace VMSystem.AGV
                 await Task.Delay(10);
             }
             TaskStatusFeedBack(_currentBarcodeMoveArgs.Feedback);
+            agv.online_state = ONLINE_STATE.OFFLINE;
 
         }
         private async Task WaitAlarmCodeReported(List<AlarmCodes> alarms_tracking)

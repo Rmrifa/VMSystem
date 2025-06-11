@@ -6,6 +6,7 @@ using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.MCS;
 using AGVSystemCommonNet6.Microservices.ResponseModel;
 using AGVSystemCommonNet6.Notify;
+using AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM;
 using VMSystem.Extensions;
 using static AGVSystemCommonNet6.Microservices.MCS.MCSCIMService;
 
@@ -169,8 +170,21 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
         protected override void _SetOrderAsFaiiureState(string FailReason, ALARMS alarm, bool bypassOrderTransferedCheck = false)
         {
-            SECS_TransferCompletedReport(alarm, bypassOrderTransferedCheck);
-            base._SetOrderAsFaiiureState(FailReason, alarm);
+            ALARMS _alarmReport = alarm;
+            if (alarm == ALARMS.AGV_STATUS_DOWN)
+            {
+                bool hasIDMismatchAlarm = Agv.states.Alarm_Code.Any(al => al.Alarm_ID == (int)AlarmCodes.Cst_ID_Not_Match);
+
+                if (hasIDMismatchAlarm)
+                    _alarmReport = ALARMS.UNLOAD_BUT_CARGO_ID_NOT_MATCHED;
+                bool hasIDReadFailAlarm = Agv.states.Alarm_Code.Any(al => al.Alarm_ID == (int)AlarmCodes.Read_Cst_ID_Fail);
+                if (hasIDReadFailAlarm)
+                    _alarmReport = ALARMS.UNLOAD_BUT_CARGO_ID_READ_FAIL;
+
+            }
+
+            SECS_TransferCompletedReport(_alarmReport, bypassOrderTransferedCheck);
+            base._SetOrderAsFaiiureState(FailReason, _alarmReport);
         }
 
         protected override async Task _SetOrderAsCancelState(string taskCancelReason, ALARMS alarmCode)
