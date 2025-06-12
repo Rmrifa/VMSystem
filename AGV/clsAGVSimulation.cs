@@ -191,11 +191,9 @@ namespace VMSystem.AGV
 
                     bool _isChargeAction = _currentBarcodeMoveArgs.action == ACTION_TYPE.Charge;
                     runningSTatus.IsCharging = _isChargeAction;
-                    if (_hasUnRecoveryAlarm)
-                        runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.DOWN;
-                    else
+                    if (!_hasUnRecoveryAlarm && runningSTatus.AGV_Status != MAIN_STATUS.DOWN)
                         runningSTatus.AGV_Status = _isChargeAction ? clsEnums.MAIN_STATUS.Charging : clsEnums.MAIN_STATUS.IDLE;
-                    if (_hasUnRecoveryAlarm)
+                    else
                         await Task.Delay(200);
                     _currentBarcodeMoveArgs.Feedback.PointIndex = hasAction ? 0 : _currentBarcodeMoveArgs.Feedback.PointIndex;
                     _currentBarcodeMoveArgs.Feedback.TaskStatus = TASK_RUN_STATUS.ACTION_FINISH;
@@ -273,7 +271,9 @@ namespace VMSystem.AGV
                     TaskStatusFeedBack(_args.Feedback);
                     _ = Task.Run(() => ReportTaskStateToEQSimulator(_args.action, _args.nextMoveTrajectory.First().Point_ID.ToString()));
                     await BarcodeMove(_args, _token, homing: true);
-                    _CargoStateSimulate(_args.action, _args.CSTID, _args.isIDMissmatchSimulation, _args.isIDReadFailSimulation);
+
+                    if (runningSTatus.AGV_Status == MAIN_STATUS.RUN)
+                        _CargoStateSimulate(_args.action, _args.CSTID, _args.isIDMissmatchSimulation, _args.isIDReadFailSimulation);
 
                 }
 
@@ -396,7 +396,7 @@ namespace VMSystem.AGV
 
                     while (agv.states.Last_Visited_Node != stationTag)
                     {
-                        await Task.Delay(1);
+                        await Task.Delay(1, token);
                     }
 
                     TaskStatusFeedBack(taskFeedbackData);
@@ -420,12 +420,16 @@ namespace VMSystem.AGV
             }
             catch (Exception ex)
             {
-                int indexOfCurrentTagInTraj = moveArgs.nextMoveTrajectory.ToList().FindIndex(pt => pt.Point_ID == runningSTatus.Last_Visited_Node);
-                bool iscurrentEnd = indexOfCurrentTagInTraj + 1 > moveArgs.nextMoveTrajectory.Count();
-                var pointToSet = iscurrentEnd ? moveArgs.nextMoveTrajectory.Last() : moveArgs.nextMoveTrajectory.ToList()[(indexOfCurrentTagInTraj + 1)];
-                runningSTatus.Coordination.X = pointToSet.X;
-                runningSTatus.Coordination.Y = pointToSet.Y;
-                runningSTatus.Last_Visited_Node = pointToSet.Point_ID;
+                if (runningSTatus.AGV_Status != MAIN_STATUS.DOWN)
+                {
+
+                    int indexOfCurrentTagInTraj = moveArgs.nextMoveTrajectory.ToList().FindIndex(pt => pt.Point_ID == runningSTatus.Last_Visited_Node);
+                    bool iscurrentEnd = indexOfCurrentTagInTraj + 1 > moveArgs.nextMoveTrajectory.Count();
+                    var pointToSet = iscurrentEnd ? moveArgs.nextMoveTrajectory.Last() : moveArgs.nextMoveTrajectory.ToList()[(indexOfCurrentTagInTraj + 1)];
+                    runningSTatus.Coordination.X = pointToSet.X;
+                    runningSTatus.Coordination.Y = pointToSet.Y;
+                    runningSTatus.Last_Visited_Node = pointToSet.Point_ID;
+                }
             }
         }
 
@@ -592,7 +596,7 @@ namespace VMSystem.AGV
                 if (token.IsCancellationRequested)
                     token.ThrowIfCancellationRequested();
 
-                await Task.Delay(100);
+                await Task.Delay(100, token);
             }
             runningSTatus.Coordination.X = TargetX;
             runningSTatus.Coordination.Y = TargetY;

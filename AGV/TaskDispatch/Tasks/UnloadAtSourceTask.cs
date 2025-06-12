@@ -67,7 +67,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 await MCSCIMService.VehicleAcquireStartedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.soucePortID);
             });
             var result = await base.DistpatchToAGV();
-            if (this.Agv.IsAGVHasCargoOrHasCargoID() == true)
+            if (this.Agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true)
                 OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
 
             if (result.confirmed)
@@ -94,7 +94,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         internal override bool CheckCargoStatus(out ALARMS alarmCode)
         {
             alarmCode = ALARMS.CANNOT_DISPATCH_UNLOAD_TASK_WHEN_AGV_HAS_CARGO;
-            return !Agv.IsAGVHasCargoOrHasCargoID();
+            return !Agv.IsAGVHasCargoOrHasCargoID(out string cstID);
         }
     }
 }

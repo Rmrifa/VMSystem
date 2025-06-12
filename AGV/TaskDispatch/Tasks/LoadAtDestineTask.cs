@@ -48,7 +48,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             if (!OrderData.bypass_eq_status_check)
             {
-                if (this.Agv.IsAGVHasCargoOrHasCargoID() == true)
+                if (this.Agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true)
                     OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
                 clsAGVSTaskReportResponse response = await VMSystem.Services.AGVSServicesTool.LoadUnloadActionStartReport(OrderData, this, isStartLDULDAction: true);
                 if (response.confirm == false)
@@ -101,7 +101,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         internal override bool CheckCargoStatus(out ALARMS alarmCode)
         {
             alarmCode = ALARMS.CANNOT_DISPATCH_LOAD_TASK_WHEN_AGV_NO_CARGO;
-            return Agv.IsAGVHasCargoOrHasCargoID();
+            return Agv.IsAGVHasCargoOrHasCargoID(out string cstID);
         }
 
         protected override async Task HandleAgvStatusDownWhenLoadUnload()

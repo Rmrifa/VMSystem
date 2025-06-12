@@ -79,7 +79,7 @@ namespace VMSystem.AGV
 
         bool IsAGVIdlingAtNormalPoint();
 
-        bool IsAGVHasCargoOrHasCargoID();
+        bool IsAGVHasCargoOrHasCargoID(out string cstID);
         Task<(bool confirm, string message)> Locating(clsLocalizationVM localizationVM);
         Task<bool> SpeedRecovertRequest();
         Task<bool> SpeedSlowRequest();

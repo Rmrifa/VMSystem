@@ -37,10 +37,10 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     MCSCIMService.CarrierRemoveCompletedReport(OrderData.Carrier_ID, Agv.options.AGV_ID, "", 1);
                 }
 
-                bool isCargoOnVehicle = Agv.IsAGVHasCargoOrHasCargoID();
-                bool isIDReadFail = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_READ_FAIL;
-                bool isIDReadMissmatch = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_NOT_MATCHED;
-                if (Agv.IsAGVHasCargoOrHasCargoID())
+                bool isCargoOnVehicle = Agv.IsAGVHasCargoOrHasCargoID(out string cstID);
+                bool isIDReadFail = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_READ_FAIL || (isCargoOnVehicle && cstID.ToLower().Contains("error"));
+                bool isIDReadMissmatch = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_NOT_MATCHED || (isCargoOnVehicle && cstID != OrderData.Carrier_ID);
+                if (isCargoOnVehicle)
                 {
                     transportCommand.CarrierLoc = Agv.options.AGV_ID;
                     transportCommand.CarrierZoneName = "";
@@ -66,9 +66,9 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     if ((!isIDReadMissmatch && !isIDReadFail) && Agv.main_state == clsEnums.MAIN_STATUS.DOWN || alarm == ALARMS.AGV_STATUS_DOWN)
                     {
                         if (RunningTask.ActionType == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.Load) // 放貨
-                            transportCommand.ResultCode = Agv.IsAGVHasCargoOrHasCargoID() ? transferResultCodes.AGVDownWhenLDULDWithCargoResultCode : transferResultCodes.AGVDownWhenLDWithoutCargoResultCode; //AGV車上還有貨:表示放貨前就異常 反之在放好貨後(退出設備)時異常
+                            transportCommand.ResultCode = isCargoOnVehicle ? transferResultCodes.AGVDownWhenLDULDWithCargoResultCode : transferResultCodes.AGVDownWhenLDWithoutCargoResultCode; //AGV車上還有貨:表示放貨前就異常 反之在放好貨後(退出設備)時異常
                         else if (RunningTask.ActionType == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.Unload) //取貨
-                            transportCommand.ResultCode = Agv.IsAGVHasCargoOrHasCargoID() ? transferResultCodes.AGVDownWhenLDULDWithCargoResultCode : transferResultCodes.AGVDownWhenULDWithoutCargoResultCode; //AGV車上有貨:表示取貨後異常 反之在侵入設備時異常
+                            transportCommand.ResultCode = isCargoOnVehicle ? transferResultCodes.AGVDownWhenLDULDWithCargoResultCode : transferResultCodes.AGVDownWhenULDWithoutCargoResultCode; //AGV車上有貨:表示取貨後異常 反之在侵入設備時異常
                         else
                             transportCommand.ResultCode = transferResultCodes.AGVDownWhenMovingToDestineResultCode;
                     }
@@ -97,7 +97,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     else // misbatch
                     {
                         cstIdReadState = ID_READ_STATE.Mismatch;
-                        newInstallID = Agv.states.CSTID.FirstOrDefault();
+                        newInstallID = cstID.Contains("TrayUnknown") ? await AGVSConfigulator.GetTrayUnknownFlowID() : cstID;
                     }
                     await MCSCIMService.CarrierIDReadReport(newInstallID, Agv.AgvIDStr, cstIdReadState);
                     await Task.Delay(200);

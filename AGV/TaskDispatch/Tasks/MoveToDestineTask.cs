@@ -41,7 +41,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         return (false, responseOfStartTrasferRpt.AlarmCode, responseOfStartTrasferRpt.message);
                     }
                 }
-                if (this.Agv.IsAGVHasCargoOrHasCargoID() == true)
+                if (this.Agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true)
                     OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
                 clsAGVSTaskReportResponse response = await VMSystem.Services.AGVSServicesTool.LoadUnloadActionStartReport(OrderData, this, isStartLDULDAction: false);
                 if (response.confirm == false)

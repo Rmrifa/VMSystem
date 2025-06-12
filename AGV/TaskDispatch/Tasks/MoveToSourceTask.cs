@@ -28,7 +28,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             if (!OrderData.bypass_eq_status_check)
             {
-                if (this.Agv.IsAGVHasCargoOrHasCargoID() == true)
+                if (this.Agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true)
                     OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
                 clsAGVSTaskReportResponse response = await VMSystem.Services.AGVSServicesTool.LoadUnloadActionStartReport(OrderData, this, isStartLDULDAction: false);
                 if (response.confirm == false)

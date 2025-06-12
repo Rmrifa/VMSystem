@@ -24,7 +24,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         }
         public override async Task StartOrder(IAGV Agv)
         {
-            if (!Agv.IsAGVHasCargoOrHasCargoID())
+            if (!Agv.IsAGVHasCargoOrHasCargoID(out string cstID))
             {
                 _SetOrderAsFaiiureState("AGV車上沒有貨物或有帳籍資料時不可執行放貨任務", ALARMS.CANNOT_DISPATCH_UNLOAD_TASK_WHEN_AGV_HAS_CARGO);
                 return;

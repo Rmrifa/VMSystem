@@ -120,7 +120,7 @@ namespace VMSystem.AGV
                     continue;
 
                 await Task.Delay(TimeSpan.FromSeconds(AGVSConfigulator.SysConfigs.AutoModeConfigs.AGVIdleTimeUplimitToExecuteChargeTask));
-                if (agv.IsAGVHasCargoOrHasCargoID() && !agv.currentMapPoint.IsCharge)
+                if (agv.IsAGVHasCargoOrHasCargoID(out string cstID) && !agv.currentMapPoint.IsCharge)
                 {
                     bool alarmAddedButNotChecked = DatabaseCaches.Alarms.UnCheckedAlarms.Any(al => al.Equipment_Name == agv.Name && al.AlarmCode == (int)ALARMS.Cannot_Auto_Parking_When_AGV_Has_Cargo);
                     if (alarmAddedButNotChecked)
@@ -380,7 +380,7 @@ namespace VMSystem.AGV
                                 }
                                 clsTaskDto _ExecutingTask = taskOrderedByPriority.First();
 
-                                if (_ExecutingTask.Action == ACTION_TYPE.Carry && _ExecutingTask.From_Station != agv.Name && agv.IsAGVHasCargoOrHasCargoID())
+                                if (_ExecutingTask.Action == ACTION_TYPE.Carry && _ExecutingTask.From_Station != agv.Name && agv.IsAGVHasCargoOrHasCargoID(out string cstID))
                                 {
 
                                     _ExecutingTask.DesignatedAGVName = "";

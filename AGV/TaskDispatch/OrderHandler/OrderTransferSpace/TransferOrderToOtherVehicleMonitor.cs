@@ -53,7 +53,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                                                           .ToDictionary(kp => kp.Key, kp => kp.Value);
                 //過濾出車上無貨且正在IDLE 或 正在執行充電任務訂單的車輛
                 List<KeyValuePair<IAGV, double>> idleOrChargingVehicles = moreNearToGoalVehicles.Where(kp => kp.Key.main_state != clsEnums.MAIN_STATUS.DOWN) //不是當機的車輛
-                                                                                                .Where(kp => !kp.Key.IsAGVHasCargoOrHasCargoID()) //車上無貨的車輛
+                                                                                                .Where(kp => !kp.Key.IsAGVHasCargoOrHasCargoID(out string cstID)) //車上無貨的車輛
                                                                                                 .Where(kp => kp.Key.online_state == clsEnums.ONLINE_STATE.ONLINE) //上線中車輛
                                                                                                 .Where(kp => kp.Key.batteryStatus > IAGV.BATTERY_STATUS.LOW) //確認電池狀態
                                                                                                 .Where(kp => !kp.Key.NavigationState.IsWaitingConflicSolve) //剔除等待交管中的車輛

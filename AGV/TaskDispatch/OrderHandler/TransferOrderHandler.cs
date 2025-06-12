@@ -32,7 +32,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         public override async Task StartOrder(IAGV Agv)
         {
             this.Agv = Agv;
-            if (Agv.IsAGVHasCargoOrHasCargoID() && this.OrderData.From_Station != Agv.Name)
+            if (Agv.IsAGVHasCargoOrHasCargoID(out string cstID) && this.OrderData.From_Station != Agv.Name)
             {
                 _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.CANNOT_DISPATCH_CARRY_TASK_WHEN_AGV_HAS_CARGO);
                 return;
@@ -210,7 +210,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             TransportCommandDto newTransportCommandDto = transportCommand.Clone();
 
             bool isCarrierStallAtSource = RunningTask.Stage == VehicleMovementStage.Traveling_To_Source;
-            bool isCarrierAtAGV = Agv.IsAGVHasCargoOrHasCargoID() && RunningTask.Stage == VehicleMovementStage.Traveling_To_Destine;
+            bool isCarrierAtAGV = Agv.IsAGVHasCargoOrHasCargoID(out string cstID) && RunningTask.Stage == VehicleMovementStage.Traveling_To_Destine;
             if (isCarrierStallAtSource)
             {
                 return transportCommand;

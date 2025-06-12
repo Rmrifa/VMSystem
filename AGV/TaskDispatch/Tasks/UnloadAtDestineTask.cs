@@ -69,7 +69,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         internal override bool CheckCargoStatus(out ALARMS alarmCode)
         {
             alarmCode = ALARMS.CANNOT_DISPATCH_UNLOAD_TASK_WHEN_AGV_HAS_CARGO;
-            return !Agv.IsAGVHasCargoOrHasCargoID();
+            return !Agv.IsAGVHasCargoOrHasCargoID(out string cstID);
         }
 
         protected override (int tag, int slot) GetTagSlotUsedToUnloadFromPortDoneReport()

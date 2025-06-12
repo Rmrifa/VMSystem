@@ -97,7 +97,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
             OrderTransfer OrderTransfer = _IsOrderTransferEnabled() ? CreateOrderTransfer(_agv, orderData) : null;
 
-            if (_agv.IsAGVHasCargoOrHasCargoID() == true)
+            if (_agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true)
                 orderData.Actual_Carrier_ID = _agv.states.CSTID[0];
 
             var _queue = new Queue<TaskBase>();

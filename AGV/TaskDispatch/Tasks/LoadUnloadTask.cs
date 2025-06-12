@@ -74,12 +74,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             ChangeWorkStationMoveStateBackwarding();
             bool _isHotRun = OrderData.TaskName.ToLower().Contains("hr_");
-            if (!_isHotRun && ActionType == ACTION_TYPE.Unload && Agv.IsAGVHasCargoOrHasCargoID())
+            if (!_isHotRun && ActionType == ACTION_TYPE.Unload && Agv.IsAGVHasCargoOrHasCargoID(out string cstID))
             {
                 throw new UnloadButAGVHasCargoException();
 
             }
-            if (!_isHotRun && ActionType == ACTION_TYPE.Load && !Agv.IsAGVHasCargoOrHasCargoID())
+            if (!_isHotRun && ActionType == ACTION_TYPE.Load && !Agv.IsAGVHasCargoOrHasCargoID(out cstID))
             {
                 throw new LoadButAGVNoCargoException();
             }

@@ -77,7 +77,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         internal override bool CheckCargoStatus(out ALARMS alarmCode)
         {
             alarmCode = ALARMS.AGVCargoStatusNotMatchWithTask;
-            return !Agv.IsAGVHasCargoOrHasCargoID();
+            return !Agv.IsAGVHasCargoOrHasCargoID(out string cstID);
         }
     }
 }

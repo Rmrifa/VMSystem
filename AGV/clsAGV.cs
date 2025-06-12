@@ -1193,9 +1193,13 @@ namespace VMSystem.AGV
             return main_state == MAIN_STATUS.IDLE && currentMapPoint.StationType == STATION_TYPE.Normal;
         }
 
-        public bool IsAGVHasCargoOrHasCargoID()
+        public bool IsAGVHasCargoOrHasCargoID(out string cstID)
         {
-            return states.Cargo_Status == 1 || (states.CSTID != null && states.CSTID.Any(id => id != ""));
+            cstID = string.Empty;
+            if (states.CSTID != null)
+                cstID = states.CSTID.FirstOrDefault(id => id != "");
+
+            return states.Cargo_Status == 1 || !string.IsNullOrEmpty(cstID);
         }
 
         public virtual Task<(bool confirm, string message)> Locating(clsLocalizationVM localizationVM)
