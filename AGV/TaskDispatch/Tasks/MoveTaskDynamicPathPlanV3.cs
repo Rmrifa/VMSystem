@@ -287,13 +287,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                                 else
                                 {
-                                    if (TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV _conflicAGV))
+                                    if (TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV _conflicAGV, out bool needRaisedAvoidAction))
                                     {
                                         #region 觸發事件嘗試請求該車輛離開
                                         if (!isWorkStationVehicleNeedLeaveAwayRequestRaised)
                                         {
                                             searchStartPt = await ReplanWork("");
-                                            isWorkStationVehicleNeedLeaveAwayRequestRaised = await RaiseLeaveAwayReuest(_conflicAGV, "搬運終點被閒置車輛占據");
+
+                                            if (needRaisedAvoidAction)
+                                                isWorkStationVehicleNeedLeaveAwayRequestRaised = await RaiseLeaveAwayReuest(_conflicAGV, "搬運終點被閒置車輛占據");
+
                                             CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                             continue;
                                         }
@@ -879,14 +882,24 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             return conflicAGV != null;
         }
 
-        private bool TryReplanTrajectoyByWorkStationOccupiedStateCheck(IEnumerable<MapPoint> dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV conflicAGV)
+        private bool TryReplanTrajectoyByWorkStationOccupiedStateCheck(IEnumerable<MapPoint> dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV conflicAGV, out bool needRaisedAvoidAction)
         {
+            needRaisedAvoidAction = false;
             MapPoint predictPt = GetPredictPt();
             newPath = dispatchCenterReturnPath.ToList();
             bool _isDestineOccupied = IsDestineOccupied(out IAGV? occupiedAGV);
             conflicAGV = occupiedAGV;
             if (!_isDestineOccupied)
                 return false;
+
+            //確認佔據車輛的狀態 : RUN 而且任務不是充電=> 會退出 , DOWN => 當機了也不用想著要把他趕出來,因為人需要介入處理 自然會把車子拖出來
+
+            var currentOrderActionOfConflicVehicle = conflicAGV.CurrentRunningTask().OrderData.Action;
+
+            bool _isVehicleRunningAndLeaveWorkStationFuture = conflicAGV.main_state == clsEnums.MAIN_STATUS.RUN && (currentOrderActionOfConflicVehicle != ACTION_TYPE.Charge && currentOrderActionOfConflicVehicle != ACTION_TYPE.Park);
+            bool _isVehicleDown = conflicAGV.main_state == clsEnums.MAIN_STATUS.DOWN;
+
+            needRaisedAvoidAction = !_isVehicleRunningAndLeaveWorkStationFuture && !_isVehicleDown;
 
             MapRectangle spinRegion = GetSpinRegionToPredict();
 
