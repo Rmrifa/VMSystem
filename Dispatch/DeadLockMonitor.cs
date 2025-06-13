@@ -189,7 +189,7 @@ namespace VMSystem.Dispatch
 
                 }
                 solverResult.highPriorityVehicle = solverResult.lowPriorityVehicle.NavigationState.AvoidActionState.IsParkToWIPButNoPathToGo || solverResult.highPriorityVehicle == null ? DeadLockVehicles.First(v => v != solverResult.lowPriorityVehicle) : solverResult.highPriorityVehicle;
-                clsLowPriorityVehicleMove lowPriorityWork = new clsLowPriorityVehicleMove(solverResult.lowPriorityVehicle, solverResult.highPriorityVehicle);
+                clsLowPriorityVehicleMove lowPriorityWork = new clsLowPriorityVehicleMove(solverResult.lowPriorityVehicle, solverResult.highPriorityVehicle, solverResult.ruleBase);
                 var toAvoidVehicle = await lowPriorityWork.StartSolve();
                 if (toAvoidVehicle == null && !solverResult.IsAvoidUseParkablePort)
                 {

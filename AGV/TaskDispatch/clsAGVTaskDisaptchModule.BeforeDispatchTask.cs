@@ -68,7 +68,7 @@ namespace VMSystem.AGV
                     workstations = StaMap.GetParkableStations();
                 if (action == ACTION_TYPE.Charge || action == ACTION_TYPE.DeepCharge)
                 {
-                    workstations =await StaMap.GetChargeableStations(this.agv);
+                    workstations = await StaMap.GetChargeableStations(this.agv);
                     var response = await AGVSSerivces.TRAFFICS.GetUseableChargeStationTags(this.agv.Name);
                     Console.WriteLine(stopwatch.Elapsed.TotalMilliseconds);
                     stopwatch.Restart();
@@ -85,12 +85,13 @@ namespace VMSystem.AGV
                                                                              .Where(tk => (tk.Action == ACTION_TYPE.Charge || tk.Action == ACTION_TYPE.DeepCharge) && (tk.State == TASK_RUN_STATUS.NAVIGATING || tk.State == TASK_RUN_STATUS.WAIT)).ToList();
 
                 var charge_station_tag_assign_to_others_agv = charge_task_assign_to_others_agv.Select(tk => tk.To_Station_Tag).ToList();
-                var charge_stations_tag_occupied = othersAGV.Where(agv => agv.currentMapPoint.IsCharge).Select(agv => agv.currentMapPoint.TagNumber).ToList();
+                var charge_stations_tag_occupied = othersAGV.Where(agv => agv.currentMapPoint.IsCharge)
+                                                            .Where(agv => !agv.IsExecutingOrder(out _))//移除那些準備去接任務的充電站Tag
+                                                            .Select(agv => agv.currentMapPoint.TagNumber).ToList();
 
                 var all_using_charge_station_tags = new List<int>();
-                all_using_charge_station_tags.AddRange(charge_station_tag_assign_to_others_agv);
-                all_using_charge_station_tags.AddRange(charge_stations_tag_occupied);
-                all_using_charge_station_tags = all_using_charge_station_tags.Distinct().ToList();
+                all_using_charge_station_tags = all_using_charge_station_tags.Union(charge_station_tag_assign_to_others_agv).ToList();
+                all_using_charge_station_tags = all_using_charge_station_tags.Union(charge_stations_tag_occupied).ToList();
 
                 workstations = workstations.FindAll(point => !all_using_charge_station_tags.Contains(point.TagNumber));// List<MapPoint> 
 
@@ -144,7 +145,7 @@ namespace VMSystem.AGV
 
                 Dictionary<MapPoint, double> distance_of_destine = distanceCalculateReuslts.ToDictionary(obj => obj.Item1, obj => obj.Item2);
 
-                var ordered = FindFarestCharge? distance_of_destine.OrderByDescending(kp => kp.Value)
+                var ordered = FindFarestCharge ? distance_of_destine.OrderByDescending(kp => kp.Value)
                                                 : distance_of_destine.OrderBy(kp => kp.Value);
                 try
                 {

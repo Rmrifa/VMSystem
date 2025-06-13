@@ -27,7 +27,7 @@ namespace VMSystem.Dispatch.YieldActions
         {
             _LowProrityVehicle = _Vehicle;
             _HightPriorityVehicle = HightPriorityVehicle;
-            this.priorityRult = priorityRult;
+            this.priorityRult = priorityRule;
         }
 
         public virtual async Task<IAGV> StartSolve()
@@ -75,6 +75,14 @@ namespace VMSystem.Dispatch.YieldActions
             cannotAvoidPartToPoints.AddRange(StaMap.RegistDictionary.Where(pair => pair.Value.RegisterAGVName != _LowProrityVehicle.Name)
                                                                     .Select(pair => StaMap.GetPointByTagNumber(pair.Key)));
 
+            if (priorityRult != null && priorityRult?.GetType() == typeof(AGVAtMainPathWaitingForkAGVAtWorkstationRule))
+            {
+                var nearPointsOfHPVCurrentPoint = _HightPriorityVehicle.currentMapPoint.TargetNormalPoints();
+                var nearPointsExtend = nearPointsOfHPVCurrentPoint.SelectMany(pt => pt.TargetNormalPoints());
+
+                cannotAvoidPartToPoints = cannotAvoidPartToPoints.Union(nearPointsOfHPVCurrentPoint).ToList();
+                cannotAvoidPartToPoints = cannotAvoidPartToPoints.Union(nearPointsExtend).ToList();
+            }
             List<int> tagListOfCannotAvoidPortTo = cannotAvoidPartToPoints.GetTagCollection().ToList();
 
             //5->10->15->20 
@@ -83,10 +91,10 @@ namespace VMSystem.Dispatch.YieldActions
             double lastSearchThres = 0;
             foreach (var thres in distanceThres)
             {
-                List<MapPoint> usablePoints = StaMap.Map.Points.Values.Where(pt =>pt.StationType== MapPoint.STATION_TYPE.Normal && !pt.IsVirtualPoint && pt.Enable && !pt.IsNotUseForAvoiding && _isPtInSearchableRange(pt, lastSearchThres, thres)  &&
+                List<MapPoint> usablePoints = StaMap.Map.Points.Values.Where(pt => pt.StationType == MapPoint.STATION_TYPE.Normal && !pt.IsVirtualPoint && pt.Enable && !pt.IsNotUseForAvoiding && _isPtInSearchableRange(pt, lastSearchThres, thres) &&
                                                                                     !tagListOfCannotAvoidPortTo.Contains(pt.TagNumber))
-                                                                       .Where(pt => _isStopRotationNOTConflicToHighPAGV(pt))  
-                                                                      .DistinctBy(pt=>pt.TagNumber)
+                                                                       .Where(pt => _isStopRotationNOTConflicToHighPAGV(pt))
+                                                                      .DistinctBy(pt => pt.TagNumber)
                                                                       .ToList();
 
                 bool _isPtInSearchableRange(MapPoint pt, double rangeFrom, double rangeTo)
@@ -96,7 +104,7 @@ namespace VMSystem.Dispatch.YieldActions
                 }
                 bool _isStopRotationNOTConflicToHighPAGV(MapPoint pt)
                 {
-                    return !pt.GetCircleArea(ref toAvoidVehicle,1).IsIntersectionTo(lastRotationAreaOfHpv);
+                    return !pt.GetCircleArea(ref toAvoidVehicle, 1).IsIntersectionTo(lastRotationAreaOfHpv);
                 }
                 Stopwatch sw = Stopwatch.StartNew();
                 List<Task<PathPlanResultWrapper?>> getPathTasks = usablePoints.Select(ptCandidate =>
@@ -120,9 +128,9 @@ namespace VMSystem.Dispatch.YieldActions
                 var wrappersOrdered = results.Where(pathWrapper => pathWrapper != null && !pathWrapper.conflicPoints.Any() && pathWrapper.path.Any())
                                                                .OrderBy(p => p.totalDistance)
                                                                .Select(p => p.path)
-                                                               .Where(path=>path!=null);
-                var _pathesCandidates = wrappersOrdered.Where(path => path!=null).ToList()
-                                                               .Where(path =>path.Last().TagNumber!= toAvoidVehicle.currentMapPoint.TagNumber && path.Count > 0)
+                                                               .Where(path => path != null);
+                var _pathesCandidates = wrappersOrdered.Where(path => path != null).ToList()
+                                                               .Where(path => path.Last().TagNumber != toAvoidVehicle.currentMapPoint.TagNumber && path.Count > 0)
                                                                //.Where(path =>predicPathRegionOfHPV.All(reg => !reg.IsIntersectionTo(path.Last().GetCircleArea(ref toAvoidVehicle))))
                                                                .ToList();
                 sw.Stop();

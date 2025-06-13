@@ -1,0 +1,32 @@
+﻿using System.Collections.Generic;
+using VMSystem.AGV;
+using VMSystem.Extensions;
+
+namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
+{
+    public class AGVAtMainPathWaitingForkAGVAtWorkstationRule : IPriorityRule
+    {
+        public PrioritySolverResult? ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        {
+            //dealockedV
+            bool isAllVehicleAtMainPath = deadlockedVehicles.All(v => v.currentMapPoint.StationType == AGVSystemCommonNet6.MAP.MapPoint.STATION_TYPE.Normal);
+            if (isAllVehicleAtMainPath)
+                return null;
+
+            bool isAllVehicleAtWorkStation = deadlockedVehicles.All(v => v.currentMapPoint.StationType != AGVSystemCommonNet6.MAP.MapPoint.STATION_TYPE.Normal);
+            if (isAllVehicleAtWorkStation)
+                return null;
+
+            var lowProrityVehicle = deadlockedVehicles.First(v => v.currentMapPoint.StationType == AGVSystemCommonNet6.MAP.MapPoint.STATION_TYPE.Normal);
+            var highPriorityVehicle = deadlockedVehicles.FilterOutAGVFromCollection(lowProrityVehicle).First();
+
+
+            return new PrioritySolverResult(this)
+            {
+                lowPriorityVehicle = lowProrityVehicle,
+                highPriorityVehicle = highPriorityVehicle,
+                IsAvoidUseParkablePort = false
+            };
+        }
+    }
+}

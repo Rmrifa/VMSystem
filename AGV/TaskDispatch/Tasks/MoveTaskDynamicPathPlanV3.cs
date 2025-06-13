@@ -300,6 +300,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                             continue;
                                         }
+                                        else
+                                        {
+                                            Agv.NavigationState.currentConflicToAGV = _conflicAGV;
+                                            Agv.NavigationState.IsWaitingConflicSolve = true;
+                                        }
                                         #endregion
                                         await Task.Delay(1000);
                                         continue;
@@ -945,10 +950,22 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     return finalMapPoint;
                 else
                 {
-                    if (this.Stage == VehicleMovementStage.Traveling_To_Source)
-                        return this.OrderData.From_Station_Tag.GetMapPoint();
+                    if (subStage == Stage)
+                    {
+
+                        if (this.Stage == VehicleMovementStage.Traveling_To_Source)
+                            return this.OrderData.From_Station_Tag.GetMapPoint();
+                        else
+                            return this.OrderData.To_Station_Tag.GetMapPoint();
+                    }
+                    else if (subStage == VehicleMovementStage.AvoidPath)
+                    {
+                        return Agv.NavigationState.AvoidActionState.AvoidPt;
+                    }
                     else
-                        return this.OrderData.To_Station_Tag.GetMapPoint();
+                    {
+                        return Agv.currentMapPoint;
+                    }
                 }
             }
             bool IsVehicleGoingToDestine(IAGV v)

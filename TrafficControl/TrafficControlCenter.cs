@@ -315,6 +315,7 @@ namespace VMSystem.TrafficControl
                 if (_isNeedWait)
                 {
                     _RaiseReqAGV.NavigationState.currentConflicToAGV = conflicVehicleCollection.FirstOrDefault();
+                    _RaiseReqAGV.NavigationState.IsWaitingConflicSolve = _RaiseReqAGV.NavigationState.currentConflicToAGV != null;
                     _RaiseReqAGV.NavigationState.IsWaitingForLeaveWorkStation = true;
                     if ((DateTime.Now - _lastForbiddenNotifyMsgSendTime).TotalSeconds > 1)
                     {
@@ -345,6 +346,7 @@ namespace VMSystem.TrafficControl
                     else
                     {
 
+                        _RaiseReqAGV.NavigationState.IsWaitingConflicSolve = false;
                         _RaiseReqAGV.NavigationState.IsWaitingForLeaveWorkStation = false;
                         var radius = _RaiseReqAGV.AGVRotaionGeometry.RotationRadius;
                         var forbidPoints = StaMap.Map.Points.Values.Where(pt => pt.CalculateDistance(entryPointOfWorkStation) <= radius);

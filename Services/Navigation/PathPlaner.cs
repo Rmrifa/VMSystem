@@ -32,6 +32,10 @@ namespace VMSystem.Services.Navigation
 
         public async Task<(PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper)> GetPathPlanResult(IAGV owner, int source, int destine)
         {
+            if (destine <= 0)
+            {
+                destine = source;
+            }
             PathFinder pathFinder = new PathFinder();
             var algorithm = TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm;
             var pathFindOptionOfShortestPath = new PathFinder.PathFinderOption
