@@ -82,6 +82,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
         private List<int> TagsTracking = new List<int>();
 
+        private CancellationTokenSource monitorAGVStopByObsTooLongTimeCancellationTokenSource;
+
         public OrderHandlerBase()
         {
             logger = LogManager.GetLogger("OrderHandle");
@@ -123,6 +125,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 _SetOrderAsRunningState();
                 try
                 {
+                    StartAGVStopByObstacleLongTime();
                     while (SequenceTaskQueue.Count > 0)
                     {
                         await Task.Delay(100);
@@ -211,6 +214,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 }
                 finally
                 {
+                    monitorAGVStopByObsTooLongTimeCancellationTokenSource?.Cancel();
                     trajectoryRecorder.Stop();
 
                     Task.Delay(1000).ContinueWith(async t => await MCSCIMService.VehicleUnassignedReport(Agv.AgvIDStr, OrderData.TaskName));
@@ -270,6 +274,39 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
 
             });
+        }
+
+
+        private async Task StartAGVStopByObstacleLongTime()
+        {
+            try
+            {
+                if (Agv == null)
+                    return;
+
+                monitorAGVStopByObsTooLongTimeCancellationTokenSource = new CancellationTokenSource();
+                while (!monitorAGVStopByObsTooLongTimeCancellationTokenSource.IsCancellationRequested)
+                {
+                    if (Agv.IsStopByObstcleForALongTime())
+                    {
+                        Agv.TaskExecuter.EmergencyStop();
+                        break;
+                    }
+                    try
+                    {
+                        await Task.Delay(1000, monitorAGVStopByObsTooLongTimeCancellationTokenSource.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                }
+            }
+            finally
+            {
+                monitorAGVStopByObsTooLongTimeCancellationTokenSource?.Dispose();
+                monitorAGVStopByObsTooLongTimeCancellationTokenSource = null;
+            }
         }
 
         private void HandleAGVMapPointChanged(object? sender, int tag)
@@ -548,6 +585,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
         private string CreateFailReasonOfAGVDown()
         {
+
             // 定义重试策略
             RetryPolicy<string> retryPolicy = Policy<string>.HandleResult(result => string.IsNullOrEmpty(result))
                                                             .WaitAndRetry(6, retryAttempt => TimeSpan.FromMilliseconds(500),
@@ -559,6 +597,11 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             string agvAlarmsDescription = retryPolicy.Execute(() =>
             {
                 var alarmCodeSnapshot = Agv.states.Alarm_Code.ToList(); // thread-safe snapshot
+
+                if (alarmCodeSnapshot.Any(alarm => alarm.Alarm_ID == (int)AlarmCodes.AGVs_Abort_Task) && Agv.IsStopByObstcleForALongTime())
+                    return "AGV 停止於障礙物前太長時間，請檢查 AGV 是否被卡住或有其他問題。";
+
+
                 return string.Join(",", alarmCodeSnapshot.Where(alarm => alarm.Alarm_Category != 0)
                                                              .OrderByDescending(alarm => alarm.Alarm_ID)
                                                              .Select(alarm => alarm.FullDescription));

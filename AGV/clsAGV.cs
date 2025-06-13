@@ -44,6 +44,14 @@ namespace VMSystem.AGV
 {
     public class clsAGV : IAGV
     {
+        static List<int> ignoreAlCodes = new List<int>() { 1110, 1120, 1130, 1140 };
+        static List<int> agvNearLaserTriggeringAlarmCodes = new List<int>() {
+            (int)AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM.AlarmCodes.FrontProtection_Area3,
+            (int)AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM.AlarmCodes.BackProtection_Area3,
+            (int)AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM.AlarmCodes.RightProtection_Area3,
+            (int)AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM.AlarmCodes.LeftProtection_Area3,
+        };
+
         public NLog.Logger logger { get; set; }
         public TaskExecuteHelper TaskExecuter { get; set; }
         public clsAGVSimulation AgvSimulation { get; set; } = new clsAGVSimulation();
@@ -53,6 +61,9 @@ namespace VMSystem.AGV
         private readonly AGVSDbContext dbContext;
 
         private static SemaphoreSlim DBPassInfoTablelockSemaphoreSlim = new SemaphoreSlim(1, 1);
+
+        public Stopwatch NearLaserTriggeringStopWatch { get; set; } = new Stopwatch();
+
         public clsAGV()
         {
 
@@ -90,13 +101,20 @@ namespace VMSystem.AGV
 
         private async Task HandleAlarmCodesReported()
         {
-            List<int> ignoreAlCodes = new List<int>() { 1110, 1120, 1130, 1140 };
             while (true)
             {
                 await Task.Delay(1000);
                 try
                 {
                     int[] currentAlarmIDList = AlarmCodes.Where(al => al.Alarm_ID != 0).Select(alarm => alarm.Alarm_ID).ToArray();
+
+                    bool anyNearLaserTriggering = currentAlarmIDList.Any(al => agvNearLaserTriggeringAlarmCodes.Contains(al));
+
+                    if (anyNearLaserTriggering)
+                        NearLaserTriggeringStopWatch.Start();
+                    else
+                        NearLaserTriggeringStopWatch.Reset();
+
                     int[] _previousAlarmCodes = previousAlarmCodes.Select(alarm => alarm.AlarmCode).ToArray();
 
                     var newAlarmodes = currentAlarmIDList.Where(id => !_previousAlarmCodes.Contains(id)).ToList();
@@ -105,6 +123,7 @@ namespace VMSystem.AGV
 
                     if (newAlarmodes.Any())
                     {
+                      
                         foreach (var alarCode in newAlarmodes)
                         {
 
@@ -159,6 +178,21 @@ namespace VMSystem.AGV
                     logger.Error(ex);
                 }
             }
+        }
+
+        /// <summary>
+        /// 判斷AGV是否因為障礙物停車超過10秒
+        /// </summary>
+        /// <param name="agv"></param>
+        /// <returns></returns>
+        public bool IsStopByObstcleForALongTime()
+        {
+            if (NearLaserTriggeringStopWatch == null)
+                return false;
+            if (!NearLaserTriggeringStopWatch.IsRunning)
+                return false;
+            return Debugger.IsAttached ? NearLaserTriggeringStopWatch.Elapsed.TotalSeconds > 10 :
+                                            NearLaserTriggeringStopWatch.Elapsed > TimeSpan.FromMinutes(3);
         }
 
         private void TagSetup()

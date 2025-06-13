@@ -12,6 +12,7 @@ using AGVSystemCommonNet6.Microservices.VMS;
 using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.MAP.Geometry;
 using static VMSystem.AGV.clsGPMInspectionAGV;
+using System.Diagnostics;
 
 namespace VMSystem.AGV
 {
@@ -112,6 +113,8 @@ namespace VMSystem.AGV
         /// 移動權重
         /// </summary>
         double moveWeight { get; }
+
+        bool IsStopByObstcleForALongTime();
     }
 
 }
