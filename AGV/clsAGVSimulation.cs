@@ -129,6 +129,28 @@ namespace VMSystem.AGV
 
         public bool DiconnectSimulation { get; internal set; }
 
+        public bool ObstacleSimulation { get; private set; } = false;
+
+        internal void StartObstacleSimulation()
+        {
+            ObstacleSimulation = true;
+
+            runningSTatus.Alarm_Code = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[]{
+                            new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode(){
+                                Alarm_Level =  0,
+                                Alarm_Category= 0,
+                                Alarm_Description ="FrontProtection_Area3",
+                                Alarm_Description_EN="FrontProtection_Area3",
+                                Alarm_ID = (int)AlarmCodes.FrontProtection_Area3
+                            }
+                        };
+        }
+        public void StopObstacleSimulation()
+        {
+            ObstacleSimulation = false;
+            runningSTatus.Alarm_Code = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[0];
+        }
+
         public async Task<TaskDownloadRequestResponse> ExecuteTask(clsTaskDownloadData data)
         {
             //Console.WriteLine(data.RosTaskCommandGoal.ToJson());
@@ -587,6 +609,15 @@ namespace VMSystem.AGV
             Stopwatch timer = Stopwatch.StartNew();
             while (timer.ElapsedMilliseconds < TotalSpendTime * 1000)
             {
+                if (ObstacleSimulation)
+                {
+                    await Task.Delay(100, token);
+                    timer.Stop();
+                    continue;
+                }
+                else
+                    timer.Start();
+
                 runningSTatus.Coordination.X += MoveSpeed_X * 0.1;
                 runningSTatus.Coordination.Y += MoveSpeed_Y * 0.1;
 
@@ -598,6 +629,7 @@ namespace VMSystem.AGV
 
                 await Task.Delay(100, token);
             }
+
             runningSTatus.Coordination.X = TargetX;
             runningSTatus.Coordination.Y = TargetY;
             Mileage += O_Distance_All;
@@ -628,7 +660,16 @@ namespace VMSystem.AGV
                 Stopwatch _timer = Stopwatch.StartNew();
                 while (_timer.ElapsedMilliseconds <= _time_spend * 1000)
                 {
-                    await Task.Delay(100);
+                    await Task.Delay(100, token);
+
+                    if (ObstacleSimulation)
+                    {
+                        _timer.Stop();
+                        continue;
+                    }
+                    else
+                        _timer.Start();
+
                     if (token.IsCancellationRequested)
                         token.ThrowIfCancellationRequested();
                     if (moveCancelTokenSource != null && moveCancelTokenSource.IsCancellationRequested)
@@ -717,31 +758,39 @@ namespace VMSystem.AGV
             runningSTatus.Alarm_Code = currentAlarms.ToArray();
         }
 
-        internal async void EMO()
+        internal async void EMO(bool isRaisedByAGVS = false)
         {
             runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.DOWN;
-            runningSTatus.Alarm_Code = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[1]
+
+            AlarmCodes _alarmCode = isRaisedByAGVS ? AlarmCodes.AGVs_Abort_Task : AlarmCodes.EMS;
+            var alarm = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode()
             {
-                 new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode()
-                 {
-                      Alarm_Level =  1,
-                       Alarm_Category=2,
-                        Alarm_Description ="緊急停止",
-                        Alarm_Description_EN="EMO",
-                         Alarm_ID = 20,
-                 }
+                Alarm_Level = 1,
+                Alarm_Category = 2,
+                Alarm_Description = _alarmCode.ToString(),
+                Alarm_Description_EN = _alarmCode.ToString(),
+                Alarm_ID = (int)_alarmCode,
             };
+
+            var currentAlarmCodesCopy = runningSTatus.Alarm_Code.ToList();
+
+            currentAlarmCodesCopy.Add(alarm);
+
+            runningSTatus.Alarm_Code = currentAlarmCodesCopy.ToArray();
+
             waitReplanflag = false;
             moveCancelTokenSource?.Cancel();
             TaskCancelTokenSource?.Cancel();
 
-            await WaitAlarmCodeReported(new List<AlarmCodes>() { AlarmCodes.EMS });
+            await WaitAlarmCodeReported(new List<AlarmCodes>() { _alarmCode });
 
             _currentBarcodeMoveArgs.Feedback.TaskStatus = TASK_RUN_STATUS.ACTION_FINISH;
             while (AGVS.previousRunningStatusReport_via_WEBAPI.Alarm_Code.Length == 0)
             {
                 await Task.Delay(10);
             }
+
+            runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.DOWN;
             TaskStatusFeedBack(_currentBarcodeMoveArgs.Feedback);
             agv.online_state = ONLINE_STATE.OFFLINE;
 
@@ -807,6 +856,7 @@ namespace VMSystem.AGV
         {
             runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.IDLE;
             runningSTatus.Alarm_Code = new AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[0];
+            StopObstacleSimulation();
         }
 
         internal void MounteCargo(string cargoID)

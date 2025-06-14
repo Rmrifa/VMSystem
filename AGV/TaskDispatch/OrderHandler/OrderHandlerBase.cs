@@ -560,7 +560,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 if (Agv != null && (alarm == ALARMS.AGV_STATUS_DOWN || Agv?.main_state == MAIN_STATUS.DOWN))
                     OrderData.FailureReason = CreateFailReasonOfAGVDown();
                 else
-                    OrderData.FailureReason = alarmDto.AlarmCode == 0 ? FailReason : $"[{alarmDto.AlarmCode}] {alarmDto.Description})";
+                    OrderData.FailureReason = alarmDto.AlarmCode == 0 ? FailReason : $"[{alarmDto.AlarmCode}] {alarmDto.Description}";
 
                 ModifyOrder(OrderData);
 
@@ -599,7 +599,10 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 var alarmCodeSnapshot = Agv.states.Alarm_Code.ToList(); // thread-safe snapshot
 
                 if (alarmCodeSnapshot.Any(alarm => alarm.Alarm_ID == (int)AlarmCodes.AGVs_Abort_Task) && Agv.IsStopByObstcleForALongTime())
-                    return "AGV 停止於障礙物前太長時間，請檢查 AGV 是否被卡住或有其他問題。";
+                {
+                    var alarmDto = AlarmManagerCenter.AlarmCodes[ALARMS.Task_Aborted_By_AGV_Stop_By_Obstacle_Long_Time];
+                    return $"[{(int)alarmDto.AlarmCode}] {alarmDto.Description}";
+                }
 
 
                 return string.Join(",", alarmCodeSnapshot.Where(alarm => alarm.Alarm_Category != 0)

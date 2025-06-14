@@ -27,6 +27,7 @@ namespace VMSystem.Controllers
                 clsAGVSimulationParametersViewModel vm = mapper.Map<clsAGVSimulationParametersViewModel>(agv.AgvSimulation.parameters);
                 vm.IsCIDReadMismatchSimulation = agv.AgvSimulation.CargoReadMismatchSimulation;
                 vm.IsCIDReadFailSimulation = agv.AgvSimulation.CargoReadFailSimulation;
+                vm.IsObstacleSimulation = agv.AgvSimulation.ObstacleSimulation;
                 return vm;
             }
         }
@@ -61,6 +62,20 @@ namespace VMSystem.Controllers
                 return BadRequest();
             agv.AgvSimulation.CargoReadMismatchSimulation = isMissmatch;
             NotifyServiceHelper.INFO($"{agv.Name} 模擬器 [卡匣ID讀取Missmatch]功能已{(isMissmatch ? "啟用" : "關閉")}");
+            return Ok();
+        }
+
+
+        [HttpPost("ObstacleSimulation")]
+        public async Task<IActionResult> ObstacleSimulation(string AGVName, bool open)
+        {
+            IAGV agv = VMSManager.GetAGVByName(AGVName);
+            if (agv == null)
+                return BadRequest();
+            if (open)
+                agv.AgvSimulation.StartObstacleSimulation();
+            else
+                agv.AgvSimulation.StopObstacleSimulation();
             return Ok();
         }
 

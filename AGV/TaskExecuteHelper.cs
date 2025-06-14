@@ -461,7 +461,7 @@ namespace VMSystem.AGV
             SimpleRequestResponse taskStateResponse = new SimpleRequestResponse();
             if (Vehicle.simulationMode)
             {
-                Vehicle.AgvSimulation.EMO();
+                Vehicle.AgvSimulation.EMO(isRaisedByAGVS: true);
                 return;
             }
             if (CommunicationProtocol == AGVSystemCommonNet6.Microservices.VMS.clsAGVOptions.PROTOCOL.RESTFulAPI)
