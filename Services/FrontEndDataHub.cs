@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using VMSystem.BackgroundServices;
+using VMSystem.Extensions;
 
 namespace VMSystem.Services
 {
@@ -27,6 +28,9 @@ namespace VMSystem.Services
             var caller = Clients.Caller;
             caller.SendAsync("ReceiveData", "VMS", FrontEndDataCollectionBackgroundService._previousData);
             caller.SendAsync("MapRegistState", StaMap.RegistDictionary);
+
+            VehicleExtension.SendAllVehicleNotClosedNotifications(caller);
+
             base.OnConnectedAsync();
         }
         public override Task OnDisconnectedAsync(Exception? exception)

@@ -2,9 +2,12 @@
 using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.Configuration.Charge;
 using AGVSystemCommonNet6.DATABASE;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.Dispatch;
+using VMSystem.Extensions;
+using VMSystem.Services;
 using VMSystem.VMS;
 
 namespace VMSystem.BackgroundServices
@@ -14,12 +17,12 @@ namespace VMSystem.BackgroundServices
         IServiceProvider serviceProvider;
         AGVSDbContext dbContext;
         SECSConfigsService secsConfigService;
-        public VMSManageHostService(IServiceScopeFactory scopeFactory, IOptions<ChargeConfigs> ChargeOptions)
+        public VMSManageHostService(IServiceScopeFactory scopeFactory, IOptions<ChargeConfigs> ChargeOptions, IHubContext<FrontEndDataHub> fronentHub)
         {
             serviceProvider = scopeFactory.CreateScope().ServiceProvider;
             dbContext = serviceProvider.GetRequiredService<AGVSDbContext>();
             secsConfigService = serviceProvider.GetRequiredService<SECSConfigsService>();
-
+            VehicleExtension.frontendHubContext = fronentHub;
             DispatchCenter.ChargeStationDispatchConfigs = ChargeOptions.Value.ChargeStationDispatch;
         }
 

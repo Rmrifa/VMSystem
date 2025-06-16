@@ -64,6 +64,9 @@ namespace VMSystem.AGV
 
         public Stopwatch NearLaserTriggeringStopWatch { get; set; } = new Stopwatch();
 
+        private string agvDownNotificationKey = "";
+        private string agvNearLaserObsDetectingNotificationKey = "";
+
         public clsAGV()
         {
 
@@ -110,10 +113,21 @@ namespace VMSystem.AGV
 
                     bool anyNearLaserTriggering = currentAlarmIDList.Any(al => agvNearLaserTriggeringAlarmCodes.Contains(al));
 
-                    if (anyNearLaserTriggering)
+                    if (online_state == ONLINE_STATE.ONLINE && anyNearLaserTriggering)
+                    {
+                        if (string.IsNullOrEmpty(agvNearLaserObsDetectingNotificationKey))
+                            agvNearLaserObsDetectingNotificationKey = await this.SendNotification("因障礙物偵測停止中!", title: "障礙物偵測", type: "error");
                         NearLaserTriggeringStopWatch.Start();
+                    }
                     else
+                    {
+                        if (!string.IsNullOrEmpty(agvNearLaserObsDetectingNotificationKey))
+                        {
+                            this.CloseNotification(agvNearLaserObsDetectingNotificationKey);
+                            agvNearLaserObsDetectingNotificationKey = string.Empty;
+                        }
                         NearLaserTriggeringStopWatch.Reset();
+                    }
 
                     int[] _previousAlarmCodes = previousAlarmCodes.Select(alarm => alarm.AlarmCode).ToArray();
 
@@ -123,7 +137,7 @@ namespace VMSystem.AGV
 
                     if (newAlarmodes.Any())
                     {
-                      
+
                         foreach (var alarCode in newAlarmodes)
                         {
 
@@ -559,8 +573,15 @@ namespace VMSystem.AGV
                     if (value == MAIN_STATUS.DOWN)
                     {
                         TryDisableOccupiedRackColumn();
-                        NotifyServiceHelper.ERROR($"{Name} Down!");
+                        Task.Factory.StartNew(async () =>
+                        {
+                            agvDownNotificationKey = await this.SendNotification("Down!", "狀態異常");
+                        });
                         OnAGVStatusDown?.Invoke(this, EventArgs.Empty);
+                    }
+                    else
+                    {
+                        this.CloseNotification(agvDownNotificationKey);
                     }
                     availabilityHelper?.UpdateAGVMainState(value);
                     StopRegionHelper?.UpdateStopRegionData(value, states.Last_Visited_Node.ToString());

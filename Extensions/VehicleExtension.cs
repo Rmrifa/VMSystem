@@ -5,11 +5,17 @@ using VMSystem.AGV.TaskDispatch.Tasks;
 using AGVSystemCommonNet6;
 using VMSystem.AGV;
 using VMSystem.Extensions;
+using Microsoft.AspNetCore.SignalR;
+using VMSystem.Services;
+using VMSystem.ViewModels;
 
 namespace VMSystem.Extensions
 {
     public static class VehicleExtension
     {
+        internal static IHubContext<FrontEndDataHub> frontendHubContext;
+
+        private static Dictionary<IAGV, List<VehicleAbnormalNotificationArgs>> vehicleNotificatingsMap = new Dictionary<IAGV, List<VehicleAbnormalNotificationArgs>>();
 
         public static bool AnyIDExist(this string[] cstIDSet)
         {
@@ -160,5 +166,79 @@ namespace VMSystem.Extensions
             return StaMap.GetAllRegistedPointsByName(agv.Name);
         }
 
+        public static async Task<string> SendNotification(this IAGV vehicle, string message, string title = default, string type = "error")
+        {
+            if (frontendHubContext == null)
+                return "";
+
+            VehicleAbnormalNotificationArgs notificationVm = new VehicleAbnormalNotificationArgs
+            {
+                vehicleName = vehicle.Name,
+                title = title,
+                message = message,
+                type = type
+            };
+
+            if (!vehicleNotificatingsMap.ContainsKey(vehicle))
+            {
+                vehicleNotificatingsMap.Add(vehicle, new List<VehicleAbnormalNotificationArgs>());
+            }
+            if (!vehicleNotificatingsMap[vehicle].Any(vm => vm.key == notificationVm.key))
+            {
+                vehicleNotificatingsMap[vehicle].Add(notificationVm);
+            }
+            try
+            {
+                await frontendHubContext.Clients.All.SendAsync("vehicle-notification", notificationVm);
+            }
+            catch (Exception ex)
+            {
+                // Log the exception or handle it as needed
+                Console.WriteLine($"Error sending notification: {ex.Message}");
+            }
+
+
+            return notificationVm.key;
+
+        }
+
+        public static async Task CloseNotification(this IAGV vehicle, string key)
+        {
+            if (frontendHubContext == null)
+                return;
+
+            try
+            {
+
+                if (vehicleNotificatingsMap.TryGetValue(vehicle, out List<VehicleAbnormalNotificationArgs> notifications))
+                {
+                    notifications.RemoveAll(vm => vm.key == key);
+                }
+
+                await frontendHubContext.Clients.All.SendAsync("close-vehicle-notification", key);
+            }
+            catch (Exception ex)
+            {
+                // Log the exception or handle it as needed
+                Console.WriteLine($"Error sending notification: {ex.Message}");
+            }
+
+        }
+
+        internal static async Task SendAllVehicleNotClosedNotifications(ISingleClientProxy caller)
+        {
+
+            foreach (var item in vehicleNotificatingsMap)
+            {
+                foreach (var notificationVm in item.Value)
+                {
+                    caller.SendAsync("vehicle-notification", notificationVm);
+
+                    await Task.Delay(50);
+                }
+            }
+
+
+        }
     }
 }
