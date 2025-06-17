@@ -331,8 +331,6 @@ namespace VMSystem.AGV
         {
             try
             {
-                if (!agv.connected)
-                    return AGV_ORDERABLE_STATUS.Disconnection;
                 if (agv.main_state == MAIN_STATUS.Initializing)
                     return AGV_ORDERABLE_STATUS.Initializing;
                 if (agv.main_state == clsEnums.MAIN_STATUS.DOWN)
