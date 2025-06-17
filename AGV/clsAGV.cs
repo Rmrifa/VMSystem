@@ -443,6 +443,8 @@ namespace VMSystem.AGV
             }
         }
         private clsAlarmDto _lastDisconnectAlarmDto;
+        private DateTime _lastDisconnectAddedTime = DateTime.MinValue;
+
         public bool connected
         {
             get => _connected;
@@ -451,21 +453,25 @@ namespace VMSystem.AGV
                 if (value)
                 {
                     lastTimeAliveCheckTime = DateTime.Now;
-
+                    _lastDisconnectAddedTime = DateTime.MinValue;
                     if (_lastDisconnectAlarmDto != null)
                     {
                         _lastDisconnectAlarmDto = null;
-                        AlarmManagerCenter.SetAlarmCheckedAsync(this.Name, ALARMS.AGVS_DISCONNECT_WITH_VMS, "Automation");
+                        AlarmManagerCenter.SetAlarmCheckedAsync(this.Name, ALARMS.VMSDisconnectwithVehicle, "Automation");
                     }
 
                 }
 
-                if (!value && main_state == MAIN_STATUS.RUN)
+                if (!value && (taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING || main_state == MAIN_STATUS.RUN))
                 {
-                    AlarmManagerCenter.AddAlarmAsync(ALARMS.AGVS_DISCONNECT_WITH_VMS, level: ALARM_LEVEL.WARNING, Equipment_Name: this.Name, location: currentMapPoint.Graph.Display).ContinueWith(t =>
+                    if (_lastDisconnectAlarmDto == null && (DateTime.Now - _lastDisconnectAddedTime).TotalSeconds > 1)
                     {
-                        _lastDisconnectAlarmDto = t.Result;
-                    });
+                        _lastDisconnectAddedTime = DateTime.Now;
+                        AlarmManagerCenter.AddAlarmAsync(ALARMS.VMSDisconnectwithVehicle, level: ALARM_LEVEL.WARNING, Equipment_Name: this.Name, location: currentMapPoint.Graph.Display).ContinueWith(t =>
+                        {
+                            _lastDisconnectAlarmDto = t.Result;
+                        });
+                    }
                     return;
                 }
 
@@ -913,8 +919,10 @@ namespace VMSystem.AGV
                     {
                         if (simulationMode)
                         {
-                            connected = true;
-                            //availabilityHelper.UpdateAGVMainState(main_state);
+                            if (AgvSimulation.DiconnectSimulation)
+                                connected = false;
+                            else
+                                connected = true;
                             continue;
                         }
                         if ((DateTime.Now - lastTimeAliveCheckTime).TotalSeconds > (Debugger.IsAttached ? 5 : 20))

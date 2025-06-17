@@ -127,7 +127,15 @@ namespace VMSystem.AGV
         public bool CargoReadFailSimulation { get; internal set; }
         public bool CargoReadMismatchSimulation { get; internal set; }
 
-        public bool DiconnectSimulation { get; internal set; }
+        private bool _DiconnectSimulation = false;
+        public bool DiconnectSimulation
+        {
+            get => _DiconnectSimulation;
+            internal set
+            {
+                _DiconnectSimulation = AGVS.disConnectedSimulation = value;
+            }
+        }
 
         public bool ObstacleSimulation { get; private set; } = false;
 
