@@ -20,9 +20,9 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
         public event EventHandler<ChargeOrderHandler> onAGVChargeOrderDone;
         public override ACTION_TYPE OrderAction => ACTION_TYPE.Charge;
-        protected override void _SetOrderAsFinishState()
+        protected override void _SetOrderAsFinishState(bool isLoadAtTransferStation)
         {
-            base._SetOrderAsFinishState();
+            base._SetOrderAsFinishState(isLoadAtTransferStation);
             onAGVChargeOrderDone?.Invoke(this, this);
         }
         public override async Task StartOrder(IAGV Agv)

@@ -125,7 +125,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 else if (this.Stage == VehicleMovementStage.Traveling_To_Destine)
                 {
                     workstationTag = OrderData.need_change_agv && TransferStage == TransferStage.MoveToTransferStationLoad ?
-                        OrderData.TransferToTag : OrderData.To_Station_Tag;
+                        OrderData.TransferFromTag : OrderData.To_Station_Tag;
                 }
                 try
                 {
@@ -171,7 +171,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             return null;
                     }
                     else
-                        return StaMap.GetPointByTagNumber(this.OrderData.need_change_agv && TransferStage == TransferStage.MoveToTransferStationLoad ? this.OrderData.TransferToTag : this.OrderData.To_Station_Tag);
+                        return StaMap.GetPointByTagNumber(this.OrderData.need_change_agv && TransferStage == TransferStage.MoveToTransferStationLoad ? this.OrderData.TransferFromTag : this.OrderData.To_Station_Tag);
                 }
                 else
                 {

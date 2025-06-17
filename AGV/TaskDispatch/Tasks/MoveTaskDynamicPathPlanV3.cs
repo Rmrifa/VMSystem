@@ -94,7 +94,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 StaMap.OnPointsDisabled += StaMap_OnPointsDisabled;
                 StaMap.OnDefaultMapChanged += PathFinder_OnDefaultMapChanged;
-                await Agv.NavigationState.UpdateRemainNavigationDistance();
+                //await Agv.NavigationState.UpdateRemainNavigationDistance();
                 bool getTrafficNavigationPrority = false;
                 double forwardAngleWhenSpinAtCurrnetPoint = 0;
                 List<MapPoint> spinTraj = new List<MapPoint>();

@@ -11,14 +11,15 @@ namespace VMSystem.Services
 {
     public static class AGVSServicesTool
     {
-        public static async Task<clsAGVSTaskReportResponse> LoadUnloadActionStartReport(clsTaskDto taskData, object TasksObj, bool isStartLDULDAction)
+        public static async Task<clsAGVSTaskReportResponse> LoadUnloadActionStartReport(clsTaskDto taskData, TaskBase TasksObj, bool isStartLDULDAction)
         {
             ACTION_TYPE OrderDataAction = taskData.Action;
 
             int intTag = -1;
             int intSlot = -1;
             clsAGVSTaskReportResponse response = new clsAGVSTaskReportResponse();
-            if (TasksObj.GetType() == typeof(MoveToDestineTask))
+            Type runningTaskType = TasksObj.GetType();
+            if (runningTaskType == typeof(MoveToDestineTask))
             {
                 if (OrderDataAction == ACTION_TYPE.Charge || OrderDataAction == ACTION_TYPE.Park || OrderDataAction == ACTION_TYPE.DeepCharge || OrderDataAction == ACTION_TYPE.None)
                     return new clsAGVSTaskReportResponse() { confirm = true };
@@ -35,7 +36,7 @@ namespace VMSystem.Services
                 if (OrderDataAction == ACTION_TYPE.Carry)
                     OrderDataAction = ACTION_TYPE.Load;
             }
-            else if (TasksObj.GetType() == typeof(LoadAtTransferStationTask) || TasksObj.GetType() == typeof(LoadAtDestineTask))
+            else if (runningTaskType == typeof(LoadAtTransferStationTask) || runningTaskType == typeof(LoadAtDestineTask))
             {
                 if (taskData.need_change_agv == true)
                 {
@@ -50,22 +51,38 @@ namespace VMSystem.Services
                 if (OrderDataAction == ACTION_TYPE.Carry)
                     OrderDataAction = ACTION_TYPE.Load;
             }
-            else if (TasksObj.GetType() == typeof(UnloadAtDestineTask))
+            else if (runningTaskType == typeof(UnloadAtDestineTask))
             {
                 intTag = taskData.To_Station_Tag;
                 intSlot = Convert.ToInt16(taskData.To_Slot);
             }
-            else if (TasksObj.GetType() == typeof(MoveToSourceTask))
+            else if (runningTaskType == typeof(MoveToSourceTask) || runningTaskType == typeof(MoveToTrasnsferStationAsSourceTask))
             {
-                intTag = taskData.From_Station_Tag;
-                intSlot = Convert.ToInt16(taskData.From_Slot);
+                if (taskData.isOrderReStartAtTransferStation)
+                {
+                    intTag = taskData.TransferFromTag;
+                    intSlot = 0;
+                }
+                else
+                {
+                    intTag = taskData.From_Station_Tag;
+                    intSlot = Convert.ToInt16(taskData.From_Slot);
+                }
                 if (OrderDataAction == ACTION_TYPE.Carry)
                     OrderDataAction = ACTION_TYPE.Unload;
             }
-            else if (TasksObj.GetType() == typeof(UnloadAtSourceTask))
+            else if (runningTaskType == typeof(UnloadAtSourceTask) || runningTaskType == typeof(UnloadAtTransferStationAsSourceTask))
             {
-                intTag = taskData.From_Station_Tag;
-                intSlot = Convert.ToInt16(taskData.From_Slot);
+                if (taskData.isOrderReStartAtTransferStation)
+                {
+                    intTag = taskData.TransferFromTag;
+                    intSlot = 0;
+                }
+                else
+                {
+                    intTag = taskData.From_Station_Tag;
+                    intSlot = Convert.ToInt16(taskData.From_Slot);
+                }
                 if (OrderDataAction == ACTION_TYPE.Carry)
                     OrderDataAction = ACTION_TYPE.Unload;
             }

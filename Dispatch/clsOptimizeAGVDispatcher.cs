@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 using NLog;
 using System.Collections.Concurrent;
 using System.Diagnostics.Eventing.Reader;
+using System.Text.Json;
 using VMSystem.AGV;
+using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.Dispatch.Configurations;
 using VMSystem.Dispatch.Equipment;
 using VMSystem.Extensions;
@@ -35,12 +37,14 @@ namespace VMSystem.Dispatch
         Logger logger = LogManager.GetLogger("OptimizeAGVDispatcher");
 
         SpecificVehicleAssigner specificVehicleAssinger;
+
+        private List<clsTaskDto> orderForGetOptimizedVehicle = new List<clsTaskDto>();
+
         public clsOptimizeAGVDispatcher()
         {
-
         }
 
-        public clsOptimizeAGVDispatcher(string baseConfigsFilesFolder)
+        public clsOptimizeAGVDispatcher(string baseConfigsFilesFolder) : this()
         {
             _baseConfigsFilesFolder = baseConfigsFilesFolder;
         }
@@ -67,6 +71,9 @@ namespace VMSystem.Dispatch
                     await Task.Delay(500);
 
                     List<clsTaskDto> _taskList_waiting_and_no_DesignatedAGV = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(f => f.DesignatedAGVName == "").OrderBy(t => t.Priority).OrderBy(t => t.RecieveTime).ToList();
+
+                    _taskList_waiting_and_no_DesignatedAGV.AddRange(orderForGetOptimizedVehicle);
+
                     if (_taskList_waiting_and_no_DesignatedAGV.Count > 0)
                     {
                         List<string> CannotAssignOrderAGVNames = new List<string>();
@@ -111,20 +118,16 @@ namespace VMSystem.Dispatch
                             (IAGV AGV, bool isSpeficVehicleAssigned) = await GetOptimizeAGVToExecuteTaskAsync(_taskDto, CannotAssignOrderAGVNames);
                             if (AGV == null)
                                 continue;
-                            else
-                            {
-                                agv = AGV;
-                                _taskDto.DesignatedAGVName = AGV.Name;
-                                _taskDto = ChechGenerateTransferTaskOrNot(AGV, ref _taskDto);
-                                _taskDto.isSpeficVehicleAssigned = isSpeficVehicleAssigned;
-                            }
+
+                            agv = AGV;
+                            _taskDto.DesignatedAGVName = AGV.Name;
+                            _taskDto.isSpeficVehicleAssigned = isSpeficVehicleAssigned;
+
 
                             using (AGVSDatabase db = new AGVSDatabase())
                             {
                                 var model = db.tables.Tasks.AsNoTracking().First(tk => tk.TaskName == _taskDto.TaskName);
                                 model.DesignatedAGVName = AGV.Name;
-                                model.need_change_agv = _taskDto.need_change_agv;
-                                model.transfer_task_stage = _taskDto.transfer_task_stage;
                                 model.isSpeficVehicleAssigned = isSpeficVehicleAssigned;
                                 await AGVSSerivces.DATABASE.ModifyTaskDto(model);
                             }
@@ -163,37 +166,27 @@ namespace VMSystem.Dispatch
             }
             else if (taskDto.Action == ACTION_TYPE.Carry)
             {
-                StaMap.TryGetPointByTagNumber(int.Parse(taskDto.From_Station), out FromStation);
-                StaMap.TryGetPointByTagNumber(int.Parse(taskDto.To_Station), out ToStation);
-
 
                 int fromSlotHeight = int.Parse(taskDto.From_Slot);
                 int toSlotHeight = int.Parse(taskDto.To_Slot);
+
+                if (taskDto.isOrderReStartAtTransferStation)
+                {
+                    StaMap.TryGetPointByTagNumber(taskDto.TransferFromTag, out FromStation);
+                    fromSlotHeight = 0;
+                }
+                else
+                    StaMap.TryGetPointByTagNumber(int.Parse(taskDto.From_Station), out FromStation);
+
+                StaMap.TryGetPointByTagNumber(int.Parse(taskDto.To_Station), out ToStation);
+
 
                 AGV_TYPE fromstation_agvtype = Tools.GetStationAcceptAGVType(FromStation, fromSlotHeight);
                 AGV_TYPE tostation_agvtype = Tools.GetStationAcceptAGVType(ToStation, toSlotHeight);
                 goalStation = FromStation;
 
-                if (fromstation_agvtype == AGV_TYPE.Any && tostation_agvtype == AGV_TYPE.Any)
-                    EQAcceptEQType = fromstation_agvtype;
-                else if (fromstation_agvtype == AGV_TYPE.Any && tostation_agvtype != AGV_TYPE.Any)
-                    EQAcceptEQType = tostation_agvtype;
-                else if (fromstation_agvtype != AGV_TYPE.Any && tostation_agvtype == AGV_TYPE.Any)
-                    EQAcceptEQType = fromstation_agvtype;
-                else if (fromstation_agvtype == tostation_agvtype)
-                    EQAcceptEQType = fromstation_agvtype;
-                else // fromstation_agvtype!=tostation_agvtype
-                {
-                    if (taskDto.transfer_task_stage == 0)
-                    {
-                        EQAcceptEQType = fromstation_agvtype;
-                    }
-                    else if (taskDto.transfer_task_stage == 1) { }
-                    else if (taskDto.transfer_task_stage == 2)
-                    {
-                        EQAcceptEQType = tostation_agvtype;
-                    }
-                }
+
+                EQAcceptEQType = fromstation_agvtype;
             }
 
 
@@ -256,77 +249,6 @@ namespace VMSystem.Dispatch
                     return (AGVListRemoveTaskAGV.FirstOrDefault(), false);
             }
             return (AGVListRemoveTaskAGV.First(), false);
-        }
-
-        /// <summary>
-        ///  類似 EQTransferTaskManager.CheckEQAcceptAGVType
-        /// </summary>
-        /// <param name="taskDto"></param>
-        /// <returns></returns>
-        private clsTaskDto ChechGenerateTransferTaskOrNot(IAGV AGV, ref clsTaskDto taskDto)
-        {
-            MapPoint goalStation = null;
-            MapPoint FromStation = null;
-            MapPoint ToStation = null;
-            AGV_TYPE EQAcceptEQType = AGV_TYPE.Any;
-            int goalSlotHeight = 0;
-            if (taskDto.Action == ACTION_TYPE.Unload)
-            {
-                goalSlotHeight = int.Parse(taskDto.To_Slot);
-                StaMap.TryGetPointByTagNumber(int.Parse(taskDto.To_Station), out goalStation);
-                EQAcceptEQType = Tools.GetStationAcceptAGVType(goalStation, goalSlotHeight);
-            }
-            else if (taskDto.Action == ACTION_TYPE.Load || taskDto.Action == ACTION_TYPE.LoadAndPark)
-            {
-                goalSlotHeight = int.Parse(taskDto.To_Slot);
-                StaMap.TryGetPointByTagNumber(int.Parse(taskDto.To_Station), out goalStation);
-                EQAcceptEQType = Tools.GetStationAcceptAGVType(goalStation, goalSlotHeight);
-                if (EQAcceptEQType != AGV_TYPE.Any || EQAcceptEQType != agv.model)
-                    taskDto.need_change_agv = true;
-            }
-            else if (taskDto.Action == ACTION_TYPE.Carry)
-            {
-                StaMap.TryGetPointByTagNumber(int.Parse(taskDto.From_Station), out FromStation);
-                StaMap.TryGetPointByTagNumber(int.Parse(taskDto.To_Station), out ToStation);
-                int fromSlotHeight = int.Parse(taskDto.From_Slot);
-                int toSlotHeight = int.Parse(taskDto.To_Slot);
-
-                AGV_TYPE fromstation_agvtype = Tools.GetStationAcceptAGVType(FromStation, fromSlotHeight);
-                AGV_TYPE tostation_agvtype = Tools.GetStationAcceptAGVType(ToStation, toSlotHeight);
-
-                if (fromstation_agvtype == AGV_TYPE.Any && tostation_agvtype == AGV_TYPE.Any)
-                    EQAcceptEQType = fromstation_agvtype;
-                else if (fromstation_agvtype == AGV_TYPE.Any && tostation_agvtype != AGV_TYPE.Any)
-                    EQAcceptEQType = tostation_agvtype;
-                else if (fromstation_agvtype != AGV_TYPE.Any && tostation_agvtype == AGV_TYPE.Any)
-                    EQAcceptEQType = fromstation_agvtype;
-                else if (fromstation_agvtype == tostation_agvtype)
-                    EQAcceptEQType = fromstation_agvtype;
-                else // fromstation_agvtype!=tostation_agvtype
-                {
-                    if (taskDto.transfer_task_stage == 0)
-                    {
-                        EQAcceptEQType = fromstation_agvtype;
-                        taskDto.need_change_agv = true;
-                        taskDto.transfer_task_stage = 1;
-                    }
-                    else if (taskDto.transfer_task_stage == 1) { }
-                    else if (taskDto.transfer_task_stage == 2)
-                    {
-                        EQAcceptEQType = tostation_agvtype;
-                    }
-                }
-            }
-            return taskDto;
-
-            //AGV_TYPE to_station_agv_model = EquipmentStore.GetEQAcceptAGVType(_taskDto.To_Station_Tag, int.Parse(_taskDto.To_Slot));
-            //_taskDto.To_Station_AGV_Type = to_station_agv_model;
-            //if (_taskDto.Action == ACTION_TYPE.Load || _taskDto.Action == ACTION_TYPE.Carry || _taskDto.Action == ACTION_TYPE.LoadAndPark)
-            //    if (_taskDto.To_Station_AGV_Type == AGV_TYPE.Any || _taskDto.To_Station_AGV_Type == AGV.model)
-            //        _taskDto.need_change_agv = false;
-            //    else
-            //        _taskDto.need_change_agv = true;
-            //return _taskDto;
         }
 
         internal void SeEQStationDedicatedSetting(List<EQStationDedicatedSetting> eQStationDedicatedSettings)

@@ -734,7 +734,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         protected async Task WaitAGVRunning()
         {
-            if (Agv.main_state == clsEnums.MAIN_STATUS.RUN)
+            if (Agv.main_state == clsEnums.MAIN_STATUS.RUN || Agv.options.Simulation)
                 return;
 
             Stopwatch sw = Stopwatch.StartNew();
@@ -743,7 +743,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
                 if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN || IsTaskCanceled || sw.Elapsed.TotalSeconds > 5)
                     return;
-                await Task.Delay(10);
+                await Task.Delay(100);
                 if (sw.Elapsed.TotalSeconds > 5)
                 {
                     LogInfoAsync($"WaitAGVRunning: [{Agv.Name}] main status RUN... (Elapsed={sw.Elapsed.TotalSeconds})");

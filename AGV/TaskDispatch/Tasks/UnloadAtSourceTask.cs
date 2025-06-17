@@ -52,6 +52,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     return (response.confirm, response.AlarmCode, response.message);
                 }
             }
+
             _ = MCSCIMService.VehicleArrivedReport(Agv.AgvIDStr, OrderData.soucePortID).ContinueWith(async t =>
             {
                 await Task.Delay(100);
@@ -95,6 +96,24 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             alarmCode = ALARMS.CANNOT_DISPATCH_UNLOAD_TASK_WHEN_AGV_HAS_CARGO;
             return !Agv.IsAGVHasCargoOrHasCargoID(out string cstID);
+        }
+    }
+
+    public class UnloadAtTransferStationAsSourceTask : UnloadAtSourceTask
+    {
+        public UnloadAtTransferStationAsSourceTask(IAGV Agv, clsTaskDto orderData, SemaphoreSlim taskTbModifyLock) : base(Agv, orderData, taskTbModifyLock)
+        {
+        }
+        public override VehicleMovementStage Stage { get; set; } = VehicleMovementStage.WorkingAtSource;
+
+        protected override int GetDestineWorkStationTagByOrderInfo(clsTaskDto orderInfo)
+        {
+            return OrderData.TransferFromTag;
+        }
+
+        protected override (int tag, int slot) GetTagSlotUsedToUnloadFromPortDoneReport()
+        {
+            return (OrderData.TransferFromTag, 0);
         }
     }
 }

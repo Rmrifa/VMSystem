@@ -33,7 +33,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
     /// </summary>
     public partial class MoveTaskDynamicPathPlanV2 : MoveTaskDynamicPathPlan
     {
-        public MapPoint finalMapPoint { get; private set; }
+        public MapPoint finalMapPoint { get; protected set; }
 
 
         public override void CreateTaskToAGV()
@@ -1000,7 +1000,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 int workStationTag = 0;
                 if (OrderData.need_change_agv)
                 {
-                    workStationTag = Stage == VehicleMovementStage.Traveling_To_Source ? OrderData.From_Station_Tag : OrderData.TransferToTag;
+                    workStationTag = Stage == VehicleMovementStage.Traveling_To_Source ? OrderData.From_Station_Tag : OrderData.TransferFromTag;
                 }
                 else
                 {

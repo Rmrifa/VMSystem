@@ -224,7 +224,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             _targetStation = StaMap.GetPointByTagNumber(this.OrderData.From_Station_Tag);
                         else if (this.Stage == VehicleMovementStage.Traveling_To_Destine)
                             _targetStation = StaMap.GetPointByTagNumber(this.OrderData.need_change_agv && this.TransferStage == TransferStage.MoveToTransferStationLoad ?
-                                this.OrderData.TransferToTag : this.OrderData.To_Station_Tag);
+                                this.OrderData.TransferFromTag : this.OrderData.To_Station_Tag);
                         return _targetStation;
                     }
 

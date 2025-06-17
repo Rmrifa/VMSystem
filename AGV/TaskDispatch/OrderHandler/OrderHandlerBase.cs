@@ -10,11 +10,11 @@ using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.MCS;
 using AGVSystemCommonNet6.Notify;
 using AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM;
-using Newtonsoft.Json;
 using NLog;
 using Polly;
 using Polly.Retry;
 using System.Diagnostics;
+using System.Text.Json;
 using System.Threading.Tasks;
 using VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace;
 using VMSystem.AGV.TaskDispatch.Tasks;
@@ -120,18 +120,19 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     OrderData.isVehicleAssignedChanged = false;
                     await ModifyOrder(OrderData);
                 }
+
                 await SyncTrafficStateFromAGVSystem();
                 double beginMileageOfVehicle = Agv.states.Odometry;
                 _SetOrderAsRunningState();
                 try
                 {
                     StartAGVStopByObstacleLongTime();
+                    bool _isLoadAtTransferStation = false;
                     while (SequenceTaskQueue.Count > 0)
                     {
                         await Task.Delay(100);
                         Agv.TaskExecuter.Init();
                         Agv.NavigationState.StateReset();
-                        _CurrnetTaskFinishResetEvent.Reset();
                         StaMap.UnRegistPointsOfAGVRegisted(Agv);
 
                         TaskBase task = SequenceTaskQueue.Dequeue();
@@ -139,6 +140,9 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         task.TaskName = OrderData.TaskName;
                         task.TaskSequence = CompleteTaskStack.Count + 1;
                         RunningTask = task;
+
+
+                        _CurrnetTaskFinishResetEvent.Reset();
 
                         task.OnTaskDownloadToAGVButAGVRejected += (_alarm) =>
                         {
@@ -179,15 +183,15 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         }
                         CompleteTaskStack.Push(task);
 
+                        if (OrderData.need_change_agv && this.RunningTask.Stage == VehicleMovementStage.LoadingAtTransferStation)
+                        {
+                            _isLoadAtTransferStation = true;
+                            break;
+                        }
 
                     }
 
-                    _SetOrderAsFinishState();
-                    if (OrderData.need_change_agv && this.RunningTask.Stage == VehicleMovementStage.LoadingAtTransferStation)
-                    {
-                        Console.WriteLine("轉送任務-[來源->轉運站任務] 結束");
-                        LoadingAtTransferStationTaskFinishInvoke();
-                    }
+                    _SetOrderAsFinishState(isLoadAtTransferStation: _isLoadAtTransferStation);
                 }
                 catch (AGVStatusDownException ex)
                 {
@@ -380,7 +384,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             await _HandleTaskStateFeedbackSemaphoreSlim.WaitAsync();
             try
             {
-                log($"{Agv.Name} 任務回報 (LastVisitedTag={Agv.states.Last_Visited_Node},Coordination={Agv.states.Coordination.ToString()})=> {feedbackData.ToJson(Formatting.None)}");
+                log($"{Agv.Name} 任務回報 (LastVisitedTag={Agv.states.Last_Visited_Node},Coordination={Agv.states.Coordination.ToString()})=> {feedbackData.ToJson(Newtonsoft.Json.Formatting.None)}");
                 _ = Task.Run(async () =>
                 {
                     if (feedbackData.TaskStatus == TASK_RUN_STATUS.ACTION_FINISH)
@@ -516,7 +520,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             ModifyOrder(OrderData);
             OnTaskCanceled?.Invoke(this, this);
         }
-        protected virtual void _SetOrderAsFinishState()
+        protected virtual void _SetOrderAsFinishState(bool isLoadAtTransferStation = false)
         {
             OrderData.State = TASK_RUN_STATUS.ACTION_FINISH;
             OrderData.FinishTime = DateTime.Now;

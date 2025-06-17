@@ -93,11 +93,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         /// <returns></returns>
         public static IEnumerable<MapPoint> TargetNormalPoints(this MapPoint mapPoint)
         {
-            if (mapPoint ==null || mapPoint.Target==null || !mapPoint.Target.Any())
+            if (mapPoint == null || mapPoint.Target == null || !mapPoint.Target.Any())
                 return Enumerable.Empty<MapPoint>();
 
             return mapPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index))
-                                       .Where(pt => pt!=null)
+                                       .Where(pt => pt != null)
                                        .Where(pt => StaMap.Map.Points.Values.Any(_pt => _pt.TagNumber == pt.TagNumber))
                                        .Where(pt => pt.StationType == MapPoint.STATION_TYPE.Normal);
         }
@@ -109,10 +109,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         /// <returns></returns>
         public static IEnumerable<MapPoint> TargetWorkSTationsPoints(this MapPoint mapPoint)
         {
-            if (mapPoint ==null || mapPoint.Target==null || !mapPoint.Target.Any())
+            if (mapPoint == null || mapPoint.Target == null || !mapPoint.Target.Any())
                 return Enumerable.Empty<MapPoint>();
             return mapPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index))
-                                       .Where(pt => pt!=null)
+                                       .Where(pt => pt != null)
                                        .Where(pt => StaMap.Map.Points.Values.Any(_p => _p.TagNumber == pt.TagNumber))
                                        .Where(pt => pt.StationType != MapPoint.STATION_TYPE.Normal);
         }
@@ -124,7 +124,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         /// <returns></returns>
         public static IEnumerable<MapPoint> TargetParkableStationPoints(this MapPoint mapPoint)
         {
-            if (mapPoint ==null || mapPoint.Target==null || !mapPoint.Target.Any())
+            if (mapPoint == null || mapPoint.Target == null || !mapPoint.Target.Any())
                 return Enumerable.Empty<MapPoint>();
             IEnumerable<MapPoint> stations = mapPoint.TargetWorkSTationsPoints();
             return stations.Where(pt => pt.IsParking);
@@ -137,7 +137,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         /// <returns></returns>
         public static IEnumerable<MapPoint> TargetParkableStationPoints(this MapPoint mapPoint, ref IAGV AgvToPark)
         {
-            if (mapPoint ==null || mapPoint.Target==null || !mapPoint.Target.Any())
+            if (mapPoint == null || mapPoint.Target == null || !mapPoint.Target.Any())
                 return Enumerable.Empty<MapPoint>();
             IEnumerable<MapPoint> stations = mapPoint.TargetParkableStationPoints();
             //所有被註冊的Tag

@@ -48,5 +48,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             await ReportLoadCargoToPortDone();
             return await base.ActionFinishInvoke();
         }
+
+        protected override (int tag, int slot) GetTagSlotUsedToLoadToPortDoneReport()
+        {
+            return (OrderData.TransferToTag, 0);
+        }
     }
 }

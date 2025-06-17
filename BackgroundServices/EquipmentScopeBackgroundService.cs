@@ -75,8 +75,9 @@ namespace VMSystem.BackgroundServices
                     {
                         EqName = eqName,
                         Tag = tag,
+                        Height = int.Parse(keypair.Value["Height"].ToString()),
                         Accept_AGV_Type = GetAcceptAGVType(Accept_AGV_Type),
-                        AllowTransferToTags = AcceptTransferTag
+                        AllowTransferToTags = AcceptTransferTag,
                     };
 
                     AGV_TYPE GetAcceptAGVType(int typeInt)

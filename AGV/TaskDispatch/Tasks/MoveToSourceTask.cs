@@ -38,4 +38,27 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             return result;
         }
     }
+
+    public class MoveToTrasnsferStationAsSourceTask : MoveToSourceTask
+    {
+        public override VehicleMovementStage Stage { get; set; } = VehicleMovementStage.Traveling_To_Transfer_Station_Source;
+
+        public MoveToTrasnsferStationAsSourceTask(IAGV Agv, clsTaskDto orderData) : base(Agv, orderData)
+        {
+        }
+
+        public MoveToTrasnsferStationAsSourceTask(IAGV Agv, clsTaskDto orderData, SemaphoreSlim taskTbModifyLock) : base(Agv, orderData, taskTbModifyLock)
+        {
+        }
+
+
+        public override async Task SendTaskToAGV()
+        {
+            finalMapPoint = StaMap.GetPointByTagNumber(OrderData.TransferFromTag).TargetNormalPoints().First();
+            DestineTag = finalMapPoint.TagNumber;
+            await StartNavigation(finalMapPoint);
+            //await Task.Delay(500);
+        }
+
+    }
 }

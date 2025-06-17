@@ -38,8 +38,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         public OrderHandlerBase CreateHandler(clsTaskDto orderData)
         {
             OrderHandlerBase hander = _OrderHandlerMap[orderData.Action];
-            if (orderData.need_change_agv)
-                hander.OnLoadingAtTransferStationTaskFinish += HandleOnLoadingAtTransferStationTaskFinish;
+            //if (orderData.need_change_agv)
+            //    hander.OnLoadingAtTransferStationTaskFinish += HandleOnLoadingAtTransferStationTaskFinish;
             hander.OrderData = orderData;
             try
             {
@@ -66,26 +66,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 var nextAGV = VMSManager.GetAGVByName(order.OrderData.TransferToDestineAGVName);
                 order.OrderData.TaskName += $"_2";
                 order.OrderData.From_Station = order.OrderData.TransferFromTag.ToString();
-                //order.OrderData.From_Slot = "0";
-                //order.OrderData.To_Slot = "-1";
-                order.OrderData.need_change_agv = false;
                 order.OrderData.DesignatedAGVName = "";
                 order.OrderData.State = TASK_RUN_STATUS.WAIT;
-                order.OrderData.need_change_agv = false;
-                order.OrderData.transfer_task_stage = 2;
                 if (order.OrderData.Action == ACTION_TYPE.Load)
                     order.OrderData.Action = ACTION_TYPE.Carry;
+                AGVSSerivces.DATABASE.AddTaskDto(order.OrderData);
 
-                VMSManager.HandleTaskDBChangeRequestRaising(this, order.OrderData);
-                clsTaskDto charge = new clsTaskDto();
-                charge.TaskName = $"ACharge_{DateTime.Now.ToString("yyyyMMdd_HHmmssfff")}";
-                charge.RecieveTime = DateTime.Now;
-                charge.DesignatedAGVName = strPreviousAGV;
-                charge.Action = ACTION_TYPE.Charge;
-                charge.Carrier_ID = "-1";
-                charge.To_Station = "-1";
-                charge.State = TASK_RUN_STATUS.WAIT;
-                VMSManager.HandleTaskDBChangeRequestRaising(this, charge);
             });
         }
 
@@ -216,20 +202,44 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             if (orderData.Action == ACTION_TYPE.Carry)
             {
 
-                if (!orderData.IsFromAGV)
+                if (!orderData.IsFromAGV || orderData.isOrderReStartAtTransferStation)
                 {
-                    _queue.Enqueue(new MoveToSourceTask(_agv, orderData, taskTbModifyLock)
-                    {
-                        NextAction = ACTION_TYPE.Unload,
-                        OrderTransfer = OrderTransfer
-                    });
 
+                    if (orderData.isOrderReStartAtTransferStation)
+                    {
+                        _queue.Enqueue(new MoveToTrasnsferStationAsSourceTask(_agv, orderData, taskTbModifyLock)
+                        {
+                            NextAction = ACTION_TYPE.Unload,
+                            OrderTransfer = OrderTransfer
+                        });
+                    }
+                    else
+                    {
+                        _queue.Enqueue(new MoveToSourceTask(_agv, orderData, taskTbModifyLock)
+                        {
+                            NextAction = ACTION_TYPE.Unload,
+                            OrderTransfer = OrderTransfer
+                        });
+
+                    }
                     bool hotRunAndNoEntryWorkStation = _isHotRunOrderSourceAtMainEQ && _isNoEntryToWorkStation;
                     if (!hotRunAndNoEntryWorkStation)
-                        _queue.Enqueue(new UnloadAtSourceTask(_agv, orderData, taskTbModifyLock)
+                    {
+                        if (orderData.isOrderReStartAtTransferStation)
                         {
-                            NextAction = ACTION_TYPE.None
-                        });
+                            _queue.Enqueue(new UnloadAtTransferStationAsSourceTask(_agv, orderData, taskTbModifyLock)
+                            {
+                                NextAction = ACTION_TYPE.None
+                            });
+                        }
+                        else
+                        {
+                            _queue.Enqueue(new UnloadAtSourceTask(_agv, orderData, taskTbModifyLock)
+                            {
+                                NextAction = ACTION_TYPE.None
+                            });
+                        }
+                    }
                 }
 
                 _queue.Enqueue(new MoveToDestineTask(_agv, orderData, taskTbModifyLock)
@@ -239,12 +249,18 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 });
                 if (orderData.need_change_agv)
                 {
-                    Dictionary<int, List<int>> transfer_to_from_stations = GetTransferStationTag(orderData);
-                    LoadAtTransferStationTask task = new LoadAtTransferStationTask(_agv, orderData, taskTbModifyLock);
-                    task.dict_Transfer_to_from_tags = transfer_to_from_stations;
+
                     bool hotRunAndNoEntryWorkStation = _isHotRunOrderSourceAtMainEQ && _isNoEntryToWorkStation;
                     if (!hotRunAndNoEntryWorkStation)
-                        _queue.Enqueue(task);
+                    {
+                        Dictionary<int, List<int>> transfer_to_from_stations = GetTransferStationTag(orderData);
+                        LoadAtTransferStationTask loadToTransferStationTask = new LoadAtTransferStationTask(_agv, orderData, taskTbModifyLock)
+                        {
+                            NextAction = ACTION_TYPE.Discharge
+                        };
+                        loadToTransferStationTask.dict_Transfer_to_from_tags = transfer_to_from_stations;
+                        _queue.Enqueue(loadToTransferStationTask);
+                    }
                     else
                         _queue.Enqueue(new VehicleCargoRemoveRequestTask(_agv, orderData, taskTbModifyLock));
                 }
@@ -295,12 +311,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         public static Dictionary<int, List<int>> GetTransferStationTag(clsTaskDto orderData)
         {
             Dictionary<int, List<int>> dict = new Dictionary<int, List<int>>(); // key: to station, value: from stations
-            List<int> TransferStationTags = new List<int>();
+            List<int> TransferStationTags = StaMap.Map.Points.Values.Where(pt => pt.Enable && !pt.IsVirtualPoint && pt.IsTransferStation).Select(pt => pt.TagNumber).ToList();
             // 從orderData.To_Station_Tag取得可以去的轉換站Tag
-            if (orderData.From_Station_Tag == -1) // 放貨任務
-                TransferStationTags = EquipmentStore.GetTransferTags(orderData.To_Station_Tag);
-            else
-                TransferStationTags = EquipmentStore.GetTransferTags(orderData.From_Station_Tag);
+            //if (orderData.From_Station_Tag == -1) // 放貨任務
+            //    TransferStationTags = EquipmentStore.GetTransferTags(orderData.To_Station_Tag);
+            //else
+            //    TransferStationTags = EquipmentStore.GetTransferTags(orderData.From_Station_Tag);
 
             if (TransferStationTags.Count() <= 0)
             {

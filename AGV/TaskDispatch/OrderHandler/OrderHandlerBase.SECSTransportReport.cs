@@ -19,7 +19,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
         public async Task SECS_TranferInitiatedReport()
         {
-            if (OrderData.isVehicleAssignedChanged)
+            if (OrderData.isVehicleAssignedChanged || OrderData.isOrderReStartAtTransferStation)
                 return;
             await MCSCIMService.TransferInitiatedReport(transportCommand);
         }
@@ -29,7 +29,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             try
             {
                 AGVSystemCommonNet6.Microservices.MCSCIM.TransferReportConfiguration.clsResultCodes transferResultCodes = secsConfigsService.transferReportConfiguration.ResultCodes;
-                if (!bypassOrderTransferedCheck && OrderData.isVehicleAssignedChanged)
+
+                if (!bypassOrderTransferedCheck && (OrderData.isVehicleAssignedChanged))
                     return;
 
                 if (alarm == ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte || alarm == ALARMS.CANNOT_DISPATCH_LOAD_TASK_WHEN_AGV_NO_CARGO)
@@ -79,7 +80,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     await Task.Delay(100);
                 }
 
-                if (isIDReadMissmatch || isIDReadFail)
+                if (transportCommand.ResultCode == transferResultCodes.AGVDownWhenLDULDWithCargoResultCode)
+                {
+                    await MCSCIMService.CarrierIDReadReport(transportCommand.CarrierID, Agv.AgvIDStr, ID_READ_STATE.SUCCESS);
+                    //do nothing, this is a special case for AGV down with cargo
+                }
+                else if (isIDReadMissmatch || isIDReadFail)
                 {
                     bool isTrayTypeCargo = OrderData.Carrier_ID.StartsWith("T");
                     string newInstallID = "";
@@ -97,7 +103,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     else // misbatch
                     {
                         cstIdReadState = ID_READ_STATE.Mismatch;
-                        newInstallID = cstID.Contains("TrayUnknown") ? await AGVSConfigulator.GetTrayUnknownFlowID() : cstID;
+                        newInstallID = cstID.ToLower().Contains("trayunknow") ? await AGVSConfigulator.GetTrayUnknownFlowID() : cstID;
                     }
                     await MCSCIMService.CarrierIDReadReport(newInstallID, Agv.AgvIDStr, cstIdReadState);
                     await Task.Delay(200);

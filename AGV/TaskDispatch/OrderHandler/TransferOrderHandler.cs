@@ -32,85 +32,44 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         public override async Task StartOrder(IAGV Agv)
         {
             this.Agv = Agv;
-            if (Agv.IsAGVHasCargoOrHasCargoID(out string cstID) && this.OrderData.From_Station != Agv.Name)
+            if (!OrderData.isOrderReStartAtTransferStation && Agv.IsAGVHasCargoOrHasCargoID(out string cstID) && this.OrderData.From_Station != Agv.Name)
             {
                 _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.CANNOT_DISPATCH_CARRY_TASK_WHEN_AGV_HAS_CARGO);
                 return;
             }
-            if (OrderData.need_change_agv)
+
+            clsAGVSTaskReportResponse result = new clsAGVSTaskReportResponse() { confirm = false, message = "[TransferOrderHandler.StartOrder] error" };
+            if (OrderData.bypass_eq_status_check == true)
             {
-                // TODO 把可用的轉換站存在這listTransferStation
-                var loadAtTransferStationTask = SequenceTaskQueue.Where(x => x.GetType() == typeof(VMSystem.AGV.TaskDispatch.Tasks.LoadAtTransferStationTask)).FirstOrDefault();
-                if (loadAtTransferStationTask == null)
-                {
-                    //TODO error
-                }
-                else
-                {
-                    VMSystem.AGV.TaskDispatch.Tasks.LoadAtTransferStationTask task = (VMSystem.AGV.TaskDispatch.Tasks.LoadAtTransferStationTask)loadAtTransferStationTask;
-                    bool IsAllTransferStationFail = true;
-                    string strFailMsg = "";
-                    if (task.dict_Transfer_to_from_tags == null)
-                    {
-                        _SetOrderAsFaiiureState("LoadOrder Start Fail, Reason: dict_Transfer_to_from_tags not foound", ALARMS.Transfer_Tags_Not_Found);
-                        return;
-                    }
-                    // 檢查可用轉運站狀態
-                    foreach (var tag in task.dict_Transfer_to_from_tags)
-                    {
-                        int intTransferToTag = tag.Key;
-                        clsAGVSTaskReportResponse result = new clsAGVSTaskReportResponse() { confirm = false, message = "[TransferOrderHandler.StartOrder] error" };
-                        if (OrderData.bypass_eq_status_check == true)
-                        {
-                            result.confirm = true;
-                            result.message = "bypass_eq_status_check";
-                        }
-                        else
-                            result = await AGVSSerivces.TRANSFER_TASK.StartLDULDOrderReport(OrderData.TaskName, OrderData.From_Station_Tag, Convert.ToInt16(OrderData.From_Slot), intTransferToTag, 0, ACTION_TYPE.Carry, isSourceAGV: OrderData.IsFromAGV);
-                        if (result.confirm)
-                        {
-                            OrderData.TransferToTag = intTransferToTag;
-                            OrderData.TransferFromTag = tag.Value.FirstOrDefault();
-                            await base.StartOrder(Agv);
-                            IsAllTransferStationFail = false;
-                            break;
-                        }
-                        else
-                        {
-                            strFailMsg += $"{result.message},";
-                        }
-                    }
-                    if (IsAllTransferStationFail)
-                    {
-                        this.Agv = Agv;
-                        _SetOrderAsFaiiureState("all transfer station fail:" + strFailMsg, ALARMS.No_Transfer_Station_To_Work);
-                    }
-                }
+                result.confirm = true;
+                result.message = "bypass_eq_status_check";
             }
             else
             {
-                if (OrderData.transfer_task_stage == 2)
-                {
-                    OrderData.From_Slot = "0";
-                    if (OrderData.To_Slot == "-1")
-                        OrderData.To_Slot = "-2";
-                }
-                clsAGVSTaskReportResponse result = new clsAGVSTaskReportResponse() { confirm = false, message = "[TransferOrderHandler.StartOrder] error" };
-                if (OrderData.bypass_eq_status_check == true)
-                {
-                    result.confirm = true;
-                    result.message = "bypass_eq_status_check";
-                }
+
+                if (OrderData.isOrderReStartAtTransferStation)
+                    result = await AGVSSerivces.TRANSFER_TASK.StartLDULDOrderReport(OrderData.TaskName, OrderData.TransferFromTag, 0, OrderData.To_Station_Tag, Convert.ToInt16(OrderData.To_Slot), ACTION_TYPE.Carry, isSourceAGV: OrderData.IsFromAGV);
                 else
                 {
-                    result = await AGVSSerivces.TRANSFER_TASK.StartLDULDOrderReport(OrderData.TaskName, OrderData.From_Station_Tag, Convert.ToInt16(OrderData.From_Slot), OrderData.To_Station_Tag, Convert.ToInt16(OrderData.To_Slot), ACTION_TYPE.Carry, isSourceAGV: OrderData.IsFromAGV);
-                }
-                if (result.confirm)
-                {
-                    if (result.ReturnObj != null)
+                    if (OrderData.need_change_agv)
                     {
-                        OrderData.To_Slot = result.ReturnObj.ToString();
+                        result = await AGVSSerivces.TRANSFER_TASK.StartLDULDOrderReport(OrderData.TaskName, OrderData.From_Station_Tag, Convert.ToInt16(OrderData.From_Slot), OrderData.TransferToTag, 0, ACTION_TYPE.Carry, isSourceAGV: OrderData.IsFromAGV);
                     }
+                    else
+                    {
+                        result = await AGVSSerivces.TRANSFER_TASK.StartLDULDOrderReport(OrderData.TaskName, OrderData.From_Station_Tag, Convert.ToInt16(OrderData.From_Slot), OrderData.To_Station_Tag, Convert.ToInt16(OrderData.To_Slot), ACTION_TYPE.Carry, isSourceAGV: OrderData.IsFromAGV);
+                    }
+                }
+            }
+            if (result.confirm)
+            {
+                if (result.ReturnObj != null)
+                {
+                    OrderData.To_Slot = result.ReturnObj.ToString();
+                }
+
+                if (!OrderData.isOrderReStartAtTransferStation)
+                {
 
                     SECS_TranferInitiatedReport().ContinueWith(async t =>
                     {
@@ -125,15 +84,17 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte, bypassOrderTransferedCheck: true);
                         return;
                     }
-                    await base.StartOrder(Agv);
                 }
-                else
-                {
-                    this.Agv = Agv;
-                    await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.To_Station_Tag, ACTION_TYPE.Load, false, Agv.Name);
-                    await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.From_Station_Tag, ACTION_TYPE.Unload, false, Agv.Name);
-                    _SetOrderAsFaiiureState(result.message, result.AlarmCode, bypassOrderTransferedCheck: true);
-                }
+
+
+                await base.StartOrder(Agv);
+            }
+            else
+            {
+                this.Agv = Agv;
+                await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.To_Station_Tag, ACTION_TYPE.Load, false, Agv.Name);
+                await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.From_Station_Tag, ACTION_TYPE.Unload, false, Agv.Name);
+                _SetOrderAsFaiiureState(result.message, result.AlarmCode, bypassOrderTransferedCheck: true);
             }
         }
 
@@ -161,11 +122,29 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             }
         }
 
-        protected override void _SetOrderAsFinishState()
+        protected override void _SetOrderAsFinishState(bool isLoadAtTransferStation)
         {
-            this.transportCommand.ResultCode = 0;
-            SECS_TransferCompletedReport(alarm: ALARMS.NONE);
-            base._SetOrderAsFinishState();
+            if (!isLoadAtTransferStation)
+            {
+                this.transportCommand.ResultCode = 0;
+                SECS_TransferCompletedReport(alarm: ALARMS.NONE);
+            }
+
+            base._SetOrderAsFinishState(isLoadAtTransferStation);
+
+            if (isLoadAtTransferStation)
+            {
+                Task.Delay(1000).ContinueWith(t =>
+                {
+                    OrderData.need_change_agv = false;
+                    OrderData.isVehicleAssignedChanged = true;
+                    OrderData.isOrderReStartAtTransferStation = true;
+                    OrderData.DesignatedAGVName = string.Empty;
+                    OrderData.State = TASK_RUN_STATUS.WAIT;
+                    AGVSSerivces.DATABASE.ModifyTaskDto(OrderData);
+                });
+            }
+
         }
 
         protected override void _SetOrderAsFaiiureState(string FailReason, ALARMS alarm, bool bypassOrderTransferedCheck = false)

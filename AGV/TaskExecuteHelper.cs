@@ -321,11 +321,15 @@ namespace VMSystem.AGV
 
                                     if (task.Stage == VehicleMovementStage.Traveling_To_Destine)
                                     {
-                                        destStation = StaMap.GetPointByTagNumber(task.OrderData.To_Station_Tag);
+                                        destStation = StaMap.GetPointByTagNumber(task.OrderData.need_change_agv ? task.OrderData.TransferToTag : task.OrderData.To_Station_Tag);
                                     }
                                     else if (task.Stage == VehicleMovementStage.Traveling_To_Source)
                                     {
-                                        destStation = StaMap.GetPointByTagNumber(task.OrderData.From_Station_Tag);
+                                        destStation = StaMap.GetPointByTagNumber(task.OrderData.isOrderReStartAtTransferStation ? task.OrderData.TransferFromTag : task.OrderData.From_Station_Tag);
+                                    }
+                                    else if (task.Stage == VehicleMovementStage.Traveling_To_Transfer_Station_Source)
+                                    {
+                                        destStation = StaMap.GetPointByTagNumber(task.OrderData.TransferToTag);
                                     }
                                     angle = Tools.CalculationForwardAngle(navGoalStation, destStation);
                                 }

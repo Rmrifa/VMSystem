@@ -172,4 +172,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             return true;
         }
     }
+
+
+    public class DischargeTaskOfChangeVehicle : DischargeTask
+    {
+
+        public DischargeTaskOfChangeVehicle(IAGV Agv, clsTaskDto orderData) : base(Agv, orderData)
+        {
+        }
+        public DischargeTaskOfChangeVehicle(IAGV Agv, clsTaskDto orderData, SemaphoreSlim taskTbModifyLock) : base(Agv, orderData, taskTbModifyLock)
+        {
+        }
+
+    }
+
 }
