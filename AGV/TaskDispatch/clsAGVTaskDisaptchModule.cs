@@ -367,10 +367,9 @@ namespace VMSystem.AGV
                         {
                             case AGV_ORDERABLE_STATUS.EXECUTABLE:
                                 OrderHandler.RunningTask.UpdateStateDisplayMessage("任務指派中...");
-                                agv.TaskExecuter.WaitACTIONFinishReportedMRE.WaitOne();
-                                await Task.Delay(500);
                                 var taskOrderedByPriority = taskList.Where(tk => tk.State == TASK_RUN_STATUS.WAIT)
-                                                                    .OrderByDescending(task => task.Priority).OrderBy(task => task.RecieveTime).ToList();
+                                                                    .OrderByDescending(task => task.Priority)
+                                                                    .OrderBy(task => task.RecieveTime).ToList();
 
                                 taskOrderedByPriority = taskOrderedByPriority.Where(tk => tk.DesignatedAGVName == agv.Name).ToList();
                                 if (!taskOrderedByPriority.Any())

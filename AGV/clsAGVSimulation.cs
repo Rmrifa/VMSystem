@@ -196,7 +196,7 @@ namespace VMSystem.AGV
                             await Task.Delay(500);
                         }
                         if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Unload)
-                            _CargoStateSimulate(ACTION_TYPE.Unload, "TrayUnknown", false, false);
+                            _CargoStateSimulate(ACTION_TYPE.Unload, "TrayUnknow", false, false);
                         else if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Load)
                             _CargoStateSimulate(ACTION_TYPE.Load, "", false, false);
                         await _BackToHome(_currentBarcodeMoveArgs, token);
@@ -791,6 +791,7 @@ namespace VMSystem.AGV
             }
 
             runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.DOWN;
+            await WaitStatusNotRunReported();
             TaskStatusFeedBack(_currentBarcodeMoveArgs.Feedback);
             agv.online_state = ONLINE_STATE.OFFLINE;
 

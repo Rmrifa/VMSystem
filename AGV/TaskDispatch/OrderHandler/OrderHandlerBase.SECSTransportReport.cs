@@ -39,8 +39,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 }
 
                 bool isCargoOnVehicle = Agv.IsAGVHasCargoOrHasCargoID(out string cstID);
-                bool isIDReadFail = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_READ_FAIL || (isCargoOnVehicle && cstID.ToLower().Contains("error"));
-                bool isIDReadMissmatch = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_NOT_MATCHED || (isCargoOnVehicle && cstID != OrderData.Carrier_ID);
+                bool isIDReadFail = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_READ_FAIL;
+                bool isIDReadMissmatch = alarm == AGVSystemCommonNet6.Alarm.ALARMS.UNLOAD_BUT_CARGO_ID_NOT_MATCHED;
                 if (isCargoOnVehicle)
                 {
                     transportCommand.CarrierLoc = Agv.options.AGV_ID;
@@ -82,8 +82,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
                 if (transportCommand.ResultCode == transferResultCodes.AGVDownWhenLDULDWithCargoResultCode)
                 {
-                    await MCSCIMService.CarrierIDReadReport(transportCommand.CarrierID, Agv.AgvIDStr, ID_READ_STATE.SUCCESS);
-                    //do nothing, this is a special case for AGV down with cargo
+                    transportCommand.CarrierID = OrderData.Carrier_ID;
+                    await MCSCIMService.CarrierIDReadReport(OrderData.Carrier_ID, Agv.AgvIDStr, ID_READ_STATE.SUCCESS);
                 }
                 else if (isIDReadMissmatch || isIDReadFail)
                 {

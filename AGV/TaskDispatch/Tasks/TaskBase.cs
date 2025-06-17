@@ -846,8 +846,19 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         {
                             try
                             {
-                                await Task.Delay(3000, cancelShowCts.Token);
-                                LogInfoAsync(logMsg);
+                                await Task.Delay(100, cancelShowCts.Token);
+
+                                if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN)
+                                {
+                                    Agv.TaskExecuter.WaitACTIONFinishReportedMRE.Set();
+                                    return;
+                                }
+
+                                if (msgNotifyStopwatch.Elapsed.TotalSeconds > 3)
+                                {
+                                    LogInfoAsync(logMsg);
+                                    msgNotifyStopwatch.Restart();
+                                }
                             }
                             catch (Exception)
                             {

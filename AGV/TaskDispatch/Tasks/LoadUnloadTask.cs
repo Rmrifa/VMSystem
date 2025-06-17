@@ -124,7 +124,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 if (this.ActionType == ACTION_TYPE.Unload)
                     UpdateActualCarrierIDFromAGVStateReported();
                 UpdateLDULDTime();
-                await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, EQPoint.TagNumber, ActionType, true, Agv.Name);
+
+                bool isNormalEnd = (Agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN || AgvStatusDownFlag) ? false : true;
+                await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, EQPoint.TagNumber, ActionType, isNormalEnd, Agv.Name);
+                if (!isNormalEnd)
+                    throw new AGVStatusDownException();
             }
             catch (AGVStatusDownException)
             {
