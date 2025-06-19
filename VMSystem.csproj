@@ -108,6 +108,9 @@
 		<Exec Command="tasklist | find /I &quot;VMSystem.exe&quot; &gt; nul &amp;&amp; taskkill /F /IM &quot;VMSystem.exe&quot; || echo &quot;VMSystemnot running.&quot;&amp; exit 0" />
 	</Target>
 
+	<Target Name="CreatePathchZipFile" AfterTargets="Publish">
+		<Exec Command="powershell -ExecutionPolicy Bypass -File &quot;create-patch-zip-file.ps1&quot; &quot;$(PublishDir).&quot; &quot;false&quot;" />
+	</Target>
 </Project>
 
 
