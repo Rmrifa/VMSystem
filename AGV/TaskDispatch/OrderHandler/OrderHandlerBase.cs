@@ -512,11 +512,10 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             bool isTaskCanceled = DatabaseCaches.TaskCaches.CompleteTasks.Any(tk => tk.TaskName == OrderData.TaskName && tk.State == TASK_RUN_STATUS.CANCEL);
             bool isTaskReAssigned = DatabaseCaches.TaskCaches.InCompletedTasks.Any(tk => tk.TaskName == OrderData.TaskName && tk.DesignatedAGVName != Agv.Name);
             bool isOrderAlreadyTransferToOtherVehicle = VMSManager.AllAGV.FilterOutAGVFromCollection(this.Agv).Any(v => v.taskDispatchModule.taskList.Any(tk => tk.TaskName == OrderData.TaskName));
-            if (isTaskCanceled || isTaskReAssigned || isOrderAlreadyTransferToOtherVehicle)
-            {
-                return;
-            }
-
+            //if (isTaskCanceled || isTaskReAssigned || isOrderAlreadyTransferToOtherVehicle)
+            //{
+            //    return;
+            //}
             ModifyOrder(OrderData);
             OnTaskCanceled?.Invoke(this, this);
         }

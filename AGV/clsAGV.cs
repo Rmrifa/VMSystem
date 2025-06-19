@@ -1361,7 +1361,7 @@ namespace VMSystem.AGV
                 bool isTaskExecuting = currentTask.TaskName == task_name;
                 OnTaskCancel?.Invoke(this, task_name);
                 if (isTaskExecuting && currentTask.ActionType == ACTION_TYPE.None && !currentTask.IsTaskCanceled)
-                    currentTask.CancelTask(hostAction);
+                    currentTask.CancelTask(hostAction, sendCycleStopToAGV: !TrafficControlCenter.TrafficControlParameters.Experimental.CycleStopWithoutSendCmdToAGV);
 
                 currentTask.OnTaskDone += (sender, e) =>
                 {

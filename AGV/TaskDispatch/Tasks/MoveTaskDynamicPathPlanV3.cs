@@ -730,18 +730,21 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     throw new AGVStatusDownException();
                 UpdateStateDisplayMessage($"任務取消中");
 
-                Task waitAgvActionFinishReportedTask = new Task(() => WaitAGVNotRunningAndActionFinishReported("任務取消", WAIT_AGV_ACTION_FINISH_SITUATION.TASK_CANCELED, CancellationToken.None));
 
                 if (!sendCycleStopRequestToAGVWhenOrderCanceled && Agv.main_state == clsEnums.MAIN_STATUS.RUN)
                 {
-                    waitAgvActionFinishReportedTask.Start();
+                    logger.Trace("無發送 cycle stop 請求給 AGV的任務取消模式進行中 等待AGV上報 Action Finish");
                     await Task.Delay(500);
                     Agv.TaskExecuter.InvokeCycleStopRequested();
-                    await waitAgvActionFinishReportedTask;
+                    await WaitAGVNotRunningAndActionFinishReported("任務取消", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, CancellationToken.None);
+                    SendCancelRequestToAGV();
                 }
                 else
                 {
                     await SendCancelRequestToAGV();
+                    await WaitAGVNotRunning("After send cancel request");
+                    await Task.Delay(100);
+                    SendCancelRequestToAGV();//清空車載任務用
                 }
 
                 throw ex;
