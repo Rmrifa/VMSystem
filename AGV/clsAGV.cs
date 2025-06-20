@@ -30,6 +30,7 @@ using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Runtime.CompilerServices;
 using VMSystem.AGV.TaskDispatch;
+using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Dispatch.Regions;
 using VMSystem.Extensions;
@@ -38,6 +39,7 @@ using VMSystem.VMS;
 using WebSocketSharp;
 using static AGVSystemCommonNet6.clsEnums;
 using static AGVSystemCommonNet6.MAP.MapPoint;
+using static AGVSystemCommonNet6.Microservices.MCS.MCSCIMService;
 using static VMSystem.AGV.clsGPMInspectionAGV;
 
 namespace VMSystem.AGV
@@ -1354,39 +1356,68 @@ namespace VMSystem.AGV
 
         public async Task CancelTaskAsync(string task_name, bool ismanual, string reason, string? hostAction = "")
         {
-            (bool confirmed, string message) = await taskDispatchModule.OrderHandler.CancelOrder(task_name, ismanual, reason, hostAction);
-            if (confirmed)
+            try
             {
-                TaskBase currentTask = this.CurrentRunningTask();
-                bool isTaskExecuting = currentTask.TaskName == task_name;
-                OnTaskCancel?.Invoke(this, task_name);
-                if (isTaskExecuting && currentTask.ActionType == ACTION_TYPE.None && !currentTask.IsTaskCanceled)
-                    currentTask.CancelTask(hostAction, sendCycleStopToAGV: !TrafficControlCenter.TrafficControlParameters.Experimental.CycleStopWithoutSendCmdToAGV);
-
-                currentTask.OnTaskDone += (sender, e) =>
+                TransportCommandDto transferCommand = taskDispatchModule.OrderHandler.transportCommand;
+                if (transferCommand != null && !string.IsNullOrEmpty(hostAction))
                 {
-                    RemoveTask(task_name);
-                    void RemoveTask(string task_name)
+                    if (hostAction == "cancel")
                     {
-                        try
+                        _ = MCSCIMService.TransferCancelInitiatedReport(transferCommand).ContinueWith(async t =>
                         {
-                            var taskDto = taskDispatchModule.taskList.FirstOrDefault(tk => tk.TaskName == task_name);
-                            if (taskDto != null)
-                            {
-                                taskDto.State = TASK_RUN_STATUS.CANCEL;
-                                VMSManager.HandleTaskDBChangeRequestRaising(this, taskDto);
-                            }
-                            taskDispatchModule.taskList.RemoveAll(task => task?.TaskName == task_name);
-                        }
-                        catch (Exception ex)
-                        {
-                            logger.Error(ex);
-                        }
+                            taskDispatchModule.OrderHandler.isTransferCanceledByHost = true;
+                        });
                     }
-                };
+
+                    if (hostAction == "abort")
+                    {
+                        _ = MCSCIMService.TransferAbortInitiatedReport(transferCommand).ContinueWith(async t =>
+                        {
+                            taskDispatchModule.OrderHandler.isTransferAbortedByHost = true;
+                        });
+
+                    }
+                }
 
 
             }
+            catch (Exception ex)
+            {
+            }
+
+            if (taskDispatchModule.OrderHandler.OrderData.TaskName != task_name)
+            {
+
+            }
+
+            TaskBase currentTask = this.CurrentRunningTask();
+            bool isTaskExecuting = currentTask.TaskName == task_name;
+            OnTaskCancel?.Invoke(this, task_name);
+            if (isTaskExecuting && currentTask.ActionType == ACTION_TYPE.None && !currentTask.IsTaskCanceled)
+                currentTask.CancelTask(hostAction, sendCycleStopToAGV: !TrafficControlCenter.TrafficControlParameters.Experimental.CycleStopWithoutSendCmdToAGV);
+
+            currentTask.OnTaskDone += (sender, e) =>
+            {
+                RemoveTask(task_name);
+                void RemoveTask(string task_name)
+                {
+                    try
+                    {
+                        var taskDto = taskDispatchModule.taskList.FirstOrDefault(tk => tk.TaskName == task_name);
+                        if (taskDto != null)
+                        {
+                            taskDto.State = TASK_RUN_STATUS.CANCEL;
+                            VMSManager.HandleTaskDBChangeRequestRaising(this, taskDto);
+                        }
+                        taskDispatchModule.taskList.RemoveAll(task => task?.TaskName == task_name);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.Error(ex);
+                    }
+                }
+            };
+
         }
 
         private void CurrentTask_OnTaskDone(object? sender, EventArgs e)

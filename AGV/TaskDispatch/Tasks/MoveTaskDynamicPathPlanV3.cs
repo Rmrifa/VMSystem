@@ -737,14 +737,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     await Task.Delay(500);
                     Agv.TaskExecuter.InvokeCycleStopRequested();
                     await WaitAGVNotRunningAndActionFinishReported("任務取消", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, CancellationToken.None);
-                    SendCancelRequestToAGV();
+                    await SendCancelRequestToAGV();
                 }
                 else
                 {
                     await SendCancelRequestToAGV();
                     await WaitAGVNotRunning("After send cancel request");
                     await Task.Delay(100);
-                    SendCancelRequestToAGV();//清空車載任務用
+                    await SendCancelRequestToAGV();
+                    //清空車載任務用
                 }
 
                 throw ex;

@@ -475,29 +475,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             try
             {
                 sendCycleStopRequestToAGVWhenOrderCanceled = sendCycleStopToAGV;
-                OrderHandlerBase? currentOrderHandler = Agv.CurrentOrderHandler();
-                TransportCommandDto transferCommand = currentOrderHandler?.transportCommand;
-                if (currentOrderHandler != null && transferCommand != null && !string.IsNullOrEmpty(hostAction))
-                {
-                    if (hostAction == "cancel")
-                    {
-                        _ = MCSCIMService.TransferCancelInitiatedReport(transferCommand).ContinueWith(async t =>
-                        {
-                            currentOrderHandler.isTransferCanceledByHost = true;
-                        });
-                    }
-
-                    if (hostAction == "abort")
-                    {
-                        _ = MCSCIMService.TransferAbortInitiatedReport(transferCommand).ContinueWith(async t =>
-                        {
-                            currentOrderHandler.isTransferAbortedByHost = true;
-                        });
-
-                    }
-                }
-                ;
-
                 _TaskCancelTokenSource.Cancel();
                 IsTaskCanceled = true;
                 this.Dispose();

@@ -222,7 +222,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     trajectoryRecorder.Stop();
 
                     Task.Delay(1000).ContinueWith(async t => await MCSCIMService.VehicleUnassignedReport(Agv.AgvIDStr, OrderData.TaskName));
-                    Agv.taskDispatchModule.OrderHandler.RunningTask = new MoveToDestineTask();
                     ActionsWhenOrderCancle();
                     //Agv.taskDispatchModule.AsyncTaskQueueFromDatabase();
                     double finalMileageOfVehicle = Agv.states.Odometry;
