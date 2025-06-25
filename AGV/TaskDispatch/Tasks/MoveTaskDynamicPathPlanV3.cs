@@ -335,6 +335,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         LogInfoAsync($"{Agv.Name} 路徑上旋轉可能與工作站內AGV干涉，動態關閉路徑-{string.Join(";", pathes.Select(p => p.ToString()))}", true);
                                         throw new RotatingOnSpinForbidPtException(pathes);
                                     }
+
+                                    Agv.NavigationState.AvoidActionState.AvoidFailFlag = false;
                                     CurrentNavigationState = NAVIGATION_STATE.GoPassibleRegionWaitingPoint;
                                 }
                             }

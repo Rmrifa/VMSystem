@@ -26,6 +26,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
             {
                 new AGVAtMainPathWaitingForkAGVAtWorkstationRule(),
                 new BodyRotaionConflicRule(),
+                new HasAvoidFailRule()
                 //new CargoStatusCheckRule(),
                 //new HighestPriorityTaskRule(),
                 //new WaitingForEnterRegionRule(),
