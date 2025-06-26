@@ -42,7 +42,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public delegate void ReguestVehicleLeaveWorkStationDelegate(RequestVehicleLeaveWorkStationArgs args);
 
         private int reportedPointIndexStored = -1;
-        Map? mapUse;
         MapPoint nextWaitingRegionPassablePoint;
         bool featurePtDisabledFlag = false;
         PATH_CHIOSE currentPathChioseType = PATH_CHIOSE.SECONDARY_PATH;

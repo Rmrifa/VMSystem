@@ -332,7 +332,8 @@ namespace VMSystem.Dispatch
             //是否與停在設備中的車輛互相停等
             bool _IsWaitForVehicleAtWorkStationNear(out IEnumerable<IAGV> vehiclesAtWorkStation)
             {
-                vehiclesAtWorkStation = otherVehicles.Where(v => v.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal);
+                vehiclesAtWorkStation = otherVehicles.Where(v => v.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal)
+                                                     .Where(v => v.Name == waitingVehicle.NavigationState.currentConflicToAGV?.Name);
                 //vehiclesAtWorkStation = otherVehicles.Where(v => v.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
                 //                                     .Where(v => v.CurrentRunningTask().ActionType != ACTION_TYPE.None)
                 //                                     .Where(v => v.NavigationState.IsWaitingForLeaveWorkStation);
@@ -372,8 +373,12 @@ namespace VMSystem.Dispatch
 
         private async Task DynamicPathClose(IAGV waitingVehicle, IEnumerable<IAGV> vehiclesAtWorkStation)
         {
+
+            Map mapOfVehicle = waitingVehicle.CurrentRunningTask().mapUse;
+
             MapRectangle CurrentConflicRegion = waitingVehicle.NavigationState.CurrentConflicRegion;
-            if (CurrentConflicRegion == null)
+
+            if (mapOfVehicle == null || CurrentConflicRegion == null)
                 return;
             //start tag / end tag
 
@@ -386,7 +391,7 @@ namespace VMSystem.Dispatch
 
             //要把等待中AGV到設備的路徑移除
             int tagOfEntryPointOfEq = eqEntryPoint.TagNumber;
-            MapPoint entryPoint = StaMap.Map.Points.Values.First(pt => pt.TagNumber == tagOfEntryPointOfEq);
+            MapPoint entryPoint = mapOfVehicle.Points.Values.First(pt => pt.TagNumber == tagOfEntryPointOfEq);
 
             if (entryPoint.TagNumber != CurrentConflicRegion.StartPoint.TagNumber && entryPoint.TagNumber != CurrentConflicRegion.EndPoint.TagNumber)
                 return;
@@ -418,10 +423,11 @@ namespace VMSystem.Dispatch
                 }
 
                 int indexOfEndPt = StaMap.GetIndexOfPoint(endPtOfPathClose);
-                StaMap.Map.Points.Values.First(pt => pt.TagNumber == startPtOfPathClose.TagNumber)
+                mapOfVehicle.Points.Values.First(pt => pt.TagNumber == startPtOfPathClose.TagNumber)
                                          .Target.Remove(indexOfEndPt, out _);
 
-                (bool confirmed, MapPath path) = await StaMap.TryRemovePathDynamic(startPtOfPathClose, endPtOfPathClose);
+
+                (bool confirmed, MapPath path) = mapOfVehicle.TryRemovePathDynamic(startPtOfPathClose, endPtOfPathClose);
                 if (confirmed)
                 {
                     TempRemovedMapPathes.Add(new Tuple<IAGV, MapPath>(waitingVehicle, path));

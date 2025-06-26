@@ -57,6 +57,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         protected Map CurrentMap => StaMap.Map;
 
+        internal Map? mapUse;
+
         public ACTION_TYPE NextAction { get; set; } = ACTION_TYPE.NoAction;
 
         public MapPoint NextCheckPoint { get; set; } = new MapPoint();

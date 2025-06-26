@@ -36,7 +36,7 @@ namespace VMSystem.Services.Navigation
             {
                 destine = source;
             }
-            TryRemovePathJustOpendForSpeficTag(mapUse, destine);
+            TryRemovePathJustOpendForSpeficTag(mapUse, destine, out List<MapPath> _removedPathListByJustOpenForSpeficTagCheck);
 
             PathFinder pathFinder = new PathFinder();
             var algorithm = TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm;
@@ -69,6 +69,13 @@ namespace VMSystem.Services.Navigation
             {
 
             }
+
+            //復原關閉路徑
+            foreach (var _path in _removedPathListByJustOpenForSpeficTagCheck)
+            {
+                mapUse.AddPathDynamic(_path);
+            }
+
             List<MapPath> _ocuupiedPathByOtherVehicles = new List<MapPath>();
 
             try
@@ -102,9 +109,9 @@ namespace VMSystem.Services.Navigation
             return (shortestPathResultWrapper, secondaryPathReusltWrapper);
         }
 
-        private void TryRemovePathJustOpendForSpeficTag(Map mapUse, int destine)
+        private void TryRemovePathJustOpendForSpeficTag(Map mapUse, int destine, out List<MapPath> _removedPathList)
         {
-
+            _removedPathList = new List<MapPath>();
             var hasSetJustOpenForPathes = mapUse.Segments.Where(path => path.JustOpenForGoals.Any());
 
             var needClosePathes = hasSetJustOpenForPathes.Where(path => !path.JustOpenForGoals.Contains(destine)).ToList();
@@ -112,7 +119,10 @@ namespace VMSystem.Services.Navigation
             foreach (var item in needClosePathes)
             {
                 bool _removed = mapUse.TryRemovePathDynamic(item);
+                _removedPathList.Add(item);
             }
+
+            var oriPathNum = StaMap.Map.Segments.Count();
 
         }
 
