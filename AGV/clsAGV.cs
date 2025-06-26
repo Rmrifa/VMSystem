@@ -823,7 +823,7 @@ namespace VMSystem.AGV
 
                 _weight *= (double)currentMapPoint.PriorityOfTask;
 
-                if (currentMapPoint.SpinMode == 1)
+                if (currentMapPoint.SpinMode == 1 || NavigationState.AvoidActionState.AvoidFailFlag)
                     _weight *= 40000;
 
                 return _weight;

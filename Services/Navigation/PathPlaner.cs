@@ -36,6 +36,8 @@ namespace VMSystem.Services.Navigation
             {
                 destine = source;
             }
+            TryRemovePathJustOpendForSpeficTag(mapUse, destine);
+
             PathFinder pathFinder = new PathFinder();
             var algorithm = TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm;
             var pathFindOptionOfShortestPath = new PathFinder.PathFinderOption
@@ -98,6 +100,20 @@ namespace VMSystem.Services.Navigation
                 }
             }
             return (shortestPathResultWrapper, secondaryPathReusltWrapper);
+        }
+
+        private void TryRemovePathJustOpendForSpeficTag(Map mapUse, int destine)
+        {
+
+            var hasSetJustOpenForPathes = mapUse.Segments.Where(path => path.JustOpenForGoals.Any());
+
+            var needClosePathes = hasSetJustOpenForPathes.Where(path => !path.JustOpenForGoals.Contains(destine)).ToList();
+
+            foreach (var item in needClosePathes)
+            {
+                bool _removed = mapUse.TryRemovePathDynamic(item);
+            }
+
         }
 
         private List<int> _GetConstrainOfShorestPath(IAGV owner)
