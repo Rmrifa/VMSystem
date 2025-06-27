@@ -267,6 +267,28 @@ namespace VMSystem.Controllers
             return Ok();
         }
 
+        [HttpGet("HasCargoIDButNotExist")]
+        public async Task<IActionResult> HasCargoIDButNotExist(string AGVName, string cargoID)
+        {
+            IAGV agv = VMSManager.GetAGVByName(AGVName);
+            if (agv == null)
+                return BadRequest();
+
+            agv.AgvSimulation.SetHasCargoIDButNoExist(cargoID);
+            return Ok();
+        }
+
+        [HttpGet("NoCargoIDButExist")]
+        public async Task<IActionResult> NoCargoIDButExist(string AGVName)
+        {
+            IAGV agv = VMSManager.GetAGVByName(AGVName);
+            if (agv == null)
+                return BadRequest();
+
+            agv.AgvSimulation.SetNoCargoIDButExist();
+            return Ok();
+        }
+
         /// <summary>
         /// 模擬移除貨物
         /// </summary>

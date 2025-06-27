@@ -870,8 +870,21 @@ namespace VMSystem.AGV
 
         internal void MounteCargo(string cargoID)
         {
-            runningSTatus.Cargo_Status = 1;
+            runningSTatus.Cargo_Status = 0;
             runningSTatus.CSTID = new string[1] { cargoID };
+        }
+
+        internal void SetHasCargoIDButNoExist(string cargoID)
+        {
+
+            runningSTatus.Cargo_Status = 0;
+            runningSTatus.CSTID = new string[1] { cargoID };
+        }
+        internal void SetNoCargoIDButExist()
+        {
+
+            runningSTatus.Cargo_Status = 1;
+            runningSTatus.CSTID = new string[1] { "" };
         }
 
         internal void RemoveCargo()
