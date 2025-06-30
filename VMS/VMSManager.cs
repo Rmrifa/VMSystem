@@ -709,5 +709,22 @@ namespace VMSystem.VMS
             var ordered = AllAGV.OrderByDescending(agv => agv.moveWeight).ToList();
             return AllAGV.OrderByDescending(agv => agv.moveWeight).ToList().First().Name == agv.Name;
         }
+
+        internal static void UpdateCarrierIDOfAGV(string agvName, string carrierID)
+        {
+            if (TryGetAGV(agvName, out IAGV agv))
+            {
+
+                if (agv.options.Simulation)
+                {
+                    agv.AgvSimulation.UpdateCarrierID(carrierID);
+                }
+                else
+                {
+                    agv.AGVHttp.GetAsync<object>($"/api/AGV/UpdateCarrierID?carrierID={carrierID}");
+                }
+            }
+
+        }
     }
 }

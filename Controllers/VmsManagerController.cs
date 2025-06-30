@@ -112,5 +112,14 @@ namespace VMSystem.Controllers
         {
             VMSManager.StopDeepCharge(agvName, false);
         }
+
+
+        [HttpPost("UpdateCarrierIDOfAGV")]
+        public async Task UpdateCarrierIDOfAGV(string agvName, string carrierID)
+        {
+            VMSManager.UpdateCarrierIDOfAGV(agvName, carrierID);
+        }
+
+
     }
 }

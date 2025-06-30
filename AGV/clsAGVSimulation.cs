@@ -870,7 +870,7 @@ namespace VMSystem.AGV
 
         internal void MounteCargo(string cargoID)
         {
-            runningSTatus.Cargo_Status = 0;
+            runningSTatus.Cargo_Status = 1;
             runningSTatus.CSTID = new string[1] { cargoID };
         }
 
@@ -982,6 +982,11 @@ namespace VMSystem.AGV
         {
             runningSTatus.IsCharging = false;
             runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.IDLE;
+        }
+
+        internal void UpdateCarrierID(string carrierID)
+        {
+            runningSTatus.CSTID = new string[] { carrierID };
         }
     }
 }

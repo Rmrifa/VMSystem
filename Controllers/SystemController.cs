@@ -77,5 +77,14 @@ namespace VMSystem.Controllers
             ProgramUpdateResult result = await updateService.HandleUpdateFileUploaded(Request.Form.Files);
             return Ok(result);
         }
+
+        [HttpGet("GetUnknownFlowID")]
+        public async Task<string> GetUnknownFlowID(bool isRackUnknown)
+        {
+            if (isRackUnknown)
+                return await AGVSConfigulator.GetRackUnknownFlowID();
+
+            return await AGVSConfigulator.GetTrayUnknownFlowID();
+        }
     }
 }
