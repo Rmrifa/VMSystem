@@ -180,7 +180,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             {
                 MCSCIMService.TransferAbortCompletedReport(_transportCommand);
             }
-            SECS_TransferCompletedReport(alarmCode);
+            //SECS_TransferCompletedReport(alarmCode);
             await base._SetOrderAsCancelState(taskCancelReason, alarmCode);
         }
 

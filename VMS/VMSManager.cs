@@ -613,30 +613,41 @@ namespace VMSystem.VMS
                         tk.State = TASK_RUN_STATUS.CANCEL;
                     });
                     await AGVSDbContext.SaveChangesAsync();
-
-                    if (_order != null && !string.IsNullOrEmpty(hostAction))
+                    if (_order != null && hostAction == "cancel")
                     {
                         OrderHandlerFactory orderFactory = new OrderHandlerFactory();
                         OrderHandlerBase Orderhander = orderFactory.CreateHandler(_order);
 
                         TransportCommandDto transferCDto = Orderhander.transportCommand;
 
-                        if (hostAction == "cancel")
-                        {
-                            _ = MCSCIMService.TransferCancelInitiatedReport(transferCDto).ContinueWith(async t =>
-                             {
-                                 await MCSCIMService.TransferCancelCompletedReport(transferCDto);
-                             });
-                        }
-
-                        if (hostAction == "abort")
-                        {
-                            _ = MCSCIMService.TransferAbortInitiatedReport(transferCDto).ContinueWith(async t =>
-                            {
-                                await MCSCIMService.TransferAbortCompletedReport(transferCDto);
-                            });
-                        }
+                        _ = MCSCIMService.TransferCancelInitiatedReport(transferCDto).ContinueWith(async t =>
+                         {
+                             await MCSCIMService.TransferCancelCompletedReport(transferCDto);
+                         });
                     }
+                    //if (_order != null && !string.IsNullOrEmpty(hostAction))
+                    //{
+                    //    OrderHandlerFactory orderFactory = new OrderHandlerFactory();
+                    //    OrderHandlerBase Orderhander = orderFactory.CreateHandler(_order);
+
+                    //    TransportCommandDto transferCDto = Orderhander.transportCommand;
+
+                    //    if (hostAction == "cancel")
+                    //    {
+                    //        _ = MCSCIMService.TransferCancelInitiatedReport(transferCDto).ContinueWith(async t =>
+                    //         {
+                    //             await MCSCIMService.TransferCancelCompletedReport(transferCDto);
+                    //         });
+                    //    }
+
+                    //    if (hostAction == "abort")
+                    //    {
+                    //        _ = MCSCIMService.TransferAbortInitiatedReport(transferCDto).ContinueWith(async t =>
+                    //        {
+                    //            await MCSCIMService.TransferAbortCompletedReport(transferCDto);
+                    //        });
+                    //    }
+                    //}
 
                     return true;
                 }
