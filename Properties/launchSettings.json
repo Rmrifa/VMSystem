@@ -18,7 +18,7 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "workingDirectory": "./bin/Debug/net6.0"
+      "workingDirectory": "./bin/Debug/net8.0"
     },
     "IIS Express": {
       "commandName": "IISExpress",
