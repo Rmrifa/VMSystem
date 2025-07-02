@@ -11,6 +11,7 @@ using AGVSystemCommonNet6.Notify;
 using AGVSystemCommonNet6.ViewModels;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.JSInterop.Infrastructure;
 using Newtonsoft.Json;
 using NLog;
@@ -25,6 +26,7 @@ using static AGVSystemCommonNet6.clsEnums;
 using static AGVSystemCommonNet6.MAP.MapPoint;
 using static AGVSystemCommonNet6.Microservices.MCS.MCSCIMService;
 using static VMSystem.AGV.clsGPMInspectionAGV;
+using static VMSystem.VMS.VMSManager;
 
 namespace VMSystem.VMS
 {
@@ -69,6 +71,7 @@ namespace VMSystem.VMS
             }
         }
 
+        internal static event EventHandler<string> OnTaskCancelRequesting;
         internal static async Task Initialize()
         {
             await Task.Delay(1);
@@ -241,6 +244,7 @@ namespace VMSystem.VMS
         }
 
         private static ConcurrentQueue<clsTaskDto> WaitingForWriteToTaskDatabaseQueue = new ConcurrentQueue<clsTaskDto>();
+
         public static void HandleTaskDBChangeRequestRaising(object? sender, clsTaskDto task_data_dto)
         {
             WaitingForWriteToTaskDatabaseQueue.Enqueue(task_data_dto);
@@ -651,6 +655,7 @@ namespace VMSystem.VMS
 
                     return true;
                 }
+                OnTaskCancelRequesting?.Invoke(null, task_name);
                 await vehicle.CancelTaskAsync(task_name, ismanual, reason, hostAction);
                 return true;
 

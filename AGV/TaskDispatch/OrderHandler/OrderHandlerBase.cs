@@ -54,7 +54,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         public clsTaskDto OrderData { get; internal set; } = new clsTaskDto();
         public TaskBase RunningTask { get; internal set; } = new MoveToDestineTask();
         protected ManualResetEvent _CurrnetTaskFinishResetEvent = new ManualResetEvent(false);
-        private CancellationTokenSource _TaskCancelTokenSource = new CancellationTokenSource();
+        internal CancellationTokenSource taskCancelTokenSource = new CancellationTokenSource();
         private CancellationTokenSource _WaitOtherVehicleLeaveFromPortCancelTokenSource = new CancellationTokenSource();
         private bool _UserAortOrderFlag = false;
         internal static event EventHandler<BufferOrderState> OnBufferOrderStarted;
@@ -130,6 +130,13 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     bool _isLoadAtTransferStation = false;
                     while (SequenceTaskQueue.Count > 0)
                     {
+                        if (TaskCancelledFlag)
+                        {
+                            throw new VMSException("Task Cancelled")
+                            {
+                                Alarm_Code = ALARMS.Task_Canceled
+                            };
+                        }
                         await Task.Delay(100);
                         Agv.TaskExecuter.Init();
                         Agv.NavigationState.StateReset();
@@ -478,11 +485,18 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             TaskCancelledFlag = true;
             TaskCancelReason = reason;
 
-            bool noSendToAGV = TrafficControlCenter.TrafficControlParameters.Experimental.CycleStopWithoutSendCmdToAGV;
-            if (noSendToAGV)
-                RunningTask.CancelTaskWithoutSendCycleStopToAGV(hostAction);
+            if (RunningTask.ActionType == ACTION_TYPE.None)
+            {
+                bool noSendToAGV = TrafficControlCenter.TrafficControlParameters.Experimental.CycleStopWithoutSendCmdToAGV;
+                if (noSendToAGV)
+                    RunningTask.CancelTaskWithoutSendCycleStopToAGV(hostAction);
+                else
+                    RunningTask.CancelTask(hostAction);
+            }
             else
-                RunningTask.CancelTask(hostAction);
+            {
+                RunningTask.UpdateMoveStateMessage($"Order Cancel..");
+            }
             _CurrnetTaskFinishResetEvent.Set();
             _WaitOtherVehicleLeaveFromPortCancelTokenSource?.Cancel();
             _UserAortOrderFlag = isManual;

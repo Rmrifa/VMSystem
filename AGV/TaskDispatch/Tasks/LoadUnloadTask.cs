@@ -565,7 +565,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             actionString = this.ActionType == ACTION_TYPE.Load ? "放貨" : "取貨";
             await Task.Delay(1000);
-            UpdateMoveStateMessage($"{EQPoint.Graph.Display} [{actionString}] 中...\r\n{sourceDestineString}");
+
+            bool _isOrderCanceling = orderHandler.TaskCancelledFlag;
+
+            UpdateMoveStateMessage($"{EQPoint.Graph.Display} [{actionString}] 中...\r\n{sourceDestineString}{(_isOrderCanceling ? "\r\nOrder Canceled..." : "")}");
 
         }
         public override void UpdateMoveStateMessage(string msg)

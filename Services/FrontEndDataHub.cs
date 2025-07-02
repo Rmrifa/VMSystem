@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging;
 using VMSystem.BackgroundServices;
 using VMSystem.Extensions;
+using static VMSystem.BackgroundServices.VMSManageHostService;
 
 namespace VMSystem.Services
 {
@@ -28,6 +29,7 @@ namespace VMSystem.Services
             var caller = Clients.Caller;
             caller.SendAsync("ReceiveData", "VMS", FrontEndDataCollectionBackgroundService._previousData);
             caller.SendAsync("MapRegistState", StaMap.RegistDictionary);
+            caller.SendAsync("CancelingTaskRecordsChanged", VMSManageHostService.cancelingTaskRecords);
 
             VehicleExtension.SendAllVehicleNotClosedNotifications(caller);
 
