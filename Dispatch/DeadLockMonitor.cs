@@ -1,9 +1,12 @@
 ﻿using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
+using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
 using AGVSystemCommonNet6.Notify;
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Exceptions;
 using VMSystem.AGV.TaskDispatch.Tasks;
@@ -11,6 +14,7 @@ using VMSystem.Dispatch.YieldActions;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl;
 using VMSystem.TrafficControl.VehiclePrioritySolver;
+using VMSystem.TrafficControl.VehiclePrioritySolver.Rules;
 using VMSystem.VMS;
 using WebSocketSharp;
 
@@ -18,6 +22,7 @@ namespace VMSystem.Dispatch
 {
     public partial class DeadLockMonitor
     {
+        static IServiceProvider _serviceProvider;
 
         public static Dictionary<ACTION_TYPE, int> OrderActionWeightsMap = new Dictionary<ACTION_TYPE, int>
         {
@@ -46,8 +51,9 @@ namespace VMSystem.Dispatch
             }
         }
 
-        public async Task StartAsync()
+        public async Task StartAsync(IServiceProvider serviceProvider)
         {
+            _serviceProvider = serviceProvider;
             Task.Run(() => StartNavigationConflicMonitor());
             Task.Run(() => StartLeaveWorkStationDeadLockMonitor());
         }
@@ -81,7 +87,29 @@ namespace VMSystem.Dispatch
                             if (_secondVehicle != null)
                             {
                                 _firstWaitingVehicle.NavigationState.IsConflicSolving = _secondVehicle.NavigationState.IsConflicSolving = true;
-                                IAGV? yieldVehicle = await DeadLockSolve(new List<IAGV>() { _firstWaitingVehicle, _secondVehicle });
+                                (IAGV? yieldVehicle, PrioritySolverResult solverResult) = await DeadLockSolve(new List<IAGV>() { _firstWaitingVehicle, _secondVehicle });
+
+                                bool _isUseHistoryDeadLockSolveResult = solverResult != null && solverResult.ruleBase != null && solverResult.ruleBase.GetType() == typeof(AvoidHistoryRule);
+
+                                try
+                                {
+                                    DeadLockSolveRecord _deadLockRecord = null;
+                                    if (_isUseHistoryDeadLockSolveResult)
+                                    {
+                                        _deadLockRecord = (solverResult.ruleBase as AvoidHistoryRule).deadLockSolveRecord;
+                                    }
+                                    else
+                                    {
+                                        _deadLockRecord = GenDeadLockRecord(_firstWaitingVehicle, _secondVehicle, yieldVehicle);
+                                        await SaveDeadLockRecord(_deadLockRecord);
+                                    }
+                                    _firstWaitingVehicle.NavigationState.AvoidActionState.deadLockSolveRecord = _secondVehicle.NavigationState.AvoidActionState.deadLockSolveRecord = _deadLockRecord;
+                                }
+                                catch (Exception ex)
+                                {
+                                    Console.WriteLine($"Error saving deadlock record: {ex.Message}");
+                                }
+
                                 if (yieldVehicle == null)
                                     _firstWaitingVehicle.NavigationState.IsConflicSolving = _secondVehicle.NavigationState.IsConflicSolving = false;
                                 break;
@@ -99,6 +127,17 @@ namespace VMSystem.Dispatch
                 }
 
             }
+        }
+
+        private async Task SaveDeadLockRecord(DeadLockSolveRecord deadLockSolveRecord)
+        {
+            if (deadLockSolveRecord == null)
+                return;
+
+            using var scope = _serviceProvider.CreateScope();
+            using var dbContext = scope.ServiceProvider.GetRequiredService<AGVSDbContext>();
+            dbContext.DeadLockSolveRecords.Add(deadLockSolveRecord);
+            await dbContext.SaveChangesAsync();
         }
 
         private async void StartLeaveWorkStationDeadLockMonitor()
@@ -163,14 +202,14 @@ namespace VMSystem.Dispatch
             //return vehicle.NavigationState.IsWaitingConflicSolve && !vehicle.NavigationState.IsConflicSolving;
         }
 
-        private async Task<IAGV?> DeadLockSolve(IEnumerable<IAGV> DeadLockVehicles)
+        private async Task<(IAGV?, PrioritySolverResult)> DeadLockSolve(IEnumerable<IAGV> DeadLockVehicles)
         {
             PrioritySolverResult solverResult = null;
             try
             {
                 solverResult = DeterminPriorityOfVehicles(DeadLockVehicles);
                 if (solverResult == null || solverResult.lowPriorityVehicle == null || solverResult.highPriorityVehicle == null)
-                    return null;
+                    return (null, null);
 
                 string? solverName = solverResult.ruleBase?.GetType().Name;
                 NotifyServiceHelper.WARNING($"{(string.IsNullOrEmpty(solverName) ? "依權重" : solverName)} 避讓規則已觸發");
@@ -182,7 +221,7 @@ namespace VMSystem.Dispatch
                     if (_avoidVehicle != null)
                     {
                         solverResult.lowPriorityVehicle.NavigationState.AvoidActionState.IsParkToWIPButNoPathToGo = false;
-                        return _avoidVehicle;
+                        return (_avoidVehicle, solverResult);
                     }
                     else
                         solverResult.lowPriorityVehicle.NavigationState.AvoidActionState.IsParkToWIPButNoPathToGo = true;
@@ -200,7 +239,7 @@ namespace VMSystem.Dispatch
                     lowPriorityWork = new clsLowPriorityVehicleMove(solverResult.highPriorityVehicle, solverResult.lowPriorityVehicle);
                     toAvoidVehicle = await lowPriorityWork.StartSolve();
                 }
-                return toAvoidVehicle;
+                return (toAvoidVehicle, solverResult);
             }
             finally
             {
@@ -209,9 +248,59 @@ namespace VMSystem.Dispatch
 
         public static PrioritySolverResult DeterminPriorityOfVehicles(IEnumerable<IAGV> DeadLockVehicles)
         {
+            bool _useHistoryAvoidRecord = TrafficControlCenter.TrafficControlParameters.DeadLockUse.useAvoidHistoryRecordToDetermineAvoidVehicleAndDestine;
+
+            if (_useHistoryAvoidRecord && TryDetermineProrityByAvoidHistoryRecords(DeadLockVehicles, out PrioritySolverResult prioritySolverResult))
+                return prioritySolverResult;
+
             IVehiclePriorityResolver priorityResolver = new StandardVehiclePriorityResolver();
             return priorityResolver.ResolvePriority(DeadLockVehicles);
         }
+
+        private static bool TryDetermineProrityByAvoidHistoryRecords(IEnumerable<IAGV> deadLockVehicles, out PrioritySolverResult prioritySolverResult)
+        {
+            prioritySolverResult = null;
+            //位置
+            if (deadLockVehicles.Count() < 2)
+                return false;
+
+            var vehicles = deadLockVehicles.ToList();
+
+            using var scope = _serviceProvider.CreateScope();
+            using var dbContext = scope.ServiceProvider.GetRequiredService<AGVSDbContext>();
+
+            var avoidSuccessRecords = dbContext.DeadLockSolveRecords.AsNoTracking().Where(recd => recd.isHighPriorityVehiclePassThroughSuccess).ToList();
+
+            if (!avoidSuccessRecords.Any())
+                return false;
+
+            if (_isDeadLockSituationMatch(vehicles[0], vehicles[1], out DeadLockSolveRecord _record) || _isDeadLockSituationMatch(vehicles[1], vehicles[0], out _record))
+            {
+                IAGV lowProrityVehicle = vehicles.FirstOrDefault(v => v.currentMapPoint.TagNumber == _record.tagOflowPriorityVehicle);
+                IAGV highProrityVehicle = vehicles.FirstOrDefault(v => v.Name != lowProrityVehicle.Name);
+                prioritySolverResult = new PrioritySolverResult(new AvoidHistoryRule(_record))
+                {
+                    highPriorityVehicle = highProrityVehicle,
+                    lowPriorityVehicle = lowProrityVehicle,
+                    IsAvoidUseParkablePort = false,
+                };
+            }
+
+            return prioritySolverResult != null;
+
+            bool _isDeadLockSituationMatch(IAGV vehicleA, IAGV vehicleB, out DeadLockSolveRecord record)
+            {
+                record = avoidSuccessRecords.FirstOrDefault(v =>
+                    v.tagOfVehicleA == vehicleA.currentMapPoint.TagNumber &&
+                    v.tagOfVehicleB == vehicleB.currentMapPoint.TagNumber &&
+                    v.destinationTagOfVehicleA == vehicleA.CurrentRunningTask().DestineTag &&
+                    v.destinationTagOfVehicleB == vehicleB.CurrentRunningTask().DestineTag
+                );
+                return record != null;
+            }
+
+        }
+
         public static int CalculateWeights(IAGV vehicle)
         {
             var currentOrderHandler = vehicle.CurrentOrderHandler();
@@ -436,5 +525,65 @@ namespace VMSystem.Dispatch
             }
         }
 
+
+        private DeadLockSolveRecord GenDeadLockRecord(IAGV firstWaitingVehicle, IAGV secondVehicle, IAGV? yieldVehicle)
+        {
+            if (yieldVehicle == null)
+                return null;
+
+            HashSet<IAGV> vehicles = new HashSet<IAGV> { firstWaitingVehicle, secondVehicle };
+
+            var highProrityVehicle = vehicles.FirstOrDefault(v => v.Name != yieldVehicle.Name);
+
+            return new DeadLockSolveRecord()
+            {
+
+                timeStamp = DateTime.Now,
+                id = Guid.NewGuid().ToString(),
+                tagOfVehicleA = firstWaitingVehicle.currentMapPoint.TagNumber,
+                tagOfVehicleB = secondVehicle.currentMapPoint.TagNumber,
+                destinationTagOfVehicleA = firstWaitingVehicle.CurrentRunningTask().DestineTag,
+                destinationTagOfVehicleB = secondVehicle.CurrentRunningTask().DestineTag,
+                tagOflowPriorityVehicle = yieldVehicle?.currentMapPoint.TagNumber ?? 0,
+                avoidPointTag = yieldVehicle.NavigationState.AvoidActionState.AvoidPt.TagNumber
+
+            };
+        }
+
+        internal async Task UpdateDeadLockRecord(DeadLockSolveRecord deadLockSolveRecord)
+        {
+            try
+            {
+                using var scope = _serviceProvider.CreateScope();
+                using var dbContext = scope.ServiceProvider.GetRequiredService<AGVSDbContext>();
+                var record = dbContext.DeadLockSolveRecords.FirstOrDefault(v => v.id == deadLockSolveRecord.id);
+                if (record == null)
+                    return;
+
+                MapperConfiguration config = new(cfg => cfg.CreateMap<DeadLockSolveRecord, DeadLockSolveRecord>());
+                var mapper = config.CreateMapper();
+                mapper.Map(deadLockSolveRecord, record);
+                await dbContext.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+            }
+        }
+        internal async Task DeleteDeadLockRecord(DeadLockSolveRecord deadLockSolveRecord)
+        {
+            try
+            {
+                using var scope = _serviceProvider.CreateScope();
+                using var dbContext = scope.ServiceProvider.GetRequiredService<AGVSDbContext>();
+                var record = dbContext.DeadLockSolveRecords.FirstOrDefault(v => v.id == deadLockSolveRecord.id);
+                if (record == null)
+                    return;
+                dbContext.DeadLockSolveRecords.Remove(record);
+                await dbContext.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+            }
+        }
     }
 }

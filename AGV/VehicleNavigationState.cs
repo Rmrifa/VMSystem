@@ -1,4 +1,5 @@
 ﻿using AGVSystemCommonNet6;
+using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
@@ -571,12 +572,15 @@ namespace VMSystem.AGV
         public bool IsParkToWIPButNoPathToGo { get; internal set; }
         public bool AvoidFailFlag { get; internal set; }
 
+        public DeadLockSolveRecord deadLockSolveRecord { get; set; } = new DeadLockSolveRecord();
+
         internal void Reset()
         {
             CannotReachHistoryPoints.Clear();
             IsParkToWIPButNoPathToGo = IsAvoidRaising = false;
             AvoidFailFlag = false;
             AvoidPt = null;
+            deadLockSolveRecord = null;
             //AvoidToPtMoveDestine = null;
         }
     }

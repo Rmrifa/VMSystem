@@ -202,6 +202,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                     if (subStage == VehicleMovementStage.AvoidPath)
                                     {
+
                                         searchStartPt = await ReplanWork("Avoid but no path again.");
                                         tempDestine = finalMapPoint;
                                         subStage = Stage;
@@ -209,6 +210,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         if (Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
                                         {
                                             Agv.NavigationState.AvoidActionState.AvoidFailFlag = true;
+
+                                            bool _isAvoidUseHistorySolveRecord = Agv.NavigationState.AvoidActionState.deadLockSolveRecord != null && Agv.NavigationState.AvoidActionState.deadLockSolveRecord.isHighPriorityVehiclePassThroughSuccess;
+
+                                            if (_isAvoidUseHistorySolveRecord)
+                                            {
+                                                DispatchCenter.TrafficDeadLockMonitor.DeleteDeadLockRecord(Agv.NavigationState.AvoidActionState.deadLockSolveRecord);
+                                            }
+
                                         }
 
                                         CurrentNavigationState = NAVIGATION_STATE.GetPath;
@@ -620,9 +629,31 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             bool isAGVArriveAvoidPoint = avoidPt?.TagNumber == Agv.currentMapPoint.TagNumber && Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN;
                             if (isAGVArriveAvoidPoint)
                             {
+
                                 waitReachAvoidPtTimer.Reset();
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
                                 searchStartPt = await ReplanWork("Arrive Avoid Pt and replan to final goal", unRegistPtIncluedSubRegistedPt: true);
+
+
+                                CancellationTokenSource cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                                UpdateMoveStateMessage($"Wait be yielded vehicle Pass");
+                                await Task.Delay(500);
+                                bool _isAnotherVehicleStartPass = false;
+                                while (!(_isAnotherVehicleStartPass = (Agv.NavigationState.AvoidActionState.AvoidToVehicle?.main_state == clsEnums.MAIN_STATUS.RUN)))
+                                {
+                                    if (cancellationTokenSource.IsCancellationRequested)
+                                    {
+                                        LogInfoAsync($"等待{Agv.NavigationState.AvoidActionState.AvoidToVehicle?.Name}狀態變為 RUN 超時，重新規畫路徑", true);
+                                        break;
+                                    }
+                                    await Task.Delay(1000);
+                                }
+                                if (Agv.NavigationState.AvoidActionState.deadLockSolveRecord != null)
+                                {
+                                    Agv.NavigationState.AvoidActionState.deadLockSolveRecord.finishAvoidTimeStamp = DateTime.Now;
+                                    Agv.NavigationState.AvoidActionState.deadLockSolveRecord.isHighPriorityVehiclePassThroughSuccess = _isAnotherVehicleStartPass;
+                                    DispatchCenter.TrafficDeadLockMonitor.UpdateDeadLockRecord(Agv.NavigationState.AvoidActionState.deadLockSolveRecord);
+                                }
                                 subStage = Stage;
                                 tempDestine = finalMapPoint;
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;

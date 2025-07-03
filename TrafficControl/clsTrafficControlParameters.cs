@@ -14,6 +14,8 @@ namespace VMSystem.TrafficControl
 
         public bool DisableChargeStationEntryPointWhenNavigation { get; set; } = true;
 
+        public DeadLockParams DeadLockUse { get; set; } = new DeadLockParams();
+
         /// <summary>
         /// 實驗性功能
         /// </summary>
@@ -80,6 +82,22 @@ namespace VMSystem.TrafficControl
         {
             public double Length { get; set; } = 1.0;
             public double Width { get; set; } = 1.0;
+        }
+
+
+        public class DeadLockParams
+        {
+
+            /// <summary>
+            /// 是否使用歷史避車結果來決定誰要避車與避讓點
+            /// </summary>
+            public bool useAvoidHistoryRecordToDetermineAvoidVehicleAndDestine { get; set; } = false;
+
+            /// <summary>
+            /// 搜尋避讓點時的漸進範圍擴張(預設:5 => 20 => 35 => 50)
+            /// </summary>
+            public List<double> searchRadiiForAvoidPoint { get; set; } = new List<double> { 5, 20, 35, 50 };
+
         }
 
         /// <summary>

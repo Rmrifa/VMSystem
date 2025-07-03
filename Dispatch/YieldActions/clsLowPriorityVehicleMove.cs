@@ -55,6 +55,14 @@ namespace VMSystem.Dispatch.YieldActions
 
         internal async Task<MapPoint> DetermineStopMapPoint()
         {
+
+            if (priorityRult != null && priorityRult?.GetType() == typeof(AvoidHistoryRule))
+            {
+                AvoidHistoryRule _historyAvoidRecord = (priorityRult as AvoidHistoryRule);
+                return StaMap.GetPointByTagNumber(_historyAvoidRecord.deadLockSolveRecord.avoidPointTag);
+            }
+
+
             IAGV toAvoidVehicle = _LowProrityVehicle;
             IAGV highProrityVehicle = _HightPriorityVehicle;
             //最後不可停留的點位 : 優先車輛的最短路徑, 當前已被註冊的點位 虛擬點 禁制點 禁止避讓點
@@ -85,8 +93,7 @@ namespace VMSystem.Dispatch.YieldActions
             }
             List<int> tagListOfCannotAvoidPortTo = cannotAvoidPartToPoints.GetTagCollection().ToList();
 
-            //5->10->15->20 
-            List<double> distanceThres = new List<double> { 5, 20, 35, 50 };
+            List<double> distanceThres = TrafficControlCenter.TrafficControlParameters.DeadLockUse.searchRadiiForAvoidPoint;
             List<List<MapPoint>>? pathesCandidates = new List<List<MapPoint>>();
             double lastSearchThres = 0;
             foreach (var thres in distanceThres)

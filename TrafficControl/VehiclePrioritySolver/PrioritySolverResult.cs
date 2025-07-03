@@ -9,10 +9,11 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
         {
             this.ruleBase = ruleBase;
         }
-        public readonly IPriorityRule? ruleBase; 
+        public readonly IPriorityRule? ruleBase;
         public IAGV highPriorityVehicle { get; set; }
         public IAGV lowPriorityVehicle { get; set; }
         public bool IsAvoidUseParkablePort { get; set; } = false;
         public bool IsWaitingEnterRegionVehicleShouldYield { get; set; } = false;
+
     }
 }

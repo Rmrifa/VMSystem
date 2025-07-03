@@ -52,7 +52,7 @@ namespace VMSystem.BackgroundServices
             VMSManager.AGVSDbContext = dbContext;
             _ = VMSManager.Initialize().ContinueWith(tk =>
             {
-                Dispatch.DispatchCenter.Initialize();
+                Dispatch.DispatchCenter.Initialize(serviceProvider);
             });
             VMSManager.OnTaskCancelRequesting += VMSManager_OnTaskCancelRequesting;
             OrderHandlerBase.OnOrderStart += OrderHandlerBase_OnOrderStart;

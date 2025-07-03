@@ -47,10 +47,10 @@ namespace VMSystem.Dispatch
         private static SemaphoreSlim RemoveOrAddWorkStationInPartsReplacingSemaphore = new SemaphoreSlim(1, 1);
         private static VehicleQueueingOrderMonitor queueingOrderMonitor = new VehicleQueueingOrderMonitor();
 
-        public static void Initialize()
+        public static void Initialize(IServiceProvider serviceProvider)
         {
             queueingOrderMonitor.logger = logger;
-            TrafficDeadLockMonitor.StartAsync();
+            TrafficDeadLockMonitor.StartAsync(serviceProvider);
             VehicleNavigationState.OnAGVStartWaitConflicSolve += TrafficDeadLockMonitor.HandleVehicleStartWaitConflicSolve;
             VehicleNavigationState.OnAGVNoWaitConflicSolve += TrafficDeadLockMonitor.HandleVehicleNoWaitConflicSolve;
 
