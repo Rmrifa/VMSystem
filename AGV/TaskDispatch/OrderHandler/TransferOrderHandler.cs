@@ -8,6 +8,7 @@ using AGVSystemCommonNet6.Microservices.ResponseModel;
 using AGVSystemCommonNet6.Notify;
 using AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM;
 using VMSystem.Extensions;
+using VMSystem.VMS;
 using static AGVSystemCommonNet6.Microservices.MCS.MCSCIMService;
 
 namespace VMSystem.AGV.TaskDispatch.OrderHandler
@@ -76,13 +77,20 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         await MCSCIMService.VehicleAssignedReport(Agv.AgvIDStr, OrderData.TaskName);
                     });
 
-                    if (this.OrderData.IsFromAGV && !Agv.IsCargoExistAndCarrierIDExist())
+                    if (this.OrderData.IsFromAGV)
                     {
+                        if (!Agv.IsCargoExistAndCarrierIDExist())
+                        {
 
-                        await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.To_Station_Tag, ACTION_TYPE.Load, false, Agv.Name);
-                        await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.From_Station_Tag, ACTION_TYPE.Unload, false, Agv.Name);
-                        _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte, bypassOrderTransferedCheck: true);
-                        return;
+                            await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.To_Station_Tag, ACTION_TYPE.Load, false, Agv.Name);
+                            await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.From_Station_Tag, ACTION_TYPE.Unload, false, Agv.Name);
+                            _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte, bypassOrderTransferedCheck: true);
+                            return;
+                        }
+                        else
+                        {
+                            VMSManager.UpdateCarrierIDOfAGVAsync(Agv.Name, OrderData.Carrier_ID);
+                        }
                     }
                 }
 

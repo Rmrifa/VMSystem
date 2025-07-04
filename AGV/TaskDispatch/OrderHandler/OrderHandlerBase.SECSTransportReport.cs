@@ -2,6 +2,7 @@
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.Microservices.MCS;
+using VMSystem.VMS;
 using static AGVSystemCommonNet6.Microservices.MCS.MCSCIMService;
 
 namespace VMSystem.AGV.TaskDispatch.OrderHandler
@@ -83,6 +84,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 if (transportCommand.ResultCode == transferResultCodes.AGVDownWhenLDULDWithCargoResultCode)
                 {
                     transportCommand.CarrierID = OrderData.Carrier_ID;
+                    VMSManager.UpdateCarrierIDOfAGVAsync(Agv.Name, transportCommand.CarrierID); //要求AGV更新當前帳籍
                     await MCSCIMService.CarrierIDReadReport(OrderData.Carrier_ID, Agv.AgvIDStr, ID_READ_STATE.SUCCESS);
                 }
                 else if (isIDReadMissmatch || isIDReadFail)
@@ -99,6 +101,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                             newInstallID = agvCstIDReadVal;
                         else
                             newInstallID = isTrayTypeCargo ? await AGVSConfigulator.GetTrayUnknownFlowID() : await AGVSConfigulator.GetRackUnknownFlowID();
+
+                        VMSManager.UpdateCarrierIDOfAGVAsync(Agv.Name, newInstallID); //要求AGV更新當前帳籍
                     }
                     else // misbatch
                     {
@@ -109,6 +113,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     await Task.Delay(200);
 
                     transportCommand.CarrierID = newInstallID;
+
+
                     await MCSCIMService.CarrierRemoveCompletedReport(OrderData.Carrier_ID, Agv.AgvIDStr, "", 1);
                     await Task.Delay(200);
                     await MCSCIMService.CarrierInstallCompletedReport(newInstallID, Agv.AgvIDStr, "", 1);

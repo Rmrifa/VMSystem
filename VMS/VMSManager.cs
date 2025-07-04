@@ -726,21 +726,26 @@ namespace VMSystem.VMS
             return AllAGV.OrderByDescending(agv => agv.moveWeight).ToList().First().Name == agv.Name;
         }
 
-        internal static void UpdateCarrierIDOfAGV(string agvName, string carrierID)
+        internal static async Task UpdateCarrierIDOfAGVAsync(string agvName, string carrierID)
         {
-            if (TryGetAGV(agvName, out IAGV agv))
+            try
             {
-
-                if (agv.options.Simulation)
+                if (TryGetAGV(agvName, out IAGV agv))
                 {
-                    agv.AgvSimulation.UpdateCarrierID(carrierID);
-                }
-                else
-                {
-                    agv.AGVHttp.GetAsync<object>($"/api/AGV/UpdateCarrierID?carrierID={carrierID}");
+                    if (agv.options.Simulation)
+                    {
+                        agv.AgvSimulation.UpdateCarrierID(carrierID);
+                    }
+                    else
+                    {
+                        await agv.AGVHttp.GetAsync<object>($"/api/AGV/UpdateCarrierID?carrierID={carrierID}");
+                    }
                 }
             }
-
+            catch (Exception ex)
+            {
+                logger.Error($"Exception when UpdateCarrierIDOfAGVAsync method invoke.:{ex.Message},{ex.StackTrace}");
+            }
         }
     }
 }

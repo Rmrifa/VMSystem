@@ -117,7 +117,7 @@ namespace VMSystem.Controllers
         [HttpPost("UpdateCarrierIDOfAGV")]
         public async Task UpdateCarrierIDOfAGV(string agvName, string carrierID)
         {
-            VMSManager.UpdateCarrierIDOfAGV(agvName, carrierID);
+            VMSManager.UpdateCarrierIDOfAGVAsync(agvName, carrierID);
         }
 
 
