@@ -12,6 +12,7 @@ using VMSystem.TrafficControl;
 using VMSystem.VMS;
 using VMSystem.Extensions;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace VMSystem
 {
@@ -25,25 +26,39 @@ namespace VMSystem
         public static event EventHandler<Map> OnDefaultMapChanged;
         private static Logger logger = LogManager.GetCurrentClassLogger();
         private static SemaphoreSlim _DisablePtChangeDectectProcSemaphore = new SemaphoreSlim(1, 1);
-        private static Map _Map { get; set; }
+        private static Map _Map = new Map();
         public static Map Map
         {
             get => _Map;
             set
             {
+                if (value == null)
+                {
+                    NotifyServiceHelper.WARNING($"VMS-地圖管理警告:嘗試將 null 物件指派給當前地圖物件!");
+                    return;
+                }
                 _Map = value;
                 OnDefaultMapChanged?.Invoke("StaMap", value);
             }
         }
         public static void Download()
         {
-            var _oriPoints = Map?.Points.Values.Clone().ToList();
-            Map = MapManager.LoadMapFromFile(false, false).Clone();
-            Dict_AllPointDistance = GetAllPointDistance(Map, 1);
-            PathFinder.defaultMap = Map;
-            DisablePointsChangedDetecter(_oriPoints);
-            RegionManager.Initialze();
-            logger.Info($"圖資載入完成:{Map.Name} ,Version:{Map.Note}");
+            var _Map = MapManager.LoadMapFromFile(false, false).Clone();
+            if (_Map == null)
+            {
+                logger.Error("圖資載入失敗，請檢查圖資檔案是否存在或格式是否正確。");
+                return;
+            }
+            lock (Map)
+            {
+                var _oriPoints = string.IsNullOrEmpty(Map.Name) ? new List<MapPoint>() : Map?.Points.Values.Clone().ToList();
+                Map = _Map;
+                Dict_AllPointDistance = GetAllPointDistance(Map, 1);
+                PathFinder.defaultMap = Map;
+                DisablePointsChangedDetecter(_oriPoints);
+                RegionManager.Initialze();
+                logger.Info($"圖資載入完成:{Map.Name} ,Version:{Map.Note}");
+            }
         }
 
         private static async Task DisablePointsChangedDetecter(List<MapPoint> oriPoints)

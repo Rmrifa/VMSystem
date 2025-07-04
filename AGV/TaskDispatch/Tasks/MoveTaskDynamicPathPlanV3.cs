@@ -62,14 +62,22 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public MoveTaskDynamicPathPlanV3(IAGV Agv, clsTaskDto orderData, SemaphoreSlim taskTbModifyLock) : base(Agv, orderData, taskTbModifyLock)
         {
         }
-        protected override async Task StartNavigation(MapPoint _finalMapPoint)
-        {
-            string mapNote = $"Clone From StaMap.Map_Use For Normal Navigation of Task-{this.OrderData.TaskName}";
 
-            try
+        void UpdateUsingMapFromGlobalMapObject()
+        {
+            lock (StaMap.Map)
             {
+                string mapNote = $"Clone From StaMap.Map_Use For Normal Navigation of Task-{this.OrderData.TaskName}";
                 mapUse = StaMap.Map.Clone();
                 mapUse.Note = mapNote;
+            }
+        }
+
+        protected override async Task StartNavigation(MapPoint _finalMapPoint)
+        {
+            try
+            {
+                UpdateUsingMapFromGlobalMapObject();
                 Agv.OnMapPointChanged += Agv_OnMapPointChanged;
                 Agv.TaskExecuter.OnNavigatingReported += TaskExecuter_OnNavigatingReported;
                 //前置作業
@@ -800,8 +808,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             void PathFinder_OnDefaultMapChanged(object? sender, Map newMap)
             {
-                mapUse = newMap.Clone();
-                mapUse.Note = mapNote;
+                UpdateUsingMapFromGlobalMapObject();
             }
             //return base.StartNavigation(_finalMapPoint);
         }
@@ -1033,9 +1040,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             try
             {
                 logger.Trace($"RestoreClosedPathes:Trigger By [{triggerBy}]");
-                string _mapNote = mapUse.Note;
-                mapUse = StaMap.Map.Clone();
-                mapUse.Note = _mapNote;
+                UpdateUsingMapFromGlobalMapObject();
                 return true;
             }
             catch (Exception ex)
