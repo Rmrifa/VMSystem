@@ -96,7 +96,7 @@ namespace VMSystem.TrafficControl
             /// <summary>
             /// 搜尋避讓點時的漸進範圍擴張(預設:5 => 20 => 35 => 50)
             /// </summary>
-            public List<double> searchRadiiForAvoidPoint { get; set; } = new List<double> { 5, 20, 35, 50 };
+            public double[] searchRadiiForAvoidPoint { get; set; } = new double[] { 5, 20, 35, 50 };
 
         }
 

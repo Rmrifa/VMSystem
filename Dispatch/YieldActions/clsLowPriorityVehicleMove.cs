@@ -93,7 +93,7 @@ namespace VMSystem.Dispatch.YieldActions
             }
             List<int> tagListOfCannotAvoidPortTo = cannotAvoidPartToPoints.GetTagCollection().ToList();
 
-            List<double> distanceThres = TrafficControlCenter.TrafficControlParameters.DeadLockUse.searchRadiiForAvoidPoint;
+            double[] distanceThres = TrafficControlCenter.TrafficControlParameters.DeadLockUse.searchRadiiForAvoidPoint;
             List<List<MapPoint>>? pathesCandidates = new List<List<MapPoint>>();
             double lastSearchThres = 0;
             foreach (var thres in distanceThres)
