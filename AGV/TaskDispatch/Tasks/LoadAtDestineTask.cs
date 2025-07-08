@@ -104,19 +104,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             return Agv.IsAGVHasCargoOrHasCargoID(out string cstID);
         }
 
-        protected override async Task HandleAgvStatusDownWhenLoadUnload()
-        {
-            _ = Task.Factory.StartNew(async () =>
-            {
-                await Task.Delay(1000);
-                (bool confirm, List<int> alarmcodes) = await IsAGVDownWithHSFailBeforeEntryWorkstationAsync();
-                if (confirm)
-                    OnAGVDownBeforeEnteryToWorkstation?.Invoke(this, (this.Agv, alarmcodes));
-            });
-
-            await base.HandleAgvStatusDownWhenLoadUnload();
-        }
-
         private async Task<(bool, List<int>)> IsAGVDownWithHSFailBeforeEntryWorkstationAsync()
         {
             var agvCurrentAlarms = Agv.states.Alarm_Code.ToList();
