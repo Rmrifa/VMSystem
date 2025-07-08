@@ -472,10 +472,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         protected bool sendCycleStopRequestToAGVWhenOrderCanceled = true;
 
-        public virtual async Task CancelTask(string hostAction = "", bool sendCycleStopToAGV = true)
+        public virtual async Task CancelTask(string cancelReason, string hostAction = "", bool sendCycleStopToAGV = true)
         {
             try
             {
+                orderHandler.UpdateCancelReason(cancelReason);
                 sendCycleStopRequestToAGVWhenOrderCanceled = sendCycleStopToAGV;
                 _TaskCancelTokenSource.Cancel();
                 IsTaskCanceled = true;
@@ -492,9 +493,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
         }
 
-        public virtual async Task CancelTaskWithoutSendCycleStopToAGV(string hostAction = "")
+        public virtual async Task CancelTaskWithoutSendCycleStopToAGV(string cancelReason, string hostAction = "")
         {
-            await CancelTask(hostAction, false);
+            await CancelTask(cancelReason,hostAction, false);
         }
 
         Debouncer _SendCancleRequestToAGVDebouncer = new Debouncer();
@@ -600,9 +601,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         TaskSource: OrderData.From_Station, TaskTarget: OrderData.To_Station, installStatus: cargoinstall, IDStatus: idmatch, materialType: cargotype, materialCondition: MaterialCondition.Transfering);
                     if (cargoinstall != MaterialInstallStatus.OK)
                     {
+                        string cancelReason = $"[{Agv.Name}]載貨可能發生騎Tray/框(Cargo maybe not mounted on AGV)";
                         logger.Fatal($"[ActionFinishInvoke] [{Agv.Name}] cargo not install");
-                        CancelTask();
-                        result.errorMsg = $"[{Agv.Name}]載貨可能發生騎Tray/框(Cargo maybe not mounted on AGV)";
+                        CancelTask(cancelReason);
+                        result.errorMsg = cancelReason;
                         result.alarmCode = ALARMS.UNLOAD_BUT_AGV_NO_CARGO_MOUNTED;
                         result.continuetask = false;
                     }
@@ -632,7 +634,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 else
                                 {
                                     logger.Fatal("[ActionFinishInvoke] No NG port can use, task fail");
-                                    CancelTask();
+                                    CancelTask("No NG port can use");
                                     result.errorMsg = "No NG port can use";
                                     result.alarmCode = ALARMS.No_NG_Port_Can_Be_Used;
                                     result.continuetask = false;
@@ -642,7 +644,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             {
                                 logger.Fatal($"[ActionFinishInvoke] get No NG port with exception: {ex.Message}, task fail");
                                 result.alarmCode = ALARMS.SYSTEM_ERROR;
-                                CancelTask();
+                                CancelTask($"No NG port can use:{ex.Message}");
                                 result.errorMsg = $"No NG port can use:{ex.Message}";
                                 result.continuetask = false;
                             }

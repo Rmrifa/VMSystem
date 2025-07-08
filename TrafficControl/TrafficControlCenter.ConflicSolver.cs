@@ -295,7 +295,7 @@ namespace VMSystem.TrafficControl
 
                     var runningHandler = dispatchModule.OrderHandler;
                     var runningTask = runningHandler.RunningTask;
-                    runningTask.CancelTask();
+                    runningTask.CancelTask("");
                     return true;
                 }
 

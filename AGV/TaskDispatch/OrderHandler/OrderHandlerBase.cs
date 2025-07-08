@@ -465,14 +465,14 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         {
             AlarmWhenTaskAborted = agvsAlarm;
             TaskAbortedFlag = true;
-            RunningTask.CancelTask();
+            RunningTask.CancelTask(agvsAlarm.ToString());
             _CurrnetTaskFinishResetEvent.Set();
         }
         internal async Task AbortOrder(AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode[] alarm_Code)
         {
             TaskAbortedFlag = true;
             TaskAbortReason = string.Join(",", alarm_Code.Where(alarm => alarm.Alarm_Category != 0).Select(alarm => alarm.FullDescription));
-            RunningTask.CancelTask();
+            RunningTask.CancelTask(TaskAbortReason);
             _CurrnetTaskFinishResetEvent.Set();
         }
         internal async Task<(bool confirmed, string message)> CancelOrder(string taskName, bool isManual, string reason = "", string hostAction = null)
@@ -483,13 +483,13 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             }
 
             TaskCancelledFlag = true;
-            TaskCancelReason = reason;
+            UpdateCancelReason(reason);
 
             if (RunningTask.ActionType == ACTION_TYPE.None)
             {
                 bool noSendToAGV = TrafficControlCenter.TrafficControlParameters.Experimental.CycleStopWithoutSendCmdToAGV;
                 if (noSendToAGV)
-                    RunningTask.CancelTaskWithoutSendCycleStopToAGV(hostAction);
+                    RunningTask.CancelTaskWithoutSendCycleStopToAGV(reason, hostAction);
                 else
                     RunningTask.CancelTask(hostAction);
             }
@@ -512,7 +512,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
         protected virtual async Task _SetOrderAsCancelState(string taskCancelReason, ALARMS alarmCode)
         {
-            RunningTask.CancelTask();
+            RunningTask.CancelTask(taskCancelReason);
             OrderData.State = TASK_RUN_STATUS.CANCEL;
             OrderData.FinishTime = DateTime.Now;
             OrderData.FailureReason = TaskCancelReason;
@@ -570,7 +570,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     log(ex);
                 }
 
-                RunningTask.CancelTask();
+                RunningTask.CancelTask(FailReason);
                 OrderData.State = TASK_RUN_STATUS.FAILURE;
                 OrderData.FinishTime = DateTime.Now;
                 if (Agv != null && (alarm == ALARMS.AGV_STATUS_DOWN || Agv?.main_state == MAIN_STATUS.DOWN))
@@ -694,7 +694,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         {
             TrafficControlling = true;
             RunningTask.MoveTaskEvent.TrafficResponse.ConfirmResult = clsMoveTaskEvent.GOTO_NEXT_GOAL_CONFIRM_RESULT.CANCEL;
-            RunningTask.CancelTask();
+            RunningTask.CancelTask("StartTrafficControl");
         }
 
         internal void FinishTrafficControl()
@@ -736,6 +736,11 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         {
             logger?.Error(ex.Message, ex);
             RunningTask?.logger.Error(ex.Message, ex);
+        }
+
+        internal void UpdateCancelReason(string cancelReason)
+        {
+            TaskCancelReason = cancelReason;
         }
     }
 }
