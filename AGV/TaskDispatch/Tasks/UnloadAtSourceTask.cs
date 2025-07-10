@@ -68,15 +68,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 await MCSCIMService.VehicleAcquireStartedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.soucePortID);
             });
             var result = await base.DistpatchToAGV();
-            if (this.Agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true)
+            if (this.Agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true) //載具在車上
+            {
                 OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
-
-            if (result.confirmed)
-            {//載具在車上
                 orderHandler.transportCommand.CarrierLoc = Agv.AgvIDStr;
                 orderHandler.transportCommand.CarrierZoneName = "";
             }
-
             return result;
         }
 

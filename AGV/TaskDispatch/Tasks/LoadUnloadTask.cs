@@ -58,7 +58,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             EQPoint = StaMap.GetPointByTagNumber(GetDestineWorkStationTagByOrderInfo(OrderData));
             EntryPoint = GetEntryPointsOfWorkStation(EQPoint, Agv.currentMapPoint);
+
             cargoIDMounted = Agv.states.CSTID.Any() ? Agv.states.CSTID[0] : "";
+
+            if (cargoIDMounted.ToLower() == "trayunknow" || cargoIDMounted.ToLower().Contains("error"))
+                cargoIDMounted = OrderData.Carrier_ID;
 
             this.TaskDonwloadToAGV.Height = GetSlotHeight();
             this.TaskDonwloadToAGV.Destination = EQPoint.TagNumber;

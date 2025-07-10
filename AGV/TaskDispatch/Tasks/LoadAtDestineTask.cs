@@ -6,6 +6,7 @@ using AGVSystemCommonNet6.Exceptions;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.MCS;
 using AGVSystemCommonNet6.Microservices.ResponseModel;
+using VMSystem.Extensions;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -77,12 +78,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             var result = await base.DistpatchToAGV();
             await WaitAGVNotRunning();
-            if (Agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.DOWN)
+            if (result.confirmed || !Agv.IsCargoExistAndCarrierIDExist())
             {
-                return (false, ALARMS.AGV_STATUS_DOWN, "");
-            }
-            if (result.confirmed)
-            {
+                await ReportLoadCargoToPortDone();
                 //載具在來源
                 orderHandler.transportCommand.CarrierLoc = OrderData.destinePortID;
                 orderHandler.transportCommand.CarrierZoneName = OrderData.destineZoneID;
