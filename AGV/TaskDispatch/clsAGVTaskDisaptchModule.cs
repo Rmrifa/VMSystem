@@ -404,6 +404,40 @@ namespace VMSystem.AGV
 
                                 ALARMS alarm_code = ALARMS.NONE;
                                 agv.StopDeepCharge(true);
+
+
+                                bool isAnyTaskInRunningState(out List<clsTaskDto> runningRemainTasks)
+                                {
+                                    runningRemainTasks = DatabaseCaches.TaskCaches.RunningTasks
+                                                                                     .Where(order => order.DesignatedAGVName == agv.Name && order.TaskName != _ExecutingTask.TaskName)
+                                                                                     .ToList();
+                                    return runningRemainTasks.Any();
+                                }
+
+                                try
+                                {
+                                    Stopwatch stopwatch = Stopwatch.StartNew();
+                                    while (isAnyTaskInRunningState(out var runningTasks))
+                                    {
+                                        logger.Info($"執行新訂單但有狀態為執行中的其他訂單殘留");
+                                        if (stopwatch.Elapsed.TotalSeconds > 10)
+                                        {
+                                            break;
+                                        }
+
+                                        foreach (var item in runningTasks)
+                                        {
+                                            item.State = TASK_RUN_STATUS.CANCEL;
+                                            await AGVSSerivces.DATABASE.ModifyTaskDto(item);
+                                        }
+                                        await Task.Delay(500);
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    logger.Error(ex);
+                                }
+
                                 OrderHandlerFactory factory = new OrderHandlerFactory();
                                 OrderHandler = factory.CreateHandler(_ExecutingTask);
                                 bool isAutoSearchChargeStation = _ExecutingTask.Action == ACTION_TYPE.Charge || _ExecutingTask.Action == ACTION_TYPE.DeepCharge;
@@ -452,7 +486,6 @@ namespace VMSystem.AGV
 
                                     continue;
                                 }
-
                                 agv.IsTrafficTaskExecuting = _ExecutingTask.DispatcherName.ToUpper() == "TRAFFIC";
                                 _ExecutingTask.State = TASK_RUN_STATUS.NAVIGATING;
                                 //await ExecuteTaskAsync(_ExecutingTask);
@@ -547,7 +580,6 @@ namespace VMSystem.AGV
             OrderHandler.OnTaskCanceled -= OrderHandler_OnTaskCanceled;
             taskList.RemoveAll(task => task == null || task?.TaskName == e.OrderData.TaskName);
             NotifyServiceHelper.INFO($"任務-{e.OrderData.TaskName} 已取消.");
-
         }
 
         private void HandleAGVChargeTaskRedoRequest(object? sender, ChargeOrderHandler orderHandler)

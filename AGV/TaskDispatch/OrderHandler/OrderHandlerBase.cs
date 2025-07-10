@@ -262,7 +262,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     if (TaskCancelledFlag)
                     {
                         log($"Task canceled.{TaskCancelReason}");
-                        _SetOrderAsCancelState(TaskCancelReason, ALARMS.Task_Canceled);
+                        await _SetOrderAsCancelState(TaskCancelReason, ALARMS.Task_Canceled);
                         ActionsWhenOrderCancle();
                         isTaskFail = true;
                     }
@@ -275,7 +275,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
                     bool _isAgvDown = ex.Alarm_Code == ALARMS.AGV_STATUS_DOWN || Agv.main_state == MAIN_STATUS.DOWN;
                     if (!_isAgvDown && ex.Alarm_Code == ALARMS.Task_Canceled)
-                        _SetOrderAsCancelState(TaskCancelReason, ex.Alarm_Code);
+                        await _SetOrderAsCancelState(TaskCancelReason, ex.Alarm_Code);
                     else
                         _SetOrderAsFaiiureState(ex.Message, _isAgvDown ? ALARMS.AGV_STATUS_DOWN : ex.Alarm_Code);
                     ActionsWhenOrderCancle();
@@ -491,7 +491,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 if (noSendToAGV)
                     RunningTask.CancelTaskWithoutSendCycleStopToAGV(reason, hostAction);
                 else
-                    RunningTask.CancelTask(hostAction);
+                    RunningTask.CancelTask(reason,hostAction);
             }
             else
             {
@@ -516,19 +516,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             OrderData.State = TASK_RUN_STATUS.CANCEL;
             OrderData.FinishTime = DateTime.Now;
             OrderData.FailureReason = TaskCancelReason;
-            if (string.IsNullOrEmpty(OrderData.FailureReason))
-            {
-
-            }
             await Task.Delay(300);
-
-            bool isTaskCanceled = DatabaseCaches.TaskCaches.CompleteTasks.Any(tk => tk.TaskName == OrderData.TaskName && tk.State == TASK_RUN_STATUS.CANCEL);
-            bool isTaskReAssigned = DatabaseCaches.TaskCaches.InCompletedTasks.Any(tk => tk.TaskName == OrderData.TaskName && tk.DesignatedAGVName != Agv.Name);
-            bool isOrderAlreadyTransferToOtherVehicle = VMSManager.AllAGV.FilterOutAGVFromCollection(this.Agv).Any(v => v.taskDispatchModule.taskList.Any(tk => tk.TaskName == OrderData.TaskName));
-            //if (isTaskCanceled || isTaskReAssigned || isOrderAlreadyTransferToOtherVehicle)
-            //{
-            //    return;
-            //}
             ModifyOrder(OrderData);
             OnTaskCanceled?.Invoke(this, this);
         }
