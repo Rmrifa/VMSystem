@@ -39,7 +39,16 @@ namespace VMSystem.Dispatch
         {
             get
             {
-                return VMSManager.AllAGV.Where(v => IsWaitingConflicRegionRelease(v));
+                return VMSManager.AllAGV.Where(agv => IsWaitingConflicRegionRelease(agv))
+                                        .OrderByDescending(agv => _getProrityOfConflicSolve(agv));
+
+                int _getProrityOfConflicSolve(IAGV agv)
+                {
+                    if (agv.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal)
+                        return 100;
+
+                    return 1;
+                }
             }
         }
 
