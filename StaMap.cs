@@ -13,6 +13,7 @@ using VMSystem.VMS;
 using VMSystem.Extensions;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 
 namespace VMSystem
 {
@@ -51,13 +52,19 @@ namespace VMSystem
             }
             lock (Map)
             {
-                var _oriPoints = string.IsNullOrEmpty(Map.Name) ? new List<MapPoint>() : Map?.Points.Values.Clone().ToList();
-                Map = _Map;
-                Dict_AllPointDistance = GetAllPointDistance(Map, 1);
-                PathFinder.defaultMap = Map;
-                DisablePointsChangedDetecter(_oriPoints);
-                RegionManager.Initialze();
-                logger.Info($"圖資載入完成:{Map.Name} ,Version:{Map.Note}");
+                try
+                {
+                    var _oriPoints = CloneMapPoints(Map);
+                    Map = _Map;
+                    Dict_AllPointDistance = GetAllPointDistance(Map, 1);
+                    PathFinder.defaultMap = Map;
+                    DisablePointsChangedDetecter(_oriPoints);
+                    RegionManager.Initialze();
+                    logger.Info($"圖資載入完成:{Map.Name} ,Version:{Map.Note}");
+                }
+                catch (Exception ex)
+                {
+                }
             }
         }
 
@@ -68,7 +75,7 @@ namespace VMSystem
                 await _DisablePtChangeDectectProcSemaphore.WaitAsync();
                 if (oriPoints == null)
                     return;
-                var _newPoints = Map.Points.Values.Clone().ToList();
+                var _newPoints = CloneMapPoints(Map);
                 var oriPtEnableStatus = oriPoints.ToDictionary(pt => pt, pt => pt.Enable);
                 var newPtEnableStatus = _newPoints.ToDictionary(pt => pt, pt => pt.Enable);
                 var changeToDisablePoints = newPtEnableStatus.Where(pt => pt.Value == false && oriPtEnableStatus.First(_pt => _pt.Key.TagNumber == pt.Key.TagNumber).Value == true)
@@ -87,6 +94,16 @@ namespace VMSystem
             {
                 _DisablePtChangeDectectProcSemaphore.Release();
             }
+        }
+
+        private static List<MapPoint> CloneMapPoints(Map map)
+        {
+
+            if (map == null || map.Points == null)
+                return new List<MapPoint>();
+
+            var cloneMap = map.Clone();
+            return cloneMap.Points.Values.ToList();
         }
 
         internal static List<MapPoint> GetParkableStations()
