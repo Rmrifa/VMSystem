@@ -21,6 +21,9 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
             var highPriorityVehicle = deadlockedVehicles.FilterOutAGVFromCollection(lowProrityVehicle).First();
 
 
+            if (lowProrityVehicle.NavigationState.AvoidActionState.AvoidFailFlag)
+                return null;
+
             return new PrioritySolverResult(this)
             {
                 lowPriorityVehicle = lowProrityVehicle,
