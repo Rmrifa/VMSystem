@@ -6,6 +6,7 @@ namespace VMSystem.Dispatch.Equipment
     {
         public string EqName { get; set; } = "";
         public int Tag { get; set; } = 0;
+        public int SecondaryTag { get; set; } = 0;
 
         public int Height { get; set; } = 0;
 

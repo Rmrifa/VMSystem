@@ -68,6 +68,11 @@ namespace VMSystem.BackgroundServices
                 {
                     string eqName = keypair.Key;
                     int tag = int.Parse(keypair.Value["TagID"].ToString());
+                    int secondaryTag = -1;
+
+                    if (keypair.Value.TryGetValue("SecondaryTagID", out object? secondaryTagObj) && secondaryTagObj != null)
+                        secondaryTag = int.Parse(secondaryTagObj.ToString());
+
                     int Accept_AGV_Type = int.Parse(keypair.Value["Accept_AGV_Type"].ToString());
                     List<int> AcceptTransferTag = JsonConvert.DeserializeObject<List<int>>(keypair.Value["AcceptTransferTag"] + "");
                     AcceptTransferTag = AcceptTransferTag == null ? new List<int>() : AcceptTransferTag;
@@ -75,6 +80,7 @@ namespace VMSystem.BackgroundServices
                     {
                         EqName = eqName,
                         Tag = tag,
+                        SecondaryTag = secondaryTag,
                         Height = int.Parse(keypair.Value["Height"].ToString()),
                         Accept_AGV_Type = GetAcceptAGVType(Accept_AGV_Type),
                         AllowTransferToTags = AcceptTransferTag,

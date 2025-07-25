@@ -10,7 +10,7 @@ namespace VMSystem.Dispatch.Equipment
 
         internal static clsEnums.AGV_TYPE GetEQAcceptAGVType(int tagNumber, int slotHeight = 0)
         {
-            clsEqInformation eqInfo = EquipmentInfo.Values.FirstOrDefault(eq => eq.Tag == tagNumber && eq.Height == slotHeight);
+            clsEqInformation eqInfo = EquipmentInfo.Values.FirstOrDefault(eq => (eq.Tag == tagNumber || eq.SecondaryTag == tagNumber) && eq.Height == slotHeight);
             if (eqInfo != null)
             {
                 return eqInfo.Accept_AGV_Type;
@@ -27,7 +27,7 @@ namespace VMSystem.Dispatch.Equipment
 
         internal static List<int> GetTransferTags(int stationTag)
         {
-            clsEqInformation eqInfo = EquipmentInfo.Values.FirstOrDefault(eq => eq.Tag == stationTag);
+            clsEqInformation eqInfo = EquipmentInfo.Values.FirstOrDefault(eq => eq.Tag == stationTag || eq.SecondaryTag == stationTag);
             if (eqInfo == null)
             {
                 return new();
