@@ -32,7 +32,6 @@ namespace VMSystem.Dispatch
 
         public EQStationDedicatedConfiguration eqStationDedicatedConfig { get; private set; }
 
-        public string Test { get; private set; }
 
         Logger logger = LogManager.GetLogger("OptimizeAGVDispatcher");
 
@@ -67,7 +66,6 @@ namespace VMSystem.Dispatch
             {
                 try
                 {
-                    Test = DateTime.Now.ToString();
                     await Task.Delay(500);
 
                     List<clsTaskDto> _taskList_waiting_and_no_DesignatedAGV = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(f => f.DesignatedAGVName == "").OrderBy(t => t.Priority).OrderBy(t => t.RecieveTime).ToList();
