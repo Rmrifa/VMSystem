@@ -81,14 +81,16 @@ namespace VMSystem.VMS
             DeepCharger.OnDeepChargeRequestRaised += DeepCharger_OnDeepChargeRequestRaised;
 
             var agvList = AGVSDbContext.AgvStates.ToList();
-            var forkAgvList = agvList.Where(agv => agv.Model == AGV_TYPE.FORK);
+            var forkAgvList = agvList.Where(agv => agv.Model == AGV_TYPE.FORK || agv.Model == AGV_TYPE.FORK_XL);
             var submarineAgvList = agvList.Where(agv => agv.Model == AGV_TYPE.SUBMERGED_SHIELD);
             var inspectionAgvList = agvList.Where(agv => agv.Model == AGV_TYPE.INSPECTION_AGV);
             var yunTechForkAgvList = agvList.Where(agv => agv.Model == AGV_TYPE.YUNTECH_FORK_AGV);
 
 
             await MaintainSettingInitialize();
-            VMSList.Add(VMS_GROUP.GPM_FORK, new GPMForkAgvVMS(forkAgvList.Select(agv => new clsAGV(agv.AGV_Name, CreateOptions(agv), AGVSDbContext)).ToList()));
+            VMSList.Add(VMS_GROUP.GPM_FORK, new GPMForkAgvVMS(forkAgvList.Select(agv => agv.Model == AGV_TYPE.FORK ? new clsAGV(agv.AGV_Name, CreateOptions(agv), AGVSDbContext)
+                                                                                                                : new clsXLForkAGV(agv.AGV_Name, CreateOptions(agv), AGVSDbContext)).ToList()));
+
             VMSList.Add(VMS_GROUP.GPM_SUBMARINE_SHIELD, new GPMSubmarine_ShieldVMS(submarineAgvList.Select(agv => new clsGPMSubmarine_Shield(agv.AGV_Name, CreateOptions(agv), AGVSDbContext)).ToList()));
             VMSList.Add(VMS_GROUP.GPM_INSPECTION_AGV, new GPMInspectionAGVVMS(inspectionAgvList.Select(agv => new clsGPMInspectionAGV(agv.AGV_Name, CreateOptions(agv), AGVSDbContext)).ToList()));
             VMSList.Add(VMS_GROUP.YUNTECH_FORK, new YunTechAgvVMS(yunTechForkAgvList.Select(agv => new clsYunTechAGV(agv.AGV_Name, CreateOptions(agv), AGVSDbContext)).ToList()));
