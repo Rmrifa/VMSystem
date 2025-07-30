@@ -71,6 +71,33 @@ namespace VMSystem.VMS
             }
         }
 
+        /// <summary>
+        /// 是否有混合叉車模式
+        /// </summary>
+        public static bool hasMixedForkLength
+        {
+            get
+            {
+                var allModels = AllAGV.Select(a => a.model).Distinct();
+
+                return allModels.Contains(AGV_TYPE.FORK) && allModels.Contains(AGV_TYPE.FORK_XL);
+            }
+        }
+
+
+        /// <summary>
+        /// 是否有混合潛盾與叉車模式
+        /// </summary>
+        public static bool hasMixedSubmarineAndForkAgv
+        {
+            get
+            {
+                var allModels = AllAGV.Select(a => a.model).Distinct();
+
+                return (allModels.Contains(AGV_TYPE.FORK) || allModels.Contains(AGV_TYPE.FORK_XL)) && allModels.Contains(AGV_TYPE.SUBMERGED_SHIELD);
+            }
+        }
+
         internal static event EventHandler<string> OnTaskCancelRequesting;
         internal static async Task Initialize()
         {

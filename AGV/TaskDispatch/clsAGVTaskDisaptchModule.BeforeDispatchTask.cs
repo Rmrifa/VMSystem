@@ -69,6 +69,9 @@ namespace VMSystem.AGV
                 if (action == ACTION_TYPE.Charge || action == ACTION_TYPE.DeepCharge)
                 {
                     workstations = await StaMap.GetChargeableStations(this.agv);
+
+                    workstations = workstations.Where(pt => !pt.workStationSecondaryPtInfo.IsSecondaryPointOfWorkStation).ToList();
+
                     var response = await AGVSSerivces.TRAFFICS.GetUseableChargeStationTags(this.agv.Name);
                     Console.WriteLine(stopwatch.Elapsed.TotalMilliseconds);
                     stopwatch.Restart();
@@ -79,15 +82,19 @@ namespace VMSystem.AGV
 
 
                 var othersAGV = VMSManager.AllAGV.FilterOutAGVFromCollection(this.agv);
-                var othersAGVLocTags = othersAGV.Select(agv => agv.states.Last_Visited_Node);
 
                 List<clsTaskDto> charge_task_assign_to_others_agv = othersAGV.SelectMany(agv => agv.taskDispatchModule.taskList)
                                                                              .Where(tk => (tk.Action == ACTION_TYPE.Charge || tk.Action == ACTION_TYPE.DeepCharge) && (tk.State == TASK_RUN_STATUS.NAVIGATING || tk.State == TASK_RUN_STATUS.WAIT)).ToList();
 
                 var charge_station_tag_assign_to_others_agv = charge_task_assign_to_others_agv.Select(tk => tk.To_Station_Tag).ToList();
+
+                charge_station_tag_assign_to_others_agv.AddRange(charge_task_assign_to_others_agv.Select(tk => _getAnotherSameWorkStationTag(tk.To_Station_Tag)).ToList()); //考慮充電站雙TAG
+
                 var charge_stations_tag_occupied = othersAGV.Where(agv => agv.currentMapPoint.IsCharge)
                                                             .Where(agv => !agv.IsExecutingOrder(out _))//移除那些準備去接任務的充電站Tag
                                                             .Select(agv => agv.currentMapPoint.TagNumber).ToList();
+
+                charge_stations_tag_occupied.AddRange(charge_stations_tag_occupied.Select(tag => _getAnotherSameWorkStationTag(tag)).Where(tag => tag > 0).ToList()); //考慮充電站雙TAG
 
                 var all_using_charge_station_tags = new List<int>();
                 all_using_charge_station_tags = all_using_charge_station_tags.Union(charge_station_tag_assign_to_others_agv).ToList();
@@ -178,6 +185,15 @@ namespace VMSystem.AGV
                 {
                     logger.Error(ex.Message, ex);
                     return (false, null, ALARMS.NO_AVAILABLE_CHARGE_PILE);
+                }
+
+
+                int _getAnotherSameWorkStationTag(int _tag)
+                {
+                    var anotherWorkStation = StaMap.Map.GetOtherPointInSameWorkStation(_tag);
+                    if (anotherWorkStation == null)
+                        return -1;
+                    return anotherWorkStation.TagNumber;
                 }
             }
             catch (Exception ex)

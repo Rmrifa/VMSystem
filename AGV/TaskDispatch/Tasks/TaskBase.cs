@@ -495,7 +495,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         public virtual async Task CancelTaskWithoutSendCycleStopToAGV(string cancelReason, string hostAction = "")
         {
-            await CancelTask(cancelReason,hostAction, false);
+            await CancelTask(cancelReason, hostAction, false);
         }
 
         Debouncer _SendCancleRequestToAGVDebouncer = new Debouncer();
@@ -976,6 +976,37 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     NotifyServiceHelper.ERROR(log);
             });
         }
+
+
+        protected bool IsDestineHasTwoTagSetup(int tagNumber, out List<MapPoint> points)
+        {
+            points = new();
+            try
+            {
+
+
+                HashSet<ACTION_TYPE> _ignoreActions = new HashSet<ACTION_TYPE>{  ACTION_TYPE.None, ACTION_TYPE.Discharge, ACTION_TYPE.Unpark, ACTION_TYPE.Measure };
+
+                if (_ignoreActions.Contains(ActionType))
+                    return false;
+
+                MapPoint originalDestineMapPoint = StaMap.GetPointByTagNumber(tagNumber);
+                MapPoint anotherTagMapPoint = StaMap.Map.GetOtherPointInSameWorkStation(tagNumber);
+
+                if (anotherTagMapPoint == null)
+                    return false;
+                points = new List<MapPoint> { originalDestineMapPoint, anotherTagMapPoint };
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogErrorAsync(ex.Message, ex, true);
+                return false;
+            }
+
+        }
+
     }
 
     public class clsLeaveFromWorkStationConfirmEventArg : EventArgs

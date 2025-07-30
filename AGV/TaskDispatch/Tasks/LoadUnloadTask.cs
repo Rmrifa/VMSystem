@@ -14,6 +14,7 @@ using VMSystem.Extensions;
 using VMSystem.TrafficControl;
 using VMSystem.TrafficControl.ConflicDetection;
 using VMSystem.VMS;
+using AGVSystemCommonNet6;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -31,6 +32,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         private MapPoint EntryPoint = new();
         private MapPoint EQPoint = new();
+        private MapPoint AGVNeedToReachEQPoint = new();
         private ManualResetEvent WaitAGVReachWorkStationMRE = new ManualResetEvent(false);
         private string cargoIDMounted = "";
         public static event EventHandler<ReleaseEntryPtRequest> OnReleaseEntryPointRequesting;
@@ -53,11 +55,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         protected abstract void UpdateActionDisplay();
         public override void CreateTaskToAGV()
         {
-
             base.CreateTaskToAGV();
 
-            EQPoint = StaMap.GetPointByTagNumber(GetDestineWorkStationTagByOrderInfo(OrderData));
+            EQPoint = AGVNeedToReachEQPoint= StaMap.GetPointByTagNumber(GetDestineWorkStationTagByOrderInfo(OrderData));
             EntryPoint = GetEntryPointsOfWorkStation(EQPoint, Agv.currentMapPoint);
+
+            if ((VMSManager.hasMixedSubmarineAndForkAgv || VMSManager.hasMixedForkLength) && IsDestineHasTwoTagSetup(EQPoint.TagNumber, out List<MapPoint> workStationTagMapPoints))
+            {
+                var sortedByDistance = workStationTagMapPoints.OrderByDescending(pt => pt.CalculateDistance(EntryPoint)).ToArray(); //使用與進入點的距離排序(降序)=> 距離進入點較遠的點-> 短版 | 距離進入點較近的點-> 長版
+                bool isShorterAGV = Agv.model == clsEnums.AGV_TYPE.SUBMERGED_SHIELD || Agv.model == clsEnums.AGV_TYPE.FORK;
+                AGVNeedToReachEQPoint = sortedByDistance[isShorterAGV ? 0 : 1];
+            }
 
             cargoIDMounted = Agv.states.CSTID.Any() ? Agv.states.CSTID[0] : "";
 
@@ -65,13 +73,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 cargoIDMounted = OrderData.Carrier_ID;
 
             this.TaskDonwloadToAGV.Height = GetSlotHeight();
-            this.TaskDonwloadToAGV.Destination = EQPoint.TagNumber;
+            this.TaskDonwloadToAGV.Destination = AGVNeedToReachEQPoint.TagNumber;
             this.TaskDonwloadToAGV.Homing_Trajectory = new clsMapPoint[2]
             {
                 MapPointToTaskPoint(EntryPoint,index:0),
-                MapPointToTaskPoint(EQPoint,index:1)
+                MapPointToTaskPoint(AGVNeedToReachEQPoint,index:1)
             };
-            MoveTaskEvent = new clsMoveTaskEvent(Agv, new List<int> { EntryPoint.TagNumber, EQPoint.TagNumber }, null, false);
+            MoveTaskEvent = new clsMoveTaskEvent(Agv, new List<int> { EntryPoint.TagNumber, AGVNeedToReachEQPoint.TagNumber }, null, false);
         }
 
         public override async Task SendTaskToAGV()
@@ -89,7 +97,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             try
             {
-                EnterWorkStationDetection enterWorkStationDetection = new(EQPoint, Agv.states.Coordination.Theta, Agv);
+                EnterWorkStationDetection enterWorkStationDetection = new(AGVNeedToReachEQPoint, Agv.states.Coordination.Theta, Agv);
 
                 clsConflicDetectResultWrapper detectResult = enterWorkStationDetection.Detect();
 
@@ -234,7 +242,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             waitReachPortCancelTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             await Task.Delay(10).ContinueWith(async t =>
             {
-                while (Agv.currentMapPoint.TagNumber != EQPoint.TagNumber)
+                while (Agv.currentMapPoint.TagNumber != AGVNeedToReachEQPoint.TagNumber)
                 {
                     await Task.Delay(1000);
                     if (waitReachPortCancelTokenSource.IsCancellationRequested)
@@ -247,7 +255,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
                 WaitAGVReachWorkStationMRE.Set();
                 string currentNavPath = string.Join("->", Agv.NavigationState.NextNavigtionPoints.GetTagCollection());
-                string _log = $"AGV {Agv.Name} [{ActionType}] 到達工作站- {EQPoint.Graph.Display}({currentNavPath})";
+                string _log = $"AGV {Agv.Name} [{ActionType}] 到達工作站- {AGVNeedToReachEQPoint.Graph.Display}({currentNavPath})";
                 LogInfoAsync(_log, false);
 
                 //確認設備站點是否有設定要 lock 進入點
@@ -572,7 +580,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             bool _isOrderCanceling = orderHandler.TaskCancelledFlag;
 
-            UpdateMoveStateMessage($"{EQPoint.Graph.Display} [{actionString}] 中...\r\n{sourceDestineString}{(_isOrderCanceling ? "\r\nOrder Canceled..." : "")}");
+            UpdateMoveStateMessage($"{AGVNeedToReachEQPoint.Graph.Display} [{actionString}] 中...\r\n{sourceDestineString}{(_isOrderCanceling ? "\r\nOrder Canceled..." : "")}");
 
         }
         public override void UpdateMoveStateMessage(string msg)
