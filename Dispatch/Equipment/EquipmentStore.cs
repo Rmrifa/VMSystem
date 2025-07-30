@@ -8,21 +8,21 @@ namespace VMSystem.Dispatch.Equipment
     {
         public static Dictionary<string, clsEqInformation> EquipmentInfo = new Dictionary<string, clsEqInformation>();
 
-        internal static clsEnums.AGV_TYPE GetEQAcceptAGVType(int tagNumber, int slotHeight = 0)
+        internal static List<clsEnums.AGV_TYPE> GetEQAcceptAGVType(int tagNumber, int slotHeight = 0)
         {
             clsEqInformation eqInfo = EquipmentInfo.Values.FirstOrDefault(eq => (eq.Tag == tagNumber || eq.SecondaryTag == tagNumber) && eq.Height == slotHeight);
             if (eqInfo != null)
             {
-                return eqInfo.Accept_AGV_Type;
+                return new List<clsEnums.AGV_TYPE> { eqInfo.Accept_AGV_Type };
             }
 
             STATION_TYPE stationTpye = StaMap.GetPointByTagNumber(tagNumber).StationType;
 
             if (slotHeight > 0 || stationTpye == STATION_TYPE.Buffer || stationTpye == STATION_TYPE.Charge_Buffer)
             {
-                return clsEnums.AGV_TYPE.FORK;
+                return new List<clsEnums.AGV_TYPE> { clsEnums.AGV_TYPE.FORK, clsEnums.AGV_TYPE.FORK_XL };
             }
-            return clsEnums.AGV_TYPE.Null;
+            return new();
         }
 
         internal static List<int> GetTransferTags(int stationTag)

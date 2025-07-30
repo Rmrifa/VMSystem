@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using AGVSystemCommonNet6;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using VMSystem.Dispatch;
 using VMSystem.Dispatch.Configurations;
+using VMSystem.Dispatch.VehicleAssignmentRules;
 
 namespace VMSystem.Controllers
 {
@@ -24,6 +26,20 @@ namespace VMSystem.Controllers
         public async Task SeEQStationDedicatedSetting([FromBody] List<EQStationDedicatedSetting> EQStationDedicatedSettings)
         {
             _optimizeAGVDispatcher.SeEQStationDedicatedSetting(EQStationDedicatedSettings);
+        }
+
+        [HttpGet("VehicleAssignmentRules")]
+        public async Task<List<VehicleAssignmentRuleBase>> GetCurrentVehicleAssignmentRules()
+        {
+            _optimizeAGVDispatcher.RestoreRulesSettingFromJsonFile();
+            return _optimizeAGVDispatcher.vehicleAssignmentRules;
+        }
+
+        [HttpPost("SaveVehicleAssignmentRules")]
+        public async Task<List<VehicleAssignmentRuleBase>> SaveVehicleAssignmentRules([FromBody] List<Dictionary<string, object>> rules)
+        {
+            _optimizeAGVDispatcher.UpdateVehicleAssignmentRules(rules);
+            return _optimizeAGVDispatcher.vehicleAssignmentRules;
         }
     }
 }

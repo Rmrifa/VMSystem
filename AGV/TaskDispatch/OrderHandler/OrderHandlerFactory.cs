@@ -332,22 +332,22 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 var validStations = entryPoints.SelectMany(pt => pt.Target.Keys.Select(index => StaMap.GetPointByIndex(index)));
                 validStations = validStations.GroupBy(x => x.TagNumber).Select(x => x.First());
                 //從進入點找到EQ內有哪些Tag跟接受車型
-                Dictionary<int, AGV_TYPE> AcceptAGVInfoOfEQTags = validStations.ToDictionary(station => station.TagNumber, station => EquipmentStore.GetEQAcceptAGVType(station.TagNumber));
-                AcceptAGVInfoOfEQTags.Where(x => x.Value != AGV_TYPE.Null).Select(x => x);
-                AcceptAGVInfoOfEQTags = AcceptAGVInfoOfEQTags.Where(x => x.Value != AGV_TYPE.Null).Select(x => x).ToDictionary(x => x.Key, x => x.Value);
+                Dictionary<int, List<AGV_TYPE>> AcceptAGVInfoOfEQTags = validStations.ToDictionary(station => station.TagNumber, station => EquipmentStore.GetEQAcceptAGVType(station.TagNumber));
+                AcceptAGVInfoOfEQTags.Where(x => !x.Value.Contains(AGV_TYPE.Null)).Select(x => x);
+                AcceptAGVInfoOfEQTags = AcceptAGVInfoOfEQTags.Where(x => !x.Value.Contains(AGV_TYPE.Null)).Select(x => x).ToDictionary(x => x.Key, x => x.Value);
                 if (AcceptAGVInfoOfEQTags.Count <= 0)
                     continue;
                 int _transferToTag = -1;
                 IAGV toSourceAGV = VMSManager.GetAGVByName(orderData.DesignatedAGVName);
                 AGV_TYPE toSourceModel = toSourceAGV.model;
-                _transferToTag = AcceptAGVInfoOfEQTags.FirstOrDefault(kp => kp.Value == AGV_TYPE.Any || kp.Value == toSourceModel).Key;
+                _transferToTag = AcceptAGVInfoOfEQTags.FirstOrDefault(kp => kp.Value.Contains(AGV_TYPE.Any) || kp.Value.Contains(toSourceModel)).Key;
                 if (AcceptAGVInfoOfEQTags.Count == 1)    // 如果平對平只有一張tag
                 {
                     list_TransferFromTag.Add(_transferToTag);
                 }
                 else
                 {
-                    var toSourceModelTag = AcceptAGVInfoOfEQTags.Where(x => x.Value == toSourceModel).Select(x => x.Key).ToList();
+                    var toSourceModelTag = AcceptAGVInfoOfEQTags.Where(x => x.Value.Contains(toSourceModel)).Select(x => x.Key).ToList();
                     // 移除跟來源車型一樣的Tag剩下的AcceptAGVInfoOfEQTags為跟來源車型不一樣或是Any
                     foreach (var item in toSourceModelTag)
                     {
@@ -361,7 +361,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     {
                         IAGV toDestineAGV = VMSManager.GetAGVByName(orderData.TransferToDestineAGVName);
                         AGV_TYPE toDestineModel = toDestineAGV.model;
-                        list_TransferFromTag.AddRange(AcceptAGVInfoOfEQTags.Where(x => x.Value == toDestineModel).Select(x => x.Key).ToList());
+                        list_TransferFromTag.AddRange(AcceptAGVInfoOfEQTags.Where(x => x.Value.Contains(toDestineModel)).Select(x => x.Key).ToList());
                     }
                 }
                 dict.TryAdd(_transferToTag, list_TransferFromTag);

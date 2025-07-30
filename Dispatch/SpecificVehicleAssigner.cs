@@ -54,11 +54,11 @@ namespace VMSystem.Dispatch
                 return false;
             //filter out vehilces by station accept model. 
 
-            clsEnums.AGV_TYPE fromStationAcceptVehicleModel = Equipment.EquipmentStore.GetEQAcceptAGVType(_fromStationTag, taskDto.GetFromSlotInt());
+            List<clsEnums.AGV_TYPE> fromStationAcceptVehicleModels = Equipment.EquipmentStore.GetEQAcceptAGVType(_fromStationTag, taskDto.GetFromSlotInt());
 
-            if (fromStationAcceptVehicleModel != clsEnums.AGV_TYPE.Any)
+            if (!fromStationAcceptVehicleModels.Contains(clsEnums.AGV_TYPE.Any))
             {
-                VehiclesAtSpeficStations = VehiclesAtSpeficStations.Where(vehicle => vehicle.model == fromStationAcceptVehicleModel).ToList();
+                VehiclesAtSpeficStations = VehiclesAtSpeficStations.Where(vehicle => fromStationAcceptVehicleModels.Contains(vehicle.model)).ToList();
             }
 
             //sort by distance to source station

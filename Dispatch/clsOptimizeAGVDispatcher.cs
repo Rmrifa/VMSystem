@@ -8,12 +8,15 @@ using AGVSystemCommonNet6.Microservices.MCS;
 using Microsoft.EntityFrameworkCore;
 using NLog;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
 using System.Text.Json;
+using System.Xml;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.Dispatch.Configurations;
 using VMSystem.Dispatch.Equipment;
+using VMSystem.Dispatch.VehicleAssignmentRules;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl;
 using VMSystem.VMS;
@@ -30,6 +33,8 @@ namespace VMSystem.Dispatch
         public string ConfigsFileFolder => Path.Combine(_baseConfigsFilesFolder, "DispatchConfigs");
         public string OptimizeVehicleConfigsFile => Path.Combine(ConfigsFileFolder, "OptimizeVehicleConfigs.json");
 
+        string vehicleAssignmentRulesJsonFileFullName => Path.Combine(ConfigsFileFolder, "VehicleAssignmentRules.json");
+
         public EQStationDedicatedConfiguration eqStationDedicatedConfig { get; private set; }
 
 
@@ -38,6 +43,16 @@ namespace VMSystem.Dispatch
         SpecificVehicleAssigner specificVehicleAssinger;
 
         private List<clsTaskDto> orderForGetOptimizedVehicle = new List<clsTaskDto>();
+
+        public List<VehicleAssignmentRuleBase> vehicleAssignmentRules { get; set; } = new List<VehicleAssignmentRuleBase>() {
+            new BlockAssignmentOfAGVIdleButHasCargo(),
+            new BlockAssignmentOfAGVLeavingChargeStation(),
+            new BlockAssignmentOfDeepChargingVehicleRule(),
+            new BlockAssignmentOfFarFromDestinationRule(),
+            new BlockAssignmentOfGoSourceGetCargoVehicles(),
+            new BlockAssignmentOfVehicleAssignedInWaitingExecuteOrderQueue(),
+            new ForkXLRequireDualTagsForAssignmentRule(),
+        };
 
         public clsOptimizeAGVDispatcher()
         {
@@ -51,9 +66,34 @@ namespace VMSystem.Dispatch
         public async Task StartAsync(CancellationToken cancellationToken)
         {
             Directory.CreateDirectory(ConfigsFileFolder);
+
+            vehicleAssignmentRules = RestoreRulesSettingFromJsonFile();
             eqStationDedicatedConfig = new EQStationDedicatedConfiguration(OptimizeVehicleConfigsFile);
             specificVehicleAssinger = new SpecificVehicleAssigner(eqStationDedicatedConfig);
             TaskAssignWorker();
+        }
+
+        internal List<VehicleAssignmentRuleBase> RestoreRulesSettingFromJsonFile()
+        {
+
+            if (!File.Exists(vehicleAssignmentRulesJsonFileFullName))
+            {
+                File.WriteAllText(vehicleAssignmentRulesJsonFileFullName, JsonSerializer.Serialize(vehicleAssignmentRules, new JsonSerializerOptions { WriteIndented = true }));
+                return vehicleAssignmentRules;
+            }
+            try
+            {
+                string jsonContent = File.ReadAllText(vehicleAssignmentRulesJsonFileFullName);
+                var rules = JsonSerializer.Deserialize<List<Dictionary<string, object>>>(jsonContent);
+                UpdateVehicleAssignmentRules(rules);
+                return vehicleAssignmentRules;
+
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex, "Failed to restore vehicle assignment rules from JSON file.");
+            }
+            return vehicleAssignmentRules;
         }
 
         public Task StopAsync(CancellationToken cancellationToken)
@@ -74,39 +114,20 @@ namespace VMSystem.Dispatch
 
                     if (_taskList_waiting_and_no_DesignatedAGV.Count > 0)
                     {
-                        List<string> CannotAssignOrderAGVNames = new List<string>();
-                        List<string> _taskList_for_waiting_agv_in_WaitExecuteTasks = DatabaseCaches.TaskCaches.WaitExecuteTasks.Select(task => task.DesignatedAGVName).Distinct().ToList();
-                        CannotAssignOrderAGVNames.AddRange(_taskList_for_waiting_agv_in_WaitExecuteTasks);
-
-                        //若當下是搬運動作且是還不是前往目的地放貨的 不可接任務
-                        CannotAssignOrderAGVNames.AddRange(VMSManager.AllAGV.Where(agv => agv.taskDispatchModule.OrderExecuteState == AGV_ORDERABLE_STATUS.EXECUTING)
-                                                 .Where(agv => agv.IsTravalingToSourceWhenExecutingTransferOrder() || agv.IsWorkingAtSourceEQWhenExecutingTransferOrder()) //to source . working
-                                                 .Select(agv => agv.Name));
-
-                        //若當下是退出充電站任務 不接任務
-                        CannotAssignOrderAGVNames.AddRange(VMSManager.AllAGV.Where(agv => agv.taskDispatchModule.OrderExecuteState == AGV_ORDERABLE_STATUS.EXECUTING)
-                                                 .Where(agv => agv.IsLeavingFromChargeStationWhenExecutingTransferOrder()) //to source . working
-                                                 .Select(agv => agv.Name));
-
-                        //若當下是前往終點但距離終點還有一段路 不接任務
-                        CannotAssignOrderAGVNames.AddRange(VMSManager.AllAGV.Where(agv => agv.taskDispatchModule.OrderExecuteState == AGV_ORDERABLE_STATUS.EXECUTING)
-                                                 .Where(agv => agv.IsTravalingToDestineWhenExecutingTransferOrder() && agv.GetDistanceToDestine() > 3.0) //to source 
-                                                 .Select(agv => agv.Name));
-                        //深度充電中不接任務
-                        CannotAssignOrderAGVNames.AddRange(VMSManager.AllAGV.Where(agv => agv.batteryStatus == IAGV.BATTERY_STATUS.DEEPCHARGING)
-                                                                            .Select(agv => agv.Name));
-
-                        List<string> List_idlecarryAGV = VMSManager.AllAGV.Where(agv => agv.states.AGV_Status == MAIN_STATUS.IDLE && (agv.states.Cargo_Status == 1 || agv.states.CSTID.Any(id => id != string.Empty))).Select(agv => agv.Name).ToList();
-                        CannotAssignOrderAGVNames.AddRange(List_idlecarryAGV);
-
 
                         //將任務依照優先度排序            
                         List<clsTaskDto> taskOrderedByPriority = _taskList_waiting_and_no_DesignatedAGV.OrderBy(t => t.RecieveTime.Ticks).OrderByDescending(task => task.Priority).ToList();
                         for (int i = 0; i < taskOrderedByPriority.Count(); i++)
                         {
+                            List<string> CannotAssignOrderAGVNames = new List<string>();
+
                             var _taskDto = taskOrderedByPriority[i];
                             if (_taskDto.DesignatedAGVName != "")
                                 continue;
+
+                            TryGetNotAssignToVehiclesByRules(_taskDto, out List<string> noAssignToCandidateAGVNameList);
+
+                            CannotAssignOrderAGVNames.AddRange(noAssignToCandidateAGVNameList);
 
                             if (_taskDto.TaskName.ToUpper().Contains("HR_CARRY"))
                             {
@@ -142,6 +163,15 @@ namespace VMSystem.Dispatch
             }
 
         }
+
+        private void TryGetNotAssignToVehiclesByRules(clsTaskDto taskDto, out List<string> noAssignToCandidateAGVNameList)
+        {
+            noAssignToCandidateAGVNameList = new List<string>();
+
+            noAssignToCandidateAGVNameList = vehicleAssignmentRules.SelectMany(rule => rule.GetNotAssignedVehicles(taskDto).Select(agv => agv.Name))
+                                                                   .ToList();
+        }
+
         /// <summary>
         /// 尋找最佳的AGV
         /// 策略: 如果是取放貨、 找離目的地最近的車
@@ -154,13 +184,13 @@ namespace VMSystem.Dispatch
             MapPoint goalStation = null;
             MapPoint FromStation = null;
             MapPoint ToStation = null;
-            AGV_TYPE EQAcceptEQType = AGV_TYPE.Any;
+            List<AGV_TYPE> EQAcceptEQTypes = new List<AGV_TYPE>() { AGV_TYPE.Any };
             int goalSlotHeight = 0;
             if (taskDto.Action == ACTION_TYPE.Unload)
             {
                 goalSlotHeight = int.Parse(taskDto.To_Slot);
                 StaMap.TryGetPointByTagNumber(int.Parse(taskDto.To_Station), out goalStation);
-                EQAcceptEQType = Tools.GetStationAcceptAGVType(goalStation, goalSlotHeight);
+                EQAcceptEQTypes = Tools.GetStationAcceptAGVType(goalStation, goalSlotHeight);
             }
             else if (taskDto.Action == ACTION_TYPE.Carry)
             {
@@ -179,12 +209,11 @@ namespace VMSystem.Dispatch
                 StaMap.TryGetPointByTagNumber(int.Parse(taskDto.To_Station), out ToStation);
 
 
-                AGV_TYPE fromstation_agvtype = Tools.GetStationAcceptAGVType(FromStation, fromSlotHeight);
-                AGV_TYPE tostation_agvtype = Tools.GetStationAcceptAGVType(ToStation, toSlotHeight);
+                List<AGV_TYPE> fromstation_agvtype = Tools.GetStationAcceptAGVType(FromStation, fromSlotHeight);
                 goalStation = FromStation;
 
 
-                EQAcceptEQType = fromstation_agvtype;
+                EQAcceptEQTypes = fromstation_agvtype;
             }
 
 
@@ -198,7 +227,7 @@ namespace VMSystem.Dispatch
             {
                 List<object> temp = new List<object>();
 
-                IEnumerable<IAGV> agvCandicators = VMSManager.AllAGV.Where(agv => (EQAcceptEQType == AGV_TYPE.Any || agv.model == EQAcceptEQType) && agv.online_state == ONLINE_STATE.ONLINE && !agv.IsSolvingTrafficInterLock);
+                IEnumerable<IAGV> agvCandicators = VMSManager.AllAGV.Where(agv => (EQAcceptEQTypes.Contains(AGV_TYPE.Any) || EQAcceptEQTypes.Contains(agv.model)) && agv.online_state == ONLINE_STATE.ONLINE && !agv.IsSolvingTrafficInterLock);
 
                 ConcurrentDictionary<IAGV, double> agvDistance = new ConcurrentDictionary<IAGV, double>();
 
@@ -253,6 +282,29 @@ namespace VMSystem.Dispatch
         {
             eqStationDedicatedConfig.EQStationDedicatedSettings = eQStationDedicatedSettings;
             eqStationDedicatedConfig.Save();
+        }
+
+        internal void UpdateVehicleAssignmentRules(List<Dictionary<string, object>> rules)
+        {
+
+            foreach (var item in rules)
+            {
+                if (!item.TryGetValue("Enabled", out object _enableBool))
+                    continue;
+
+                if (!item.TryGetValue("Name", out object _ruleNameStr))
+                    continue;
+
+                bool ruleEnabled = bool.Parse(_enableBool.ToString());
+                string ruleName = _ruleNameStr.ToString();
+
+                var rule = vehicleAssignmentRules.FirstOrDefault(rule => rule.Name == ruleName);
+                if (rule == null)
+                    continue;
+
+                rule.Enabled = ruleEnabled;
+            }
+            File.WriteAllText(vehicleAssignmentRulesJsonFileFullName, JsonSerializer.Serialize(vehicleAssignmentRules, new JsonSerializerOptions { WriteIndented = true }));
         }
     }
 }

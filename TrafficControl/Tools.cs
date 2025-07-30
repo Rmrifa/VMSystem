@@ -537,8 +537,8 @@ namespace VMSystem.TrafficControl
         public static double ElevateDistanceToGoalStation(MapPoint _workStationPoint, int slotHeight, IAGV agv)
         {
             var entryPoints = _workStationPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index));
-            AGV_TYPE acceptTypeOfEq = EquipmentStore.GetEQAcceptAGVType(_workStationPoint.TagNumber, slotHeight);
-            if (acceptTypeOfEq == AGV_TYPE.Null || (acceptTypeOfEq != AGV_TYPE.Any && acceptTypeOfEq != agv.model))
+            List<AGV_TYPE> acceptTypeOfEq = EquipmentStore.GetEQAcceptAGVType(_workStationPoint.TagNumber, slotHeight);
+            if (acceptTypeOfEq == null || (acceptTypeOfEq.Count == 0 && !acceptTypeOfEq.Contains(AGV_TYPE.Any) && !acceptTypeOfEq.Contains(agv.model)))
                 return double.MaxValue;
 
             PathFinder pathFinder = new PathFinder();
@@ -553,18 +553,18 @@ namespace VMSystem.TrafficControl
                 return result.total_travel_distance;
         }
 
-        public static AGV_TYPE GetStationAcceptAGVType(MapPoint _workStationPoint, int slotHeight)
+        public static List<AGV_TYPE> GetStationAcceptAGVType(MapPoint _workStationPoint, int slotHeight)
         {
             if (slotHeight > 0)
-                return AGV_TYPE.FORK;
+                return new List<AGV_TYPE> { AGV_TYPE.FORK, AGV_TYPE.FORK_XL };
 
             if (_workStationPoint.StationType == STATION_TYPE.EQ || _workStationPoint.StationType == STATION_TYPE.EQ_LD || _workStationPoint.StationType == STATION_TYPE.EQ_ULD ||
                 (_workStationPoint.StationType == STATION_TYPE.Buffer_EQ && slotHeight == 0))
                 return EquipmentStore.GetEQAcceptAGVType(_workStationPoint.TagNumber, slotHeight);
             else if (_workStationPoint.StationType == STATION_TYPE.Buffer || _workStationPoint.StationType == STATION_TYPE.Charge_Buffer)
-                return AGV_TYPE.FORK;
+                return new List<AGV_TYPE> { AGV_TYPE.FORK, AGV_TYPE.FORK_XL };
             else
-                return AGV_TYPE.Null;
+                return new();
         }
 
         #region Private Methods
