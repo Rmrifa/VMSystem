@@ -509,7 +509,11 @@ namespace VMSystem.AGV
             public IEnumerable<clsMapPoint> orderTrajectory = new List<clsMapPoint>();
             public int goal = 0;
             public bool isTrajectoryEndIsGoal => nextMoveTrajectory.Count() == 0 ? true : nextMoveTrajectory.Last().Point_ID == goal;
-            public FeedbackData Feedback = new FeedbackData();
+            public FeedbackData Feedback = new FeedbackData()
+            {
+                TaskName = "",
+                TaskSimplex = ""
+            };
             public bool isIDMissmatchSimulation = false;
             public bool isIDReadFailSimulation = false;
         }
