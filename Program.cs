@@ -5,6 +5,7 @@ using AGVSystemCommonNet6.Configuration.Charge;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.DATABASE.BackgroundServices;
 using AGVSystemCommonNet6.HttpTools.ApiMiddlewares;
+using AGVSystemCommonNet6.Microservices;
 using AGVSystemCommonNet6.PartsModels;
 using AGVSystemCommonNet6.Sys;
 using AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM;
@@ -90,7 +91,14 @@ try
     builder.Services.AddSingleton<clsOptimizeAGVDispatcher>(optimizedVehicleDispatcher);
     builder.Services.AddHostedService(sp => optimizedVehicleDispatcher);
     builder.Services.AddHostedService<AlarmManagerCenter.AlarmManagerStarupService>();
-
+    builder.Services.AddHealthStatusCheck(options =>
+    {
+        options.ServiceHosts = new Dictionary<string, string> {
+                { HealthCheckConfiguration.SECSPLATFORM_SERVICE_NAME , "http://127.0.0.1:7107/api/AliveCheck" },
+                { HealthCheckConfiguration.AUDIO_PLAYER_SERVICE_NAME , "http://127.0.0.1:5050" }
+            };
+        options.CheckIntervalSeconds = 5; // 可選，預設為5秒
+    });
     if (AGVSConfigulator.SysConfigs.LinkPartsAGVSystem)
     {
         builder.Services.AddDbContext<PartsAGVS_InfoContext>(options =>
