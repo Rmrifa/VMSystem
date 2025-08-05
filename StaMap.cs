@@ -54,12 +54,12 @@ namespace VMSystem
             {
                 try
                 {
-                    var _oriPoints = CloneMapPoints(Map);
-                    Map = _Map;
-                    Dict_AllPointDistance = GetAllPointDistance(Map, 1);
-                    PathFinder.defaultMap = Map;
+                    var _oriPoints = CloneMapPoints(_Map);
+                    Dict_AllPointDistance = GetAllPointDistance(_Map, 1);
+                    PathFinder.defaultMap = _Map;
                     DisablePointsChangedDetecter(_oriPoints);
                     RegionManager.Initialze();
+                    Map = _Map;
                     logger.Info($"圖資載入完成:{Map.Name} ,Version:{Map.Note}");
                 }
                 catch (Exception ex)
