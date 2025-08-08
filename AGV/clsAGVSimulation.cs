@@ -65,6 +65,7 @@ namespace VMSystem.AGV
             var loc = StaMap.GetPointByTagNumber(runningSTatus.Last_Visited_Node);
             runningSTatus.Coordination = new clsCoordination(loc.X, loc.Y, loc.Direction);
             runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.IDLE;
+            runningSTatus.AppVersion = agvStates.AppVersion;
             BatterSimulation();
             //ReportRunningStatusSimulation();
             AGVS = new clsAGVSConnection("127.0.0.1", 5036, "127.0.0.1", agvStates.Model)

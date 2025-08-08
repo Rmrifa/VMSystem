@@ -9,6 +9,7 @@ using AGVSystemCommonNet6.Microservices;
 using AGVSystemCommonNet6.PartsModels;
 using AGVSystemCommonNet6.Sys;
 using AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM;
+using AGVSystemCommonNet6.Versions;
 using KGSWebAGVSystemAPI.Models;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.WebSockets;
@@ -39,6 +40,7 @@ try
     builder.Logging.ClearProviders();
     builder.Logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Information);
     builder.Host.UseNLog();
+    builder.Services.AddMemoryCache();
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen();
@@ -99,6 +101,8 @@ try
             };
         options.CheckIntervalSeconds = 5; // 可選，預設為5秒
     });
+    builder.Services.AddVersionCheckService();
+
     if (AGVSConfigulator.SysConfigs.LinkPartsAGVSystem)
     {
         builder.Services.AddDbContext<PartsAGVS_InfoContext>(options =>
