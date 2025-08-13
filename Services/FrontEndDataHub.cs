@@ -76,7 +76,7 @@ namespace VMSystem.Services.FrontEndDataHubExtension
 
             try
             {
-                var outdatedVehicles = VMSManager.AllAGV.Where(vehicle => !versionCheckService.IsVersionAtLeast(PLATFORM_OR_DEVICE_ITEMS.VEHICLE, vehicle.states.AppVersion)).ToList();
+                var outdatedVehicles = VMSManager.AllAGV.Where(vehicle =>!vehicle.options.Simulation && !versionCheckService.IsVersionAtLeast(PLATFORM_OR_DEVICE_ITEMS.VEHICLE, vehicle.states.AppVersion)).ToList();
                 if (outdatedVehicles.Any())
                 {
                     string _mininumVersion = versionCheckService.MinimumVersionOfVehicle;
