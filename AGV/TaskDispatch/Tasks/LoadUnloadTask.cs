@@ -53,11 +53,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             throw new NotImplementedException();
         }
         protected abstract void UpdateActionDisplay();
+
+        protected bool isLoadCargoToPortFinishReported = false;
         public override void CreateTaskToAGV()
         {
             base.CreateTaskToAGV();
 
-            EQPoint = AGVNeedToReachEQPoint= StaMap.GetPointByTagNumber(GetDestineWorkStationTagByOrderInfo(OrderData));
+            EQPoint = AGVNeedToReachEQPoint = StaMap.GetPointByTagNumber(GetDestineWorkStationTagByOrderInfo(OrderData));
             EntryPoint = GetEntryPointsOfWorkStation(EQPoint, Agv.currentMapPoint);
 
             if ((VMSManager.hasMixedSubmarineAndForkAgv || VMSManager.hasMixedForkLength) && IsDestineHasTwoTagSetup(EQPoint.TagNumber, out List<MapPoint> workStationTagMapPoints))
@@ -641,11 +643,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             try
             {
-
                 if (IsCargoOnAGV())
                     return;
+
+                if (isLoadCargoToPortFinishReported)
+                    return;
+
                 (int tag, int slot) = GetTagSlotUsedToLoadToPortDoneReport();
                 await AGVSSerivces.CargoLoadToPortDoneReport(OrderData.TaskName, Agv.Name, tag, slot, cargoIDMounted);
+                isLoadCargoToPortFinishReported = true;
             }
             catch (Exception ex)
             {
