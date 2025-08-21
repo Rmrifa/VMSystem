@@ -79,30 +79,8 @@ namespace VMSystem.AGV
 
         private clsRunningStatus GetRunningStatus()
         {
+            runningSTatus.Odometry = Mileage;
             return this.runningSTatus.Clone();
-        }
-
-
-        private async Task ReportRunningStatusSimulation()
-        {
-            while (!disposedValue)
-            {
-                await Task.Delay(300);
-                if (DiconnectSimulation)
-                    continue;
-                runningSTatus.Odometry = Mileage;
-                runningSTatus.AppVersion = "Simulation_1.0";
-                runningSTatus.AvailableDiskSpace = DateTime.Now.Month * 1000.0 - DateTime.Now.Second;
-                var clone = runningSTatus.Clone();
-                try
-                {
-                    //實際打API模擬車載上報狀態
-                    var response = await httpHelper.PostAsync<Dictionary<string, object>, clsRunningStatus>($"api/AGV/AGVStatus?AGVName={this.agv.Name}&Model={this.agv.model}", clone);
-                }
-                catch (Exception ex)
-                {
-                }
-            }
         }
 
 

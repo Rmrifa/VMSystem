@@ -195,6 +195,7 @@ namespace VMSystem.VMS
                 logger.Error("[VMSManager.MaintainSettingInitialize] with exception" + ex);
             }
             await AGVSDbContext.SaveChangesAsync();
+
             void AddMaintainSettings(clsAGVStateDto vehicleState)
             {
                 try
@@ -210,6 +211,11 @@ namespace VMSystem.VMS
                             continue;
                         var agv = AGVSDbContext.AgvStates.AsNoTracking().First(a => a.AGV_Name == vehicleState.AGV_Name);
                         agv.MaintainSettings.Add(new VehicleMaintain(vehicleState.AGV_Name, maintainItem));
+                        AGVSDbContext.VehicleMaintain.Add(new VehicleMaintain(vehicleState.AGV_Name, maintainItem)
+                        {
+                            maintainValue = 1000,
+                            currentValue = 0
+                        });
                     }
                 }
                 catch (Exception ex)
