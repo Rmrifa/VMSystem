@@ -1,7 +1,9 @@
-﻿using System.Diagnostics;
-using AGVSystemCommonNet6;
+﻿using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
+using NLog;
+using NLog.Fluent;
+using System.Diagnostics;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Extensions;
@@ -10,7 +12,6 @@ using VMSystem.TrafficControl;
 using VMSystem.TrafficControl.VehiclePrioritySolver;
 using VMSystem.TrafficControl.VehiclePrioritySolver.Rules;
 using VMSystem.VMS;
-using WebSocketSharp;
 
 namespace VMSystem.Dispatch.YieldActions
 {
@@ -23,11 +24,14 @@ namespace VMSystem.Dispatch.YieldActions
 
         public readonly IPriorityRule priorityRult;
 
-        public clsLowPriorityVehicleMove(IAGV _Vehicle, IAGV HightPriorityVehicle, IPriorityRule priorityRule = null)
+        private Logger logger;
+
+        public clsLowPriorityVehicleMove(IAGV _Vehicle, IAGV HightPriorityVehicle, IPriorityRule priorityRule = null, Logger logger = null)
         {
             _LowProrityVehicle = _Vehicle;
             _HightPriorityVehicle = HightPriorityVehicle;
             this.priorityRult = priorityRule;
+            this.logger = logger == null ? _Vehicle.CurrentRunningTask().logger : logger;
         }
 
         public virtual async Task<IAGV> StartSolve()
@@ -130,7 +134,7 @@ namespace VMSystem.Dispatch.YieldActions
                ).ToList();
 
                 var results = await Task.WhenAll(getPathTasks.ToArray());
-                Console.WriteLine($"計算避讓點花費(範圍:thres{thres}) Step1_:{sw.Elapsed.TotalSeconds}秒");
+                logger?.Info($"計算避讓點花費(範圍:thres{thres}) Step1_:{sw.Elapsed.TotalSeconds}秒");
                 sw.Restart();
                 var wrappersOrdered = results.Where(pathWrapper => pathWrapper != null && !pathWrapper.conflicPoints.Any() && pathWrapper.path.Any())
                                                                .OrderBy(p => p.totalDistance)
@@ -141,7 +145,7 @@ namespace VMSystem.Dispatch.YieldActions
                                                                //.Where(path =>predicPathRegionOfHPV.All(reg => !reg.IsIntersectionTo(path.Last().GetCircleArea(ref toAvoidVehicle))))
                                                                .ToList();
                 sw.Stop();
-                Console.WriteLine($"計算避讓點花費 Step2:{sw.Elapsed.TotalSeconds}秒");
+                logger?.Info($"計算避讓點花費 Step2:{sw.Elapsed.TotalSeconds}秒");
                 if (!_pathesCandidates.Any())
                 {
                     lastSearchThres = thres;
