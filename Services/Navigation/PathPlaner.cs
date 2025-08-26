@@ -245,10 +245,10 @@ namespace VMSystem.Services.Navigation
 
         private bool isRotationConclifTo(IAGV checkRotationAgv, IAGV refAgv)
         {
-            double sideLen = checkRotationAgv.NavigationState.lengthWithExpand;
+            bool isConflic = true;
+            double sideLen = refAgv.main_state == clsEnums.MAIN_STATUS.RUN ? checkRotationAgv.NavigationState.lengthWithExpand : checkRotationAgv.NavigationState.vehicleLength;
             var rotationRegion = Tools.CreateSquare(checkRotationAgv.currentMapPoint, sideLen);
-
-            bool isConflic = refAgv.AGVCurrentPointGeometery.IsIntersectionTo(rotationRegion);
+            isConflic = refAgv.AGVCurrentPointGeometery.IsIntersectionTo(rotationRegion);
 
             return isConflic;
         }
