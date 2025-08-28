@@ -28,6 +28,7 @@ namespace VMSystem.Controllers
                 vm.IsCIDReadMismatchSimulation = agv.AgvSimulation.CargoReadMismatchSimulation;
                 vm.IsCIDReadFailSimulation = agv.AgvSimulation.CargoReadFailSimulation;
                 vm.IsObstacleSimulation = agv.AgvSimulation.ObstacleSimulation;
+                vm.IsDisconnectedSimulation = agv.AgvSimulation.DiconnectSimulation;
                 return vm;
             }
         }

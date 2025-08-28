@@ -230,6 +230,11 @@ namespace VMSystem.Extensions
 
             foreach (var item in vehicleNotificatingsMap)
             {
+                IAGV _vehicle = item.Key;
+
+                if (_vehicle != null && !_vehicle.connected)
+                    continue; // 車輛離線不發送通知
+
                 foreach (var notificationVm in item.Value)
                 {
                     caller.SendAsync("vehicle-notification", notificationVm);

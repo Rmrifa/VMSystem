@@ -52,5 +52,9 @@ namespace VMSystem.AGV
         public bool IsCIDReadFailSimulation { get; set; } = false;
         public bool IsCIDReadMismatchSimulation { get; set; } = false;
         public bool IsObstacleSimulation { get; set; } = false;
+        /// <summary>
+        /// 是否開啟斷線模擬
+        /// </summary>
+        public bool IsDisconnectedSimulation { get; set; } = false;
     }
 }
