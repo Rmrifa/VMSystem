@@ -189,12 +189,12 @@ namespace VMSystem.VMS
                         AddMaintainSettings(item);
                     }
                 }
+                await AGVSDbContext.SaveChangesAsync();
             }
             catch (Exception ex)
             {
                 logger.Error("[VMSManager.MaintainSettingInitialize] with exception" + ex);
             }
-            await AGVSDbContext.SaveChangesAsync();
 
             void AddMaintainSettings(clsAGVStateDto vehicleState)
             {
@@ -202,6 +202,7 @@ namespace VMSystem.VMS
                 {
                     if (vehicleState.MaintainSettings == null)
                         vehicleState.MaintainSettings = new List<VehicleMaintain>();
+
 
                     List<MAINTAIN_ITEM> existMaintainItems = vehicleState.MaintainSettings.Any() ?
                                                             vehicleState.MaintainSettings.Select(item => item.MaintainItem).ToList() : new();
@@ -211,11 +212,15 @@ namespace VMSystem.VMS
                             continue;
                         var agv = AGVSDbContext.AgvStates.AsNoTracking().First(a => a.AGV_Name == vehicleState.AGV_Name);
                         agv.MaintainSettings.Add(new VehicleMaintain(vehicleState.AGV_Name, maintainItem));
-                        AGVSDbContext.VehicleMaintain.Add(new VehicleMaintain(vehicleState.AGV_Name, maintainItem)
-                        {
-                            maintainValue = 1000,
-                            currentValue = 0
-                        });
+
+                        var maintainItemRowExist = AGVSDbContext.VehicleMaintain.FirstOrDefault(i => i.VehicleMaintainId == vehicleState.AGV_Name + "-" + maintainItem);
+
+                        if (maintainItemRowExist == null)
+                            AGVSDbContext.VehicleMaintain.Add(new VehicleMaintain(vehicleState.AGV_Name, maintainItem)
+                            {
+                                maintainValue = 1000,
+                                currentValue = 0
+                            });
                     }
                 }
                 catch (Exception ex)
