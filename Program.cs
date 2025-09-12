@@ -4,6 +4,7 @@ using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.Configuration.Charge;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.DATABASE.BackgroundServices;
+using AGVSystemCommonNet6.DATABASE.Services;
 using AGVSystemCommonNet6.HttpTools.ApiMiddlewares;
 using AGVSystemCommonNet6.Microservices;
 using AGVSystemCommonNet6.PartsModels;
@@ -88,6 +89,7 @@ try
     builder.Services.AddHostedService<TrafficScopeService>();
     builder.Services.AddHostedService<VMSManageHostService>();
     builder.Services.AddScoped<SECSConfigsService>(service => _secsConfigsService);
+    builder.Services.AddScoped<DedicateVehicleService>();
 
     var optimizedVehicleDispatcher = new clsOptimizeAGVDispatcher(AGVSConfigulator.ConfigsFilesFolder);
     builder.Services.AddSingleton<clsOptimizeAGVDispatcher>(optimizedVehicleDispatcher);

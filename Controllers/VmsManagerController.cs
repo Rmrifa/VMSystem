@@ -1,6 +1,7 @@
 ﻿using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.Alarm;
+using AGVSystemCommonNet6.DATABASE.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VMSystem.AGV;
@@ -17,11 +18,13 @@ namespace VMSystem.Controllers
     public class VmsManagerController : ControllerBase
     {
         private VehicleOnlineBySystemService _onlineService;
+        DedicateVehicleService _dedicateVehicleService;
         ILogger<VmsManagerController> logger;
-        public VmsManagerController(VehicleOnlineBySystemService onlineService, ILogger<VmsManagerController> logger)
+        public VmsManagerController(VehicleOnlineBySystemService onlineService, ILogger<VmsManagerController> logger, DedicateVehicleService dedicateVehicleService)
         {
             _onlineService = onlineService;
             this.logger = logger;
+            _dedicateVehicleService = dedicateVehicleService;
         }
 
         [HttpGet("AGVStatus")]
@@ -120,6 +123,26 @@ namespace VMSystem.Controllers
             VMSManager.UpdateCarrierIDOfAGVAsync(agvName, carrierID);
         }
 
+        [HttpGet("VehicleDedicateInfos")]
+        public async Task<List<DedicateVehicleService.VehicleDedicateInfo>> VehicleDedicateInfos()
+        {
+            return await _dedicateVehicleService.GetAllDedicateVehicleInfo();
+        }
 
+        [HttpPost("VehicleDedicateInfos")]
+        public async Task<IActionResult> SetVehicleDedicateInfos([FromBody] List<DedicateVehicleService.VehicleDedicateInfo> vehicleDedicateInfos)
+        {
+            try
+            {
+                await _dedicateVehicleService.SaveAllDedicateVehicleInfo(vehicleDedicateInfos);
+                VMSManager.SaveAllDedicateVehicleInfo(vehicleDedicateInfos);
+                return Ok();
+            }
+            catch (Exception)
+            {
+
+                throw;
+            }
+        }
     }
 }

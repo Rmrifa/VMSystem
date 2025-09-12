@@ -3,6 +3,7 @@ using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.DATABASE;
+using AGVSystemCommonNet6.DATABASE.Services;
 using AGVSystemCommonNet6.Maintainance;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.Microservices.MCS;
@@ -255,7 +256,9 @@ namespace VMSystem.VMS
                 AppVersion = agvDto.AppVersion,
                 AvailableDiskSpace = agvDto.AvailableDiskSpace,
                 BatteryLevel1 = agvDto.BatteryLevel_1,
-                BatteryLevel2 = agvDto.BatteryLevel_2
+                BatteryLevel2 = agvDto.BatteryLevel_2,
+                IsDedicateVehicle = agvDto.IsDedicateActivated,
+                DedicateServiceStations = agvDto.DedicateSiteTags
             };
         }
 
@@ -785,6 +788,22 @@ namespace VMSystem.VMS
             catch (Exception ex)
             {
                 logger.Error($"Exception when UpdateCarrierIDOfAGVAsync method invoke.:{ex.Message},{ex.StackTrace}");
+            }
+        }
+
+        internal static void SaveAllDedicateVehicleInfo(List<DedicateVehicleService.VehicleDedicateInfo> vehicleDedicateInfos)
+        {
+
+            foreach (var item in vehicleDedicateInfos)
+            {
+                var agvEntity = AllAGV.FirstOrDefault(agv => agv.Name== item.vehicleName);
+                if (agvEntity == null)
+                    continue;
+
+                agvEntity.options.IsDedicateVehicle= item.enable;
+                agvEntity.options.DedicateServiceStations= item.serviceStations;
+
+
             }
         }
     }

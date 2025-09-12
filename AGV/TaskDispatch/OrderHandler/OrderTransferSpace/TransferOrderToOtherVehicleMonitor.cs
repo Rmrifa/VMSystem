@@ -59,6 +59,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                                                                                                 .Where(kp => !kp.Key.NavigationState.IsWaitingConflicSolve) //剔除等待交管中的車輛
                                                                                                 .Where(kp => IsVehicleNoOtherOrderQueuing(kp.Key)) //除了充電任務以外，是不是有其他非充電任務在執行中
                                                                                                 .Where(kp => IsVehicleNoOrder(kp.Key) || IsVehicleExecutingChargeTask(kp.Key) || IsVehicleLoading(kp.Key)) //執行充電任務中 or 空閒中車輛 or 在執行放貨任務的車
+                                                                                                .Where(kp => !kp.Key.options.IsDedicateVehicle || (kp.Key.options.IsDedicateVehicle && (kp.Key.options.DedicateServiceStations.Contains(order.From_Station_Tag) || kp.Key.options.DedicateServiceStations.Contains(order.To_Station_Tag)))) //是專用車且服務範圍包含此任務起終點 或 不是專用車
                                                                                                 .ToList();
                 if (idleOrChargingVehicles.Any())
                     betterVehicle = idleOrChargingVehicles.First().Key;

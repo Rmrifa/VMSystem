@@ -45,6 +45,7 @@ namespace VMSystem.Dispatch
         private List<clsTaskDto> orderForGetOptimizedVehicle = new List<clsTaskDto>();
 
         public List<VehicleAssignmentRuleBase> vehicleAssignmentRules { get; set; } = new List<VehicleAssignmentRuleBase>() {
+            new BlockAssignmentOfDedicatedVehicleRule(),
             new BlockAssignmentOfAGVIdleButHasCargo(),
             new BlockAssignmentOfAGVLeavingChargeStation(),
             new BlockAssignmentOfDeepChargingVehicleRule(),
@@ -125,29 +126,39 @@ namespace VMSystem.Dispatch
                             if (_taskDto.DesignatedAGVName != "")
                                 continue;
 
-                            TryGetNotAssignToVehiclesByRules(_taskDto, out List<string> noAssignToCandidateAGVNameList);
-
-                            CannotAssignOrderAGVNames.AddRange(noAssignToCandidateAGVNameList);
-
-                            if (_taskDto.TaskName.ToUpper().Contains("HR_CARRY"))
+                            if (TryAssignDedicateVehicle(_taskDto, out IAGV assignedAGV))
                             {
-                                CannotAssignOrderAGVNames.AddRange(NoAcceptRandomCarryHotRunAGVNameList);
+                                _taskDto.DesignatedAGVName = assignedAGV.Name;
+                                _taskDto.isSpeficVehicleAssigned = true;
                             }
+                            else
+                            {
 
-                            (IAGV AGV, bool isSpeficVehicleAssigned) = await GetOptimizeAGVToExecuteTaskAsync(_taskDto, CannotAssignOrderAGVNames);
-                            if (AGV == null)
-                                continue;
 
-                            agv = AGV;
-                            _taskDto.DesignatedAGVName = AGV.Name;
-                            _taskDto.isSpeficVehicleAssigned = isSpeficVehicleAssigned;
+                                TryGetNotAssignToVehiclesByRules(_taskDto, out List<string> noAssignToCandidateAGVNameList);
 
+                                CannotAssignOrderAGVNames.AddRange(noAssignToCandidateAGVNameList);
+
+                                if (_taskDto.TaskName.ToUpper().Contains("HR_CARRY"))
+                                {
+                                    CannotAssignOrderAGVNames.AddRange(NoAcceptRandomCarryHotRunAGVNameList);
+                                }
+
+                                (IAGV AGV, bool isSpeficVehicleAssigned) = await GetOptimizeAGVToExecuteTaskAsync(_taskDto, CannotAssignOrderAGVNames);
+                                if (AGV == null)
+                                    continue;
+
+                                agv = AGV;
+                                _taskDto.DesignatedAGVName = AGV.Name;
+                                _taskDto.isSpeficVehicleAssigned = isSpeficVehicleAssigned;
+
+                            }
 
                             using (AGVSDatabase db = new AGVSDatabase())
                             {
                                 var model = db.tables.Tasks.AsNoTracking().First(tk => tk.TaskName == _taskDto.TaskName);
-                                model.DesignatedAGVName = AGV.Name;
-                                model.isSpeficVehicleAssigned = isSpeficVehicleAssigned;
+                                model.DesignatedAGVName = _taskDto.DesignatedAGVName;
+                                model.isSpeficVehicleAssigned = _taskDto.isSpeficVehicleAssigned;
                                 await AGVSSerivces.DATABASE.ModifyTaskDto(model);
                             }
                         }
@@ -162,6 +173,24 @@ namespace VMSystem.Dispatch
                 }
             }
 
+        }
+
+        private bool TryAssignDedicateVehicle(clsTaskDto taskDto, out IAGV assignedAGV)
+        {
+            assignedAGV = null;
+
+            var dedicateVehicles = VMSManager.AllAGV.Where(agv => agv.options.IsDedicateVehicle)
+                                                    .Where(agv => agv.options.DedicateServiceStations.Contains(taskDto.From_Station_Tag) || agv.options.DedicateServiceStations.Contains(taskDto.To_Station_Tag))
+                                                    .OrderByDescending(agv => agv.online_state == ONLINE_STATE.ONLINE ? 1 : 0).ToList();
+
+            if (dedicateVehicles.Any())
+            {
+
+                assignedAGV = dedicateVehicles.First();
+                return true;
+            }
+
+            return false;
         }
 
         private void TryGetNotAssignToVehiclesByRules(clsTaskDto taskDto, out List<string> noAssignToCandidateAGVNameList)
