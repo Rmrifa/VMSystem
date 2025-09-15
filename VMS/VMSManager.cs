@@ -258,7 +258,8 @@ namespace VMSystem.VMS
                 BatteryLevel1 = agvDto.BatteryLevel_1,
                 BatteryLevel2 = agvDto.BatteryLevel_2,
                 IsDedicateVehicle = agvDto.IsDedicateActivated,
-                DedicateServiceStations = agvDto.DedicateSiteTags
+                DedicateServiceStations = agvDto.DedicateSiteTags,
+                DedicateChargeStationUID =agvDto.DedicateChargeStationUID
             };
         }
 
