@@ -71,7 +71,10 @@ namespace VMSystem.Dispatch.YieldActions
             IAGV highProrityVehicle = _HightPriorityVehicle;
             //最後不可停留的點位 : 優先車輛的最短路徑, 當前已被註冊的點位 虛擬點 禁制點 禁止避讓點
             List<MapPoint> cannotAvoidPartToPoints = new List<MapPoint>();
-            PathPlaner planer = new PathPlaner();
+            PathPlaner planer = new PathPlaner(new PathPlaner.PlanerOptions()
+            {
+                speficMap = StaMap.Map.Clone()
+            });
             int destineOfHighPVehicle = _HightPriorityVehicle.CurrentRunningTask().DestineTag;
             (var shorestPathInfoOfHighPVehicle, var secondaryPathInfoOfHighPVehicle) = await planer.GetPathPlanResult(_HightPriorityVehicle, _HightPriorityVehicle.currentMapPoint.TagNumber, destineOfHighPVehicle);
 

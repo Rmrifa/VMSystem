@@ -2,6 +2,7 @@
 using AGVSystemCommonNet6.AGVDispatch.Model;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
+using NLog;
 using System.Drawing;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
@@ -21,8 +22,10 @@ namespace VMSystem.Services.Navigation
         }
 
         private Map mapUse = null;
-
+        private Logger logger = LogManager.GetCurrentClassLogger();
         public readonly PlanerOptions options;
+
+
 
         public PathPlaner(PlanerOptions options = null)
         {
@@ -112,17 +115,25 @@ namespace VMSystem.Services.Navigation
         private void TryRemovePathJustOpendForSpeficTag(Map mapUse, int destine, out List<MapPath> _removedPathList)
         {
             _removedPathList = new List<MapPath>();
-            var hasSetJustOpenForPathes = mapUse.Segments.Where(path => path.JustOpenForGoals.Any());
-
-            var needClosePathes = hasSetJustOpenForPathes.Where(path => !path.JustOpenForGoals.Contains(destine)).ToList();
-
-            foreach (var item in needClosePathes)
+            try
             {
-                bool _removed = mapUse.TryRemovePathDynamic(item);
-                _removedPathList.Add(item);
-            }
 
-            var oriPathNum = StaMap.Map.Segments.Count();
+                List<MapPath> hasSetJustOpenForPathes = mapUse.Segments.Where(path => path.JustOpenForGoals.Any()).ToList();
+
+                var needClosePathes = hasSetJustOpenForPathes.Where(path => !path.JustOpenForGoals.Contains(destine)).ToList();
+
+                foreach (var item in needClosePathes)
+                {
+                    bool _removed = mapUse.TryRemovePathDynamic(item);
+                    _removedPathList.Add(item);
+                }
+
+                var oriPathNum = StaMap.Map.Segments.Count();
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex, "[TryRemovePathJustOpendForSpeficTag] exception message:" + ex.Message);
+            }
 
         }
 
