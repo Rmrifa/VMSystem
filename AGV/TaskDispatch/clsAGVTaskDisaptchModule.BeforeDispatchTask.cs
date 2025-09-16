@@ -3,6 +3,7 @@ using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.DATABASE;
+using AGVSystemCommonNet6.Equipment;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using Microsoft.EntityFrameworkCore;
@@ -64,10 +65,24 @@ namespace VMSystem.AGV
                     return (false, null, ALARMS.STATION_TYPE_CANNOT_USE_AUTO_SEARCH);
                 var map_points = StaMap.Map.Points.Values.ToList();
                 List<MapPoint> workstations = new List<MapPoint>();
+
+                ChargeStationInfoRecord[] chargeStationInfo = await AGVSSerivces.CHARGE_STATION.GetChargeStationInfoRecords();
+
                 if (action == ACTION_TYPE.Park)
                     workstations = StaMap.GetParkableStations();
                 if (action == ACTION_TYPE.Charge || action == ACTION_TYPE.DeepCharge)
                 {
+                    List<MapPoint> dedicateChargeStationsCandicate = new List<MapPoint>();
+                    if (!string.IsNullOrEmpty(agv.options.DedicateChargeStationUID))
+                    {
+                        ChargeStationInfoRecord dedicateChargeStationInfo = chargeStationInfo.FirstOrDefault(item => item.UID == agv.options.DedicateChargeStationUID);
+
+                        if (dedicateChargeStationInfo != null)
+                        {
+                            dedicateChargeStationsCandicate = dedicateChargeStationInfo.Tags.Select(tag => StaMap.GetPointByTagNumber(tag)).ToList();
+                        }
+                    }
+
                     workstations = await StaMap.GetChargeableStations(this.agv);
 
                     workstations = workstations.Where(pt => !pt.workStationSecondaryPtInfo.IsSecondaryPointOfWorkStation).ToList();
@@ -78,6 +93,22 @@ namespace VMSystem.AGV
                     if (!response.confirm)
                         return (false, null, ALARMS.INVALID_CHARGE_STATION);
                     workstations = workstations.Where(station => response.usableChargeStationTags.Contains(station.TagNumber)).ToList();
+
+
+                    //其他車輛的專用充電站不可用
+
+                    List<MapPoint> otherDedicateChargeStationPoints = VMSManager.AllAGV.FilterOutAGVFromCollection(agv).Where(agv => !string.IsNullOrEmpty(agv.options.DedicateChargeStationUID))
+                                                                      .Select(agv => chargeStationInfo.FirstOrDefault(item => item.UID == agv.options.DedicateChargeStationUID))
+                                                                      .SelectMany(info => info.Tags.Select(tag => StaMap.GetPointByTagNumber(tag)))
+                                                                      .ToList();
+                    if (otherDedicateChargeStationPoints.Any())
+                    {
+                        workstations = workstations.Where(station=> otherDedicateChargeStationPoints.All(pt=>pt.TagNumber!= station.TagNumber) ).ToList();
+                    }
+                    if (dedicateChargeStationsCandicate.Any())
+                    {
+                        workstations = workstations.Where(station => dedicateChargeStationsCandicate.Select(op => op.TagNumber).Contains(station.TagNumber)).ToList();
+                    }
                 }
 
 
