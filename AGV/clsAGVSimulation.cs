@@ -22,6 +22,7 @@ using static AGVSystemCommonNet6.MAP.MapPoint;
 using AGVSystemCommonNet6.HttpTools;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using AGVSystemCommonNet6.AGVDispatch;
+using AGVSystemCommonNet6.Microservices.AGVS;
 
 namespace VMSystem.AGV
 {
@@ -182,10 +183,25 @@ namespace VMSystem.AGV
                         {
                             await Task.Delay(500);
                         }
+
+                        var emuPortExistReq = new AGVSystemCommonNet6.Equipment.Emulation.EmuPortExistStatusChangeRequest
+                        {
+                            CargoExist = true,
+                            Tag = data.Homing_Trajectory.Last().Point_ID,
+                            Slot = data.Height,
+                            CargoType = data.CST.Count() > 0 ? data.CST.First().CST_Type : CST_TYPE.Tray
+                        };
                         if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Unload)
+                        {
+                            emuPortExistReq.CargoExist = false;
                             _CargoStateSimulate(ACTION_TYPE.Unload, "TrayUnknow", false, false);
+                        }
                         else if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Load)
+                        {
+                            emuPortExistReq.CargoExist = true;
                             _CargoStateSimulate(ACTION_TYPE.Load, "", false, false);
+                        }
+                        AGVSSerivces.Emulation.WIPEmu.ChangePortExistStatus(emuPortExistReq);
                         await _BackToHome(_currentBarcodeMoveArgs, token);
 
                         if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Unload && !_currentBarcodeMoveArgs.isIDMissmatchSimulation && !_currentBarcodeMoveArgs.isIDReadFailSimulation)
