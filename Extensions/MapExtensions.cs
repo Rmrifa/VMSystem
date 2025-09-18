@@ -11,6 +11,18 @@ namespace VMSystem.Extensions
 {
     public static class MapExtensions
     {
+
+        public static List<MapPoint> GetEntryPointsOfWorkStation(this MapPoint workStation)
+        {
+            int workStationIndex = StaMap.GetIndexOfPoint(workStation);
+
+            List<MapPoint> entryPoints = StaMap.Map.Segments.Where(path => path.EndPtIndex == workStationIndex)
+                                                            .Select(path => StaMap.GetPointByIndex(path.StartPtIndex))
+                                                            .ToList();
+
+            return entryPoints;
+        }
+
         public static bool TryRemovePathDynamic(this Map refMap, MapPath path)
         {
             var startPt = StaMap.GetPointByIndex(path.StartPtIndex);

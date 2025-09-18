@@ -54,9 +54,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 MapPoint _workStationPoint = StaMap.GetPointByTagNumber(_workStationTag);
 
-                List<MapPoint> entryPoints = _workStationPoint.Target.Keys
-                                                                     .Select(index => StaMap.GetPointByIndex(index))
-                                                                     .ToList();
+
+                int workStationIndex = StaMap.GetIndexOfPoint(_workStationPoint);
+
+                List<MapPoint> entryPoints = _workStationPoint.GetEntryPointsOfWorkStation();
 
                 IEnumerable<int> forbidTags = executeAGV.GetForbidPassTagByAGVModel();
                 List<MapPoint> validPoints = entryPoints.Where(points => !forbidTags.Contains(points.TagNumber)).ToList();

@@ -179,7 +179,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             MapPoint _destine_point;
             var forbidsMapPoints = StaMap.GetNoStopPointsByAGVModel(this.Agv.model);
-            var entryPoints = _desintWorkStation.Target.Keys.Select(index => StaMap.GetPointByIndex(index));
+            var entryPoints = _desintWorkStation.GetEntryPointsOfWorkStation();
             var usablePoints = entryPoints.Where(pt => !forbidsMapPoints.Contains(pt));
 
             if (usablePoints.Any())
