@@ -28,6 +28,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             Pendding,
             GetPath,
+            NoPathCanGoAfterPathClosed,
             GoPassibleRegionWaitingPoint,
             DispatchTaskToVehicleProcess,
             WaitingVehicleArriveDestine,

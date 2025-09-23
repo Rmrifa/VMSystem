@@ -133,6 +133,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public clsTaskDownloadData TaskDonwloadToAGV { protected set; get; } = new clsTaskDownloadData();
         public IAGV Agv { get; }
         public MapPoint AGVCurrentMapPoint => this.Agv.currentMapPoint;
+
         public clsTaskDto OrderData { get; } = new clsTaskDto();
         public string TaskSimple => TaskName + $"-{TaskSequence}";
 
@@ -985,7 +986,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
 
 
-                HashSet<ACTION_TYPE> _ignoreActions = new HashSet<ACTION_TYPE>{  ACTION_TYPE.None, ACTION_TYPE.Discharge, ACTION_TYPE.Unpark, ACTION_TYPE.Measure };
+                HashSet<ACTION_TYPE> _ignoreActions = new HashSet<ACTION_TYPE> { ACTION_TYPE.None, ACTION_TYPE.Discharge, ACTION_TYPE.Unpark, ACTION_TYPE.Measure };
 
                 if (_ignoreActions.Contains(ActionType))
                     return false;

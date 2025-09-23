@@ -292,6 +292,12 @@ namespace VMSystem.AGV
                                     angle = GetForwardThetaOfLastPath(_TaskDonwloadToAGV);
                             }
                         }
+                        else if (taskSubStage == VehicleMovementStage.MoveToTurnPoint)
+                        {
+                            var _startPt= _TaskDonwloadToAGV.Trajectory.Last();
+                            var _endPt = _TaskDonwloadToAGV.Trajectory[_TaskDonwloadToAGV.Trajectory.Length-2];
+                            angle = Tools.CalculationForwardAngle(_startPt,_endPt);
+                        }
                         else if (taskSubStage == VehicleMovementStage.AvoidPath || taskSubStage == VehicleMovementStage.AvoidPath_Park)
                         {
                             if (taskSubStage == VehicleMovementStage.AvoidPath)
