@@ -238,6 +238,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     ModifyOrder(OrderData);
                     await ResetVehicleRegistedPoints();
                     DisposeActionOfCompleteTasks();
+                    LogAGVFinalState();
                 }
 
                 async Task<bool> DetermineTaskState()
@@ -286,6 +287,10 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             });
         }
 
+        private void LogAGVFinalState()
+        {
+            Agv?.CurrentRunningTask().logger.Info($"AGV Final State: {Agv?.states.ToJson(Newtonsoft.Json.Formatting.None)}");
+        }
 
         private async Task StartAGVStopByObstacleLongTime()
         {
@@ -491,7 +496,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 if (noSendToAGV)
                     RunningTask.CancelTaskWithoutSendCycleStopToAGV(reason, hostAction);
                 else
-                    RunningTask.CancelTask(reason,hostAction);
+                    RunningTask.CancelTask(reason, hostAction);
             }
             else
             {
