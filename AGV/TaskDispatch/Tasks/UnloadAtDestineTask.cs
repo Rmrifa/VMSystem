@@ -57,6 +57,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             });
 
             var result = await base.DistpatchToAGV();
+
+            if (this.Agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true) //載具在車上
+            {
+                OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
+                Agv.StoreAGVTransferingCstState(OrderData.sourceRackType);
+            }
+
             if (result.confirmed)
                 MCSCIMService.VehicleAcquireCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.destinePortID);
             return result;

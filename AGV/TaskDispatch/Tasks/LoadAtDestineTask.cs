@@ -87,6 +87,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 //CarrierTransferFromAGVToPortReport(OrderData.destinePortID, OrderData.destineZoneID);
                 await MCSCIMService.VehicleDepositCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.destinePortID);
             }
+
+            if (!Agv.IsCargoExistAndCarrierIDExist())
+                Agv.ClearAGVTransferingCstState();
+
             return result;
         }
 

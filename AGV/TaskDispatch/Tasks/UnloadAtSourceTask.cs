@@ -73,6 +73,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
                 orderHandler.transportCommand.CarrierLoc = Agv.AgvIDStr;
                 orderHandler.transportCommand.CarrierZoneName = "";
+                Agv.StoreAGVTransferingCstState(OrderData.sourceRackType);
             }
             return result;
         }

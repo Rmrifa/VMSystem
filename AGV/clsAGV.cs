@@ -21,6 +21,7 @@ using AGVSystemCommonNet6.Notify;
 using AGVSystemCommonNet6.StopRegion;
 using AGVSystemCommonNet6.Utilis;
 using AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM;
+using EquipmentManagment.MainEquipment;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json.Linq;
 using NLog;
@@ -76,6 +77,7 @@ namespace VMSystem.AGV
         public clsAGV(string name, clsAGVOptions options, AGVSDbContext aGVSDbContext)
         {
             this.options = options;
+            this.options.OnTransferingCargoContentStateChanged += Options_OnTransferingCargoContentStateChanged;
             dbContext = aGVSDbContext;
             IsStatusSyncFromThirdPartySystem = AGVSConfigulator.SysConfigs.BaseOnKGSWebAGVSystem;
             Name = name;
@@ -103,6 +105,32 @@ namespace VMSystem.AGV
             Task.Run(() => HandleAlarmCodesReported());
         }
 
+        private void Options_OnTransferingCargoContentStateChanged(object? sender, EquipmentManagment.MainEquipment.clsEQ.RACK_CONTENT_STATE e)
+        {
+            //TODO Update DB
+
+            Task.Run(async () =>
+            {
+                try
+                {
+                    var agvState = await dbContext.AgvStates.FirstOrDefaultAsync(v => v.AGV_Name == this.Name);
+                    if (agvState != null)
+                    {
+                        agvState.TransferingCargoContentState = e;
+                        dbContext.Entry(agvState).State = EntityState.Modified;
+                        int changed = await dbContext.SaveChangesAsync();
+                        if (changed > 0)
+                        {
+                            logger.Info($"{this.Name} 貨物類型寫入資料庫完成[{e.ToString()}({(int)e})]");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    logger.Error(ex);
+                }
+            });
+        }
 
         private async Task HandleAlarmCodesReported()
         {
@@ -297,6 +325,7 @@ namespace VMSystem.AGV
                 if (_states.CSTID.AnyIDExist() && !value.CSTID.AnyIDExist() && main_state != MAIN_STATUS.RUN)
                 {
                     MCSCIMService.CarrierRemoveCompletedReport(_states.CSTID.FirstOrDefault(), options.AGV_ID, "", 1);
+                    ClearAGVTransferingCstState();
                 }
 
                 _states = value;
@@ -1500,6 +1529,16 @@ namespace VMSystem.AGV
                 logger.Error(ex);
                 return false;
             }
+        }
+
+        public void StoreAGVTransferingCstState(clsEQ.RACK_CONTENT_STATE rackType)
+        {
+            options.TransferingCargoContentState = rackType;
+        }
+
+        public void ClearAGVTransferingCstState()
+        {
+            options.TransferingCargoContentState = clsEQ.RACK_CONTENT_STATE.EMPTY;
         }
     }
 }

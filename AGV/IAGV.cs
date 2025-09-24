@@ -1,18 +1,19 @@
-﻿using AGVSystemCommonNet6.Alarm;
-using AGVSystemCommonNet6.Availability;
-using AGVSystemCommonNet6;
-using AGVSystemCommonNet6.MAP;
-using static AGVSystemCommonNet6.clsEnums;
+﻿using AGVSystemCommonNet6;
+using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.AGVDispatch.Model;
+using AGVSystemCommonNet6.Alarm;
+using AGVSystemCommonNet6.Availability;
 using AGVSystemCommonNet6.DATABASE.Helpers;
-using VMSystem.AGV.TaskDispatch;
 using AGVSystemCommonNet6.HttpTools;
-using AGVSystemCommonNet6.Microservices.VMS;
-using AGVSystemCommonNet6.AGVDispatch;
+using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
-using static VMSystem.AGV.clsGPMInspectionAGV;
+using AGVSystemCommonNet6.Microservices.VMS;
 using System.Diagnostics;
+using VMSystem.AGV.TaskDispatch;
+using static AGVSystemCommonNet6.clsEnums;
+using static EquipmentManagment.MainEquipment.clsEQ;
+using static VMSystem.AGV.clsGPMInspectionAGV;
 
 namespace VMSystem.AGV
 {
@@ -115,6 +116,10 @@ namespace VMSystem.AGV
         double moveWeight { get; }
 
         bool IsStopByObstcleForALongTime();
+
+        void StoreAGVTransferingCstState(RACK_CONTENT_STATE rackType);
+
+        void ClearAGVTransferingCstState();
     }
 
 }
