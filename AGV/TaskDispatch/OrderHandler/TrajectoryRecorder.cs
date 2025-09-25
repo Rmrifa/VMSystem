@@ -86,7 +86,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             string taskID = orderData.TaskName;
             string agvName = agv.Name;
             TrajectoryDBStoreHelper helper = new TrajectoryDBStoreHelper();
-            var result = await helper.StoreTrajectory(taskID, agvName, _TrajectoryTempStorage.ToJson(Newtonsoft.Json.Formatting.None));
+            var result = await helper.StoreTrajectory(taskID, agvName, orderData.StartTime, orderData.FinishTime, _TrajectoryTempStorage.ToJson(Newtonsoft.Json.Formatting.None));
             if (!result.success)
             {
                 logger.Error($"[{agv.Name}] trajectory store of task {taskID} DB ERROR : {result.error_msg}");
