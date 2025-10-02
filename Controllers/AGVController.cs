@@ -261,7 +261,7 @@ namespace VMSystem.Controllers
 
         private bool IsRemoteBindingIPMatch(IAGV agv)
         {
-            if (agv.options.Simulation)
+            if (agv.options.Simulation || agv.options.IP == "gpm.agv.amc")
                 return true;
             return agv.options.IP == HttpContext?.Connection?.RemoteIpAddress?.ToString();
         }

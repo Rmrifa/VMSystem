@@ -4,6 +4,7 @@ using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.DATABASE.Services;
+using AGVSystemCommonNet6.HttpTools;
 using AGVSystemCommonNet6.Maintainance;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.Microservices.MCS;
@@ -13,6 +14,7 @@ using AGVSystemCommonNet6.ViewModels;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using Microsoft.JSInterop.Infrastructure;
 using Newtonsoft.Json;
 using NLog;
@@ -575,6 +577,7 @@ namespace VMSystem.VMS
                     mapper = config.CreateMapper();
                     mapper.Map(dto, oriAGV.options);
                     oriAGV.model = dto.Model;
+                    oriAGV.AGVHttp = new HttpHelper($"http://{oriAGV.options.IP}:{oriAGV.options.Port}");
                     await AGVSDbContext.SaveChangesAsync();
                 }
                 else

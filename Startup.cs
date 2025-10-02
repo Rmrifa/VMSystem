@@ -44,7 +44,7 @@ namespace VMSystem
             logger?.Debug($"派車系統參數檔資料夾路徑={configRootFolder}");
 
             AGVSConfigulator.Init(configRootFolder);
-            PartsAGVSHelper.LoadParameters("C:\\AGVS\\PartConnection.json");
+            PartsAGVSHelper.LoadParameters(Path.Combine(configRootFolder, "PartConnection.json"));
             string chargeConfigFilePath = Path.Combine(configRootFolder, $"ChargeConfiguration.json");
         }
 
