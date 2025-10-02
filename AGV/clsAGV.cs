@@ -935,7 +935,7 @@ namespace VMSystem.AGV
                 await Task.Delay(1000);
             }
         }
-
+        protected virtual int aliveCheckIntervalSec { get; set; } = 20;
         /// <summary>
         /// Alive Check Process for AGV Connection Status Check 
         /// </summary>
@@ -956,7 +956,7 @@ namespace VMSystem.AGV
                                 connected = true;
                             continue;
                         }
-                        if ((DateTime.Now - lastTimeAliveCheckTime).TotalSeconds > (Debugger.IsAttached ? 5 : 20))
+                        if ((DateTime.Now - lastTimeAliveCheckTime).TotalSeconds > (Debugger.IsAttached ? 5 : aliveCheckIntervalSec))
                         {
                             connected = false;
                         }

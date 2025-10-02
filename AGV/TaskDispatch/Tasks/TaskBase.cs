@@ -422,6 +422,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             logger.Warn($"Parts System Not Allow AMC AGV Regist Region- {string.Join(",", parts_accept.regions)}..Wait 1 sec and retry...");
                             await Task.Delay(1000);
                         }
+                        else
+                        {
+                            logger.Info($"Parts System allow AMC AGV Regsit Regions : {string.Join(",", parts_accept.regions)}. Message=>{parts_accept.message}");
+                        }
 
                     }
                 }

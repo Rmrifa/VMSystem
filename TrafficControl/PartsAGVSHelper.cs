@@ -65,7 +65,7 @@ namespace VMSystem.TrafficControl
                 await Task.Delay(500);
                 result = await parts_service.Regist(AGVName, List_RegistNames);
             }
-            Logger.Info($"Regist Points to Parts System Result: {result.ToJson()}");
+            Logger.Info($"Regist Points to Parts System Result: Accept=> {result.accept}, Message=> {result.message},ResponseJson=> {result.responseJson}");
             return result;
         }
 
@@ -124,7 +124,7 @@ namespace VMSystem.TrafficControl
                     await Task.Delay(500);
                     result = await parts_service.Unregist(AGVName, List_UnRegistName);
                 }
-                Logger.Info($"Unregist Points to Parts System Result: {result.ToJson()}");
+                Logger.Info($"Unregist Points to Parts System Result:: Accept=> {result.accept}, Message=> {result.message},ResponseJson=> {result.responseJson}");
                 return result.accept;
             });
         }

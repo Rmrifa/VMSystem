@@ -10,7 +10,7 @@ namespace VMSystem.AGV
     {
         public override clsEnums.VMS_GROUP VMSGroup { get; set; } = clsEnums.VMS_GROUP.GPM_INSPECTION_AGV;
         public override AGV_TYPE model { get; set; } = AGV_TYPE.INSPECTION_AGV;
-
+        protected override int aliveCheckIntervalSec { get; set; } = 40;
         public override ONLINE_STATE online_state
         {
             get => base.online_state;
