@@ -1246,13 +1246,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             return (IsTaskCanceled || Agv.online_state == clsEnums.ONLINE_STATE.OFFLINE || Agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING || Agv.main_state == clsEnums.MAIN_STATUS.DOWN);
         }
-        protected async void Agv_OnMapPointChanged(object? sender, int tagNumber)
+        protected async void Agv_OnMapPointChanged(object? sender, (int tagNumber, int oldTag) e)
         {
             _ = Task.Run(async () =>
               {
                   try
                   {
-                      var currentPt = Agv.NavigationState.NextNavigtionPoints.FirstOrDefault(p => p.TagNumber == tagNumber);
+                      var currentPt = Agv.NavigationState.NextNavigtionPoints.FirstOrDefault(p => p.TagNumber == e.tagNumber);
                       if (currentPt == null)
                           return;
                       //Agv.NavigationState.CurrentMapPoint = currentPt;

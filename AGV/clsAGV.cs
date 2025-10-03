@@ -235,7 +235,7 @@ namespace VMSystem.AGV
                 return false;
             if (!NearLaserTriggeringStopWatch.IsRunning)
                 return false;
-            return Debugger.IsAttached ? NearLaserTriggeringStopWatch.Elapsed.TotalSeconds > 10 :
+            return Debugger.IsAttached ? NearLaserTriggeringStopWatch.Elapsed.TotalSeconds > 30 :
                                             NearLaserTriggeringStopWatch.Elapsed > TimeSpan.FromMinutes(3);
         }
 
@@ -257,7 +257,7 @@ namespace VMSystem.AGV
         private bool _connected = false;
         public DateTime lastTimeAliveCheckTime = DateTime.MinValue;
 
-        public event EventHandler<int> OnMapPointChanged;
+        public event EventHandler<(int newTag, int oldTag)> OnMapPointChanged;
         public static event EventHandler<(IAGV agv, double currentMileage)> OnMileageChanged;
         public event EventHandler<string> OnTaskCancel;
         public event EventHandler OnAGVStatusDown;
@@ -645,7 +645,7 @@ namespace VMSystem.AGV
                     {
                         NavigationState.CurrentMapPoint = value;
 
-                        OnMapPointChanged?.Invoke(this, value.TagNumber);
+                        OnMapPointChanged?.Invoke(this, (value.TagNumber, previousMapPoint.TagNumber));
                         int previousTag = (int)(previousMapPoint?.TagNumber);
                         logger.Info($"[{Name}]-Tag Location Change to {value.TagNumber} (Previous : {previousTag})");
                         if (value.IsEquipment)
@@ -663,10 +663,9 @@ namespace VMSystem.AGV
                         StaMap.RegistPoint(Name, value, out string Registerrmsg);
 
                         TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(new List<string>() { value.Graph.Display });
-
+                        OnMapPointChanged?.Invoke(this, (value.TagNumber, previousMapPoint.TagNumber));
                         previousMapPoint = value;
                         previousMapPoint.Direction = this.states.Coordination.Theta;
-                        OnMapPointChanged?.Invoke(this, value.TagNumber);
                         MCSCIMService.VehicleCoordinateChangedReport(AgvIDStr, value.X.ToString() + "", value.Y.ToString());
                         RegionManager.UpdateRegion(this);
                     }

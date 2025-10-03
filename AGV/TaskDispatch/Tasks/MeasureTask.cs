@@ -67,11 +67,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
         }
 
-        private void Agv_OnMapPointChanged(object? sender, int tag)
+        private void Agv_OnMapPointChanged(object? sender, (int tag, int oldTag) e)
         {
             try
             {
-                bool isReachMeasureLeavingPoint = tag == TaskDonwloadToAGV.OutPointOfLeaveWorkstation.Point_ID;
+                bool isReachMeasureLeavingPoint = e.tag == TaskDonwloadToAGV.OutPointOfLeaveWorkstation.Point_ID;
                 if (isReachMeasureLeavingPoint)
                 {
                     NotifyServiceHelper.INFO($"{Agv.Name} Finish Measure Task And Leave Bay!");
@@ -96,7 +96,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
                 else
                 {
-                    NotifyServiceHelper.INFO($"{Agv.Name} Reach Tag {tag} And Start Measure!");
+                    NotifyServiceHelper.INFO($"{Agv.Name} Reach Tag {e.tag} And Start Measure!");
                 }
             }
             catch (Exception ex)

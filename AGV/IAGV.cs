@@ -106,7 +106,7 @@ namespace VMSystem.AGV
         bool IsDeepChargeRequired();
 
         event EventHandler<string> OnTaskCancel;
-        event EventHandler<int> OnMapPointChanged;
+        event EventHandler<(int newTag,int oldTag)> OnMapPointChanged;
         event EventHandler OnAGVStatusDown;
 
         TaskExecuteHelper TaskExecuter { get; set; }

@@ -324,11 +324,11 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             }
         }
 
-        private void HandleAGVMapPointChanged(object? sender, int tag)
+        private void HandleAGVMapPointChanged(object? sender, (int tag,int oldTag) e)
         {
             int lastTag = TagsTracking.LastOrDefault();
-            if (lastTag != tag)
-                TagsTracking.Add(tag);
+            if (lastTag != e.tag)
+                TagsTracking.Add(e.tag);
         }
 
         public virtual void BuildTransportCommandDto()

@@ -6,6 +6,8 @@ using AGVSystemCommonNet6.DevicesControl;
 using AGVSystemCommonNet6.MAP;
 using System.Collections.Generic;
 using System.Linq;
+using VMSystem.Services;
+using VMSystem.TrafficControl;
 using static AGVSystemCommonNet6.MAP.MapPoint;
 using static AGVSystemCommonNet6.MAP.PathFinder;
 
@@ -34,9 +36,20 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public override VehicleMovementStage Stage => VehicleMovementStage.Traveling_To_Destine;
 
 
-        private void Agv_OnMapPointChanged(object? sender, int e)
+        private void Agv_OnMapPointChanged(object? sender,( int tag,int oldTag) e)
         {
-            var currentPt = Agv.NavigationState.NextNavigtionPoints.FirstOrDefault(p => p.TagNumber == e);
+            try
+            {
+                var _lastPt = StaMap.GetPointByTagNumber(e.oldTag);
+                if (_lastPt != null)
+                    PartsAGVSHelper.UnRegistStationRequestToAGVS(new List<string>() { _lastPt.Graph.Display });
+
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex);
+            }
+            var currentPt = Agv.NavigationState.NextNavigtionPoints.FirstOrDefault(p => p.TagNumber == e.tag);
             if (currentPt != null)
             {
                 Agv.NavigationState.CurrentMapPoint = currentPt;
