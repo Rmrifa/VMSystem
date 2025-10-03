@@ -1330,7 +1330,7 @@ namespace VMSystem.AGV
             message = "";
 
             //一律接受充電任務
-            if (orderAction == ACTION_TYPE.Charge || orderAction == ACTION_TYPE.DeepCharge || batteryStatus == IAGV.BATTERY_STATUS.HIGH)
+            if (orderAction == ACTION_TYPE.Charge || orderAction == ACTION_TYPE.ExchangeBattery || orderAction == ACTION_TYPE.DeepCharge || batteryStatus == IAGV.BATTERY_STATUS.HIGH)
                 return true;
             //電池低電量與電量未知不可接收任務
             if (batteryStatus != IAGV.BATTERY_STATUS.DEEPCHARGING && batteryStatus <= IAGV.BATTERY_STATUS.LOW)

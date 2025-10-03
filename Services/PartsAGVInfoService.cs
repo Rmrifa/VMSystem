@@ -22,60 +22,55 @@ namespace VMSystem.Services
 
         private async Task DoWork()
         {
+            var scope = scopeFactory.CreateAsyncScope();
+            AGVSystemCommonNet6.PartsModels.PartsAGVS_InfoContext context = scope.ServiceProvider.GetRequiredService<AGVSystemCommonNet6.PartsModels.PartsAGVS_InfoContext>();
+
             while (true)
             {
                 try
                 {
+                    AGVSystemCommonNet6.PartsModels.PartsAGVS_InfoContext _context = context;
+                    var agvInfos = _context.Agvinfos.AsNoTracking().ToList();
 
-                    using (var scope = scopeFactory.CreateAsyncScope())
+                    Console.WriteLine(agvInfos.ToJson());
+                    foreach (var item in agvInfos)
                     {
-                        using (AGVSystemCommonNet6.PartsModels.PartsAGVS_InfoContext context = scope.ServiceProvider.GetRequiredService<AGVSystemCommonNet6.PartsModels.PartsAGVS_InfoContext>())
+                        var _agvName = "Parts_" + item.Agvname.TrimEnd(new char[1] { ' ' });
+                        var _location = item.CurrentTagNumber.TrimEnd(new char[1] { ' ' });
+                        var _taskName = item.DoTaskName.TrimEnd(new char[1] { ' ' });
+                        var battery = item.Agvbattery;
+                        var cstID = item.Stage1Cstid;
+                        clsEnums.MAIN_STATUS mainStatus = _taskName == "" ? clsEnums.MAIN_STATUS.IDLE : clsEnums.MAIN_STATUS.RUN;
+                        VMSManager.UpdatePartsAGVInfo(_agvName, _location);
+
+                        (string from, string to, string taskCstID) = GetTaskFromTo(ref _context, _taskName);
+
+                        if (PartsAGVStatueDtoStored.TryGetValue(_agvName, out var state))
                         {
-                            AGVSystemCommonNet6.PartsModels.PartsAGVS_InfoContext _context = context;
-                            var agvInfos = _context.Agvinfos.AsNoTracking().ToList();
-
-                            Console.WriteLine(agvInfos.ToJson());
-                            foreach (var item in agvInfos)
+                            state.TaskName = _taskName;
+                            state.BatteryLevel_1 = (double)battery;
+                            state.StationName = _location;
+                            state.Connected = true;
+                            state.OnlineStatus = clsEnums.ONLINE_STATE.ONLINE;
+                            state.Simulation = false;
+                            state.MainStatus = mainStatus;
+                            state.CargoStatus = cstID == "" ? 0 : 1;
+                            state.CurrentCarrierID = cstID;
+                            state.TaskSourceStationName = from;
+                            state.TaskDestineStationName = to;
+                        }
+                        else
+                        {
+                            PartsAGVStatueDtoStored.Add(_agvName, new clsAGVStateDto
                             {
-                                var _agvName = "Parts_" + item.Agvname.TrimEnd(new char[1] { ' ' });
-                                var _location = item.CurrentTagNumber.TrimEnd(new char[1] { ' ' });
-                                var _taskName = item.DoTaskName.TrimEnd(new char[1] { ' ' });
-                                var battery = item.Agvbattery;
-                                var cstID = item.Stage1Cstid;
-                                clsEnums.MAIN_STATUS mainStatus = _taskName == "" ? clsEnums.MAIN_STATUS.IDLE : clsEnums.MAIN_STATUS.RUN;
-                                VMSManager.UpdatePartsAGVInfo(_agvName, _location);
-
-                                (string from, string to, string taskCstID) = GetTaskFromTo(ref _context, _taskName);
-
-                                if (PartsAGVStatueDtoStored.TryGetValue(_agvName, out var state))
-                                {
-                                    state.TaskName = _taskName;
-                                    state.BatteryLevel_1 = (double)battery;
-                                    state.StationName = _location;
-                                    state.Connected = true;
-                                    state.OnlineStatus = clsEnums.ONLINE_STATE.ONLINE;
-                                    state.Simulation = false;
-                                    state.MainStatus = mainStatus;
-                                    state.CargoStatus = cstID == "" ? 0 : 1;
-                                    state.CurrentCarrierID = cstID;
-                                    state.TaskSourceStationName = from;
-                                    state.TaskDestineStationName = to;
-                                }
-                                else
-                                {
-                                    PartsAGVStatueDtoStored.Add(_agvName, new clsAGVStateDto
-                                    {
-                                        AGV_Name = _agvName,
-                                        TaskName = _taskName,
-                                        BatteryLevel_1 = (double)battery,
-                                        StationName = _location,
-                                        Connected = true,
-                                        OnlineStatus = clsEnums.ONLINE_STATE.ONLINE,
-                                        MainStatus = mainStatus
-                                    });
-                                }
-                            }
-
+                                AGV_Name = _agvName,
+                                TaskName = _taskName,
+                                BatteryLevel_1 = (double)battery,
+                                StationName = _location,
+                                Connected = true,
+                                OnlineStatus = clsEnums.ONLINE_STATE.ONLINE,
+                                MainStatus = mainStatus
+                            });
                         }
                     }
                 }

@@ -308,7 +308,7 @@ namespace VMSystem
                         bool _registSuccess = RegistDictionary.TryAdd(mpt.TagNumber, mpt.RegistInfo);
                         if (_registSuccess)
                         {
-                            logger.Info($"{Name} Regist {TagNumber} (Now is {agv.currentMapPoint.TagNumber})");
+                            logger.Info($"{Name} Regist {TagNumber} (Now is {agv?.currentMapPoint.TagNumber})");
                         }
                         else if (mpt.RegistInfo.RegisterAGVName == agv.Name)
                         {

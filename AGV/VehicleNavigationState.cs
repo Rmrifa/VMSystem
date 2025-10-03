@@ -495,6 +495,9 @@ namespace VMSystem.AGV
                         Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra,
                         OnlyNormalPoint = true,
                     });
+
+                    if (result == null)
+                        return 0;
                     return result.total_travel_distance;
                 }
                 catch (Exception)
