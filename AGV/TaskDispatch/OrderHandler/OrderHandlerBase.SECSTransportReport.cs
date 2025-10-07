@@ -2,6 +2,7 @@
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.Microservices.MCS;
+using AGVSystemCommonNet6.Microservices.MCSCIM;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.Microservices.MCS.MCSCIMService;
 
@@ -29,7 +30,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         {
             try
             {
-                AGVSystemCommonNet6.Microservices.MCSCIM.TransferReportConfiguration.clsResultCodes transferResultCodes = secsConfigsService.transferReportConfiguration.ResultCodes;
+                clsTransferCompletedResultCodes transferResultCodes = secsConfigsService.transferReportConfiguration.ResultCodes;
 
                 if (!bypassOrderTransferedCheck && (OrderData.isVehicleAssignedChanged))
                     return;
@@ -76,7 +77,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     }
                     else
                     {
-                        transportCommand.ResultCode = secsConfigsService.transferReportConfiguration.GetResultCode(alarm);
+                        transportCommand.ResultCode = secsConfigsService.transferReportConfiguration.GetTransferCompResultCode(alarm);
                     }
                     await Task.Delay(100);
                 }
