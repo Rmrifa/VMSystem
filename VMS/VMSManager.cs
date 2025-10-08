@@ -261,7 +261,7 @@ namespace VMSystem.VMS
                 BatteryLevel2 = agvDto.BatteryLevel_2,
                 IsDedicateVehicle = agvDto.IsDedicateActivated,
                 DedicateServiceStations = agvDto.DedicateSiteTags,
-                DedicateChargeStationUID =agvDto.DedicateChargeStationUID
+                DedicateChargeStationUID = agvDto.DedicateChargeStationUID
             };
         }
 
@@ -664,7 +664,9 @@ namespace VMSystem.VMS
                         tk.State = TASK_RUN_STATUS.CANCEL;
                     });
                     await AGVSDbContext.SaveChangesAsync();
-                    if (_order != null && hostAction == "cancel")
+
+                    bool _isUerCancelMCSOrder = _order != null && _order.isFromMCS && hostAction != "cancel" && hostAction != "abort";
+                    if (_isUerCancelMCSOrder || (_order != null && hostAction == "cancel"))
                     {
                         OrderHandlerFactory orderFactory = new OrderHandlerFactory();
                         OrderHandlerBase Orderhander = orderFactory.CreateHandler(_order);
@@ -676,30 +678,6 @@ namespace VMSystem.VMS
                              await MCSCIMService.TransferCancelCompletedReport(transferCDto);
                          });
                     }
-                    //if (_order != null && !string.IsNullOrEmpty(hostAction))
-                    //{
-                    //    OrderHandlerFactory orderFactory = new OrderHandlerFactory();
-                    //    OrderHandlerBase Orderhander = orderFactory.CreateHandler(_order);
-
-                    //    TransportCommandDto transferCDto = Orderhander.transportCommand;
-
-                    //    if (hostAction == "cancel")
-                    //    {
-                    //        _ = MCSCIMService.TransferCancelInitiatedReport(transferCDto).ContinueWith(async t =>
-                    //         {
-                    //             await MCSCIMService.TransferCancelCompletedReport(transferCDto);
-                    //         });
-                    //    }
-
-                    //    if (hostAction == "abort")
-                    //    {
-                    //        _ = MCSCIMService.TransferAbortInitiatedReport(transferCDto).ContinueWith(async t =>
-                    //        {
-                    //            await MCSCIMService.TransferAbortCompletedReport(transferCDto);
-                    //        });
-                    //    }
-                    //}
-
                     return true;
                 }
                 OnTaskCancelRequesting?.Invoke(null, task_name);
@@ -800,12 +778,12 @@ namespace VMSystem.VMS
 
             foreach (var item in vehicleDedicateInfos)
             {
-                var agvEntity = AllAGV.FirstOrDefault(agv => agv.Name== item.vehicleName);
+                var agvEntity = AllAGV.FirstOrDefault(agv => agv.Name == item.vehicleName);
                 if (agvEntity == null)
                     continue;
 
-                agvEntity.options.IsDedicateVehicle= item.enable;
-                agvEntity.options.DedicateServiceStations= item.serviceStations;
+                agvEntity.options.IsDedicateVehicle = item.enable;
+                agvEntity.options.DedicateServiceStations = item.serviceStations;
 
 
             }

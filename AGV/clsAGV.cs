@@ -1384,6 +1384,9 @@ namespace VMSystem.AGV
 
         public async Task CancelTaskAsync(string task_name, bool ismanual, string reason, string? hostAction = "")
         {
+            TaskBase currentTask = this.CurrentRunningTask();
+            bool isTaskExecuting = currentTask.TaskName == task_name;
+            bool isUserAbortMCSOrder = isTaskExecuting && currentTask.OrderData.isFromMCS && (hostAction != "cancel" && hostAction != "abort");
             try
             {
                 TransportCommandDto transferCommand = taskDispatchModule.OrderHandler.transportCommand;
@@ -1397,7 +1400,7 @@ namespace VMSystem.AGV
                         });
                     }
 
-                    if (hostAction == "abort")
+                    if (hostAction == "abort"|| isUserAbortMCSOrder)
                     {
                         _ = MCSCIMService.TransferAbortInitiatedReport(transferCommand).ContinueWith(async t =>
                         {
@@ -1420,8 +1423,6 @@ namespace VMSystem.AGV
 
 
 
-            TaskBase currentTask = this.CurrentRunningTask();
-            bool isTaskExecuting = currentTask.TaskName == task_name;
             OnTaskCancel?.Invoke(this, task_name);
 
 
