@@ -206,7 +206,7 @@ namespace VMSystem.Services.Navigation
                             }
 
                             // 如果衝突的車輛正在等待退出工作站，旋轉若不會與其當前站點的body region干涉，也是做不干涉
-                            if (isConflicPtIsAGVCurrentTag && !isRotationConclifTo(owner, _agv))
+                            if (isConflicPtIsAGVCurrentTag &&  _agv.main_state != clsEnums.MAIN_STATUS.RUN && !isRotationConclifTo(owner, _agv))
                             {
                                 continue;
                             }
@@ -259,8 +259,11 @@ namespace VMSystem.Services.Navigation
             bool isConflic = true;
             double sideLen = refAgv.main_state == clsEnums.MAIN_STATUS.RUN ? checkRotationAgv.NavigationState.lengthWithExpand : checkRotationAgv.NavigationState.vehicleLength;
             var rotationRegion = Tools.CreateSquare(checkRotationAgv.currentMapPoint, sideLen);
-            isConflic = refAgv.AGVCurrentPointGeometery.IsIntersectionTo(rotationRegion);
+            bool agvBodyConflic = refAgv.AGVCurrentPointGeometery.IsIntersectionTo(rotationRegion);
 
+            //bool conflicRemainPathConverRegions = refAgv.NavigationState.NextPathOccupyRegions.Any(reg => reg.IsIntersectionTo(rotationRegion));
+            //isConflic = agvBodyConflic || conflicRemainPathConverRegions;
+            isConflic = agvBodyConflic;
             return isConflic;
         }
 
