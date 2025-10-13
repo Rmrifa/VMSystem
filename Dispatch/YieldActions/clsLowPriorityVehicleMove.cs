@@ -78,11 +78,11 @@ namespace VMSystem.Dispatch.YieldActions
             int destineOfHighPVehicle = _HightPriorityVehicle.CurrentRunningTask().DestineTag;
             (var shorestPathInfoOfHighPVehicle, var secondaryPathInfoOfHighPVehicle) = await planer.GetPathPlanResult(_HightPriorityVehicle, _HightPriorityVehicle.currentMapPoint.TagNumber, destineOfHighPVehicle);
 
-            var predicPathRegionOfHPV = Tools.GetPathRegionsWithRectangle(shorestPathInfoOfHighPVehicle.path, _HightPriorityVehicle.NavigationState.widthWithExpand, _HightPriorityVehicle.NavigationState.lengthWithExpand);
 
             MapCircleArea lastRotationAreaOfHpv = shorestPathInfoOfHighPVehicle.path.Last().GetCircleArea(ref highProrityVehicle);
 
             cannotAvoidPartToPoints.AddRange(shorestPathInfoOfHighPVehicle.path);
+            cannotAvoidPartToPoints.AddRange(secondaryPathInfoOfHighPVehicle.path);
 
             //被設置不可抵達的點位
             cannotAvoidPartToPoints.AddRange(toAvoidVehicle.GetCanNotReachMapPoints());
