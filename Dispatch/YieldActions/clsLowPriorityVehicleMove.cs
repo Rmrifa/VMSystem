@@ -81,8 +81,10 @@ namespace VMSystem.Dispatch.YieldActions
 
             MapCircleArea lastRotationAreaOfHpv = shorestPathInfoOfHighPVehicle.path.Last().GetCircleArea(ref highProrityVehicle);
 
-            cannotAvoidPartToPoints.AddRange(shorestPathInfoOfHighPVehicle.path);
-            cannotAvoidPartToPoints.AddRange(secondaryPathInfoOfHighPVehicle.path);
+            if (shorestPathInfoOfHighPVehicle != null)
+                cannotAvoidPartToPoints.AddRange(shorestPathInfoOfHighPVehicle.path);
+            if (secondaryPathInfoOfHighPVehicle != null)
+                cannotAvoidPartToPoints.AddRange(secondaryPathInfoOfHighPVehicle.path);
 
             //被設置不可抵達的點位
             cannotAvoidPartToPoints.AddRange(toAvoidVehicle.GetCanNotReachMapPoints());
