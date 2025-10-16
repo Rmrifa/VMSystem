@@ -499,10 +499,6 @@ namespace VMSystem.AGV
                                 OrderHandler.StartOrder(agv);
                                 OrderHandler.OnTaskCanceled += OrderHandler_OnTaskCanceled;
                                 OrderHandler.OnOrderFinish += OrderHandler_OnOrderFinish;
-                                if (_ExecutingTask.Action == ACTION_TYPE.Charge || _ExecutingTask.Action == ACTION_TYPE.DeepCharge)
-                                {
-                                    (OrderHandler as ChargeOrderHandler).onAGVChargeOrderDone += HandleAGVChargeTaskRedoRequest;
-                                }
                                 OrderExecuteState = AGV_ORDERABLE_STATUS.EXECUTING;
                                 // _taskListFromAGVS.RemoveAt(_taskListFromAGVS.FindIndex(tk => tk.TaskName == _ExecutingTask.TaskName));
                                 await Task.Delay(1000);
@@ -580,52 +576,6 @@ namespace VMSystem.AGV
             OrderHandler.OnTaskCanceled -= OrderHandler_OnTaskCanceled;
             taskList.RemoveAll(task => task == null || task?.TaskName == e.OrderData.TaskName);
             NotifyServiceHelper.INFO($"任務-{e.OrderData.TaskName} 已取消.");
-        }
-
-        private void HandleAGVChargeTaskRedoRequest(object? sender, ChargeOrderHandler orderHandler)
-        {
-            if (orderHandler.OrderData.Action == ACTION_TYPE.DeepCharge)
-                agv.StartDeepCharging();
-            orderHandler.onAGVChargeOrderDone -= HandleAGVChargeTaskRedoRequest;
-            if (agv.main_state != clsEnums.MAIN_STATUS.IDLE && agv.main_state != MAIN_STATUS.Charging)
-                return;
-            ConfirmAGVChargeState(orderHandler);
-        }
-
-        private async Task ConfirmAGVChargeState(ChargeOrderHandler orderHandler)
-        {
-            try
-            {
-
-                _IsChargeStatesChecking = true;
-                if (agv.batteryStatus >= IAGV.BATTERY_STATUS.MIDDLE_HIGH)
-                    return;
-
-                CancellationTokenSource stateIncorrectConfrimCts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-                Stopwatch stopwatch = Stopwatch.StartNew();
-                while (agv.main_state == MAIN_STATUS.IDLE)
-                {
-                    orderHandler.RunningTask.TrafficWaitingState.SetDisplayMessage($"確認充電狀態中-{stopwatch.Elapsed.ToString("mm\\:ss")}");
-                    await Task.Delay(1);
-                    if (stateIncorrectConfrimCts.IsCancellationRequested)
-                    {
-                        logger.Warn($"{agv.Name} 完成充電任務已經過20秒仍未充電 且電量低於強制充電設定，重新發起充電任務");
-                        OrderHandler.OrderData.State = TASK_RUN_STATUS.WAIT;
-                        VMSManager.HandleTaskDBChangeRequestRaising(this, orderHandler.OrderData);
-                        return;
-                    }
-                }
-
-            }
-            catch (Exception ex)
-            {
-                throw ex;
-            }
-            finally
-            {
-                orderHandler.RunningTask.TrafficWaitingState.SetStatusNoWaiting();
-                _IsChargeStatesChecking = false;
-            }
         }
 
         private async Task CreateAutoParkOrder(ACTION_TYPE action, int StationTag = -1)

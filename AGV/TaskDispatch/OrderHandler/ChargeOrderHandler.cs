@@ -2,6 +2,7 @@
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.MAP;
+using AGVSystemCommonNet6.Microservices.AGVS;
 using System.Diagnostics;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl.ConflicDetection;
@@ -23,7 +24,9 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         protected override void _SetOrderAsFinishState(bool isLoadAtTransferStation)
         {
             base._SetOrderAsFinishState(isLoadAtTransferStation);
-            onAGVChargeOrderDone?.Invoke(this, this);
+            string agvID = Agv.Name;
+            int stationTag = Agv.currentMapPoint.TagNumber;
+            AGVSSerivces.CHARGE_STATION.ChargeOrderNormalDoneReportAsync(agvID, stationTag);
         }
         public override async Task StartOrder(IAGV Agv)
         {
