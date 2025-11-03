@@ -683,6 +683,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     break;
                                 }
                             }
+                            else if (Agv.main_state == clsEnums.MAIN_STATUS.IDLE)
+                            {
+                                await ReplanWork("等待AGV抵達(子)終點途中車輛IDLE", true);
+                                searchStartPt = Agv.currentMapPoint;
+                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                break;
+
+                            }
                             searchStartPt = _previsousTrajectorySendToAGV.Any() ? _previsousTrajectorySendToAGV.ToMapPoints().Last() : Agv.currentMapPoint;
                             CurrentNavigationState = nextNavigationState;
                             //throw new TaskCanceledException();
