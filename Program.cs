@@ -29,7 +29,11 @@ await ProcessTools.TryExitAppWhenAlreadRunning(logger);
 
 Startup.ConfigurationInit(logger);
 EnvironmentVariables.AddUserVariableAsync("VMSInstall", Environment.CurrentDirectory);
-logger.Info("VMSystem Program Start");
+
+var appVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString();
+Console.Title = $"GPM-車輛管理系統(VMS)-v.{appVersion}";
+
+logger.Info($"VMSystem Program Start, Version:{appVersion}");
 try
 {
     SECSConfigsService _secsConfigsService = new SECSConfigsService(Path.Combine(AGVSConfigulator.SysConfigs.CONFIGS_ROOT_FOLDER, "SECSConfigs"));
@@ -146,7 +150,6 @@ try
     };
     try
     {
-        Startup.ConsoleInit();
         Startup.DBInit(builder, app);
         Startup.VMSInit();
         Startup.StaticFileInit(app);
