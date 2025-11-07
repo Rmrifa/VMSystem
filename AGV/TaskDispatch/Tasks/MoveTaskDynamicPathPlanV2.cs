@@ -1168,49 +1168,60 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             if (inRegionVehicle == null)
                 return false;
 
-            bool IsUpToLimit = !RegionManager.RegionsStates[region].IsEnterable;
-            if (IsUpToLimit)
+            if (RegionManager.RegionsStates.TryGetValue(region, out var regionState))
             {
-                Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT;
+                bool IsUpToLimit = !regionState.IsEnterable;
+                if (IsUpToLimit)
+                {
+                    Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT;
+                    return false;
+                }
+                if (!IsUpToLimit)
+                {
+                    Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.FOLLOWING;
+                    return true;
+                }
+
+                List<MapPoint> pointsOfRegion = region.GetPointsInRegion();
+
+                if (inRegionVehicle.NavigationState.NextNavigtionPoints.Count() == 0)
+                {
+                    Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT;
+                    return false;
+                }
+
+                MapPoint nextDestinePointOfInRegionVehicle = inRegionVehicle.NavigationState.NextNavigtionPoints.Last();
+                MapRegion nextDestineRegionOfInRegionVehicle = nextDestinePointOfInRegionVehicle.GetRegion();
+                MapRegion currentRegion = Agv.currentMapPoint.GetRegion();
+
+                if ((currentRegion.Name == nextDestineRegionOfInRegionVehicle.Name) && currentRegion.Name == region.Name)
+                {
+                    Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SAME_REGION;
+                    return true;
+                }
+
+                bool _NeedGoToPointToYieldPath = _WillInRegionVehicleGoHereSide();
+
+                if (!_NeedGoToPointToYieldPath && nextDestineRegionOfInRegionVehicle.Name != region.Name) //同向而且不會停在管制區內
+                {
+                    Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.FOLLOWING;
+                    return true;
+                }
+                Strategy = _NeedGoToPointToYieldPath ? SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT : SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.ANY;
+                return true;
+
+
+
+                //在管制區域內的車輛，未來是否會與當前等待車輛同邊(行徑路線反向)
+                bool _WillInRegionVehicleGoHereSide()
+                {
+                    return currentRegion.Name == nextDestineRegionOfInRegionVehicle.Name || region.Name == nextDestineRegionOfInRegionVehicle.Name;
+                }
+            }
+            else
+            {
+                logger.Warn($"Region - {region} 在 RegionManager.RegionsStates 字典中並不存在，TryGetWaitingPointSelectStregy 返回 'false', 'Strategy' = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.ANY ");
                 return false;
-            }
-            if (!IsUpToLimit)
-            {
-                Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.FOLLOWING;
-                return true;
-            }
-
-            List<MapPoint> pointsOfRegion = region.GetPointsInRegion();
-
-            if (inRegionVehicle.NavigationState.NextNavigtionPoints.Count() == 0)
-            {
-                Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT;
-                return false;
-            }
-
-            MapPoint nextDestinePointOfInRegionVehicle = inRegionVehicle.NavigationState.NextNavigtionPoints.Last();
-            MapRegion nextDestineRegionOfInRegionVehicle = nextDestinePointOfInRegionVehicle.GetRegion();
-            MapRegion currentRegion = Agv.currentMapPoint.GetRegion();
-
-            if ((currentRegion.Name == nextDestineRegionOfInRegionVehicle.Name) && currentRegion.Name == region.Name)
-            {
-                Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SAME_REGION;
-                return true;
-            }
-
-            bool _NeedGoToPointToYieldPath = _WillInRegionVehicleGoHereSide();
-
-            if (!_NeedGoToPointToYieldPath && nextDestineRegionOfInRegionVehicle.Name != region.Name) //同向而且不會停在管制區內
-            {
-                Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.FOLLOWING;
-                return true;
-            }
-            Strategy = _NeedGoToPointToYieldPath ? SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT : SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.ANY;
-            return true;
-            //在管制區域內的車輛，未來是否會與當前等待車輛同邊(行徑路線反向)
-            bool _WillInRegionVehicleGoHereSide()
-            {
-                return currentRegion.Name == nextDestineRegionOfInRegionVehicle.Name || region.Name == nextDestineRegionOfInRegionVehicle.Name;
             }
         }
         protected bool IsPathPassMuiltRegions(List<MapPoint> nextPath, out List<MapRegion> regions, out MapRegion NextRegion)
