@@ -126,14 +126,16 @@ namespace VMSystem.Dispatch
                             if (_taskDto.DesignatedAGVName != "")
                                 continue;
 
-                            if (TryAssignDedicateVehicle(_taskDto, out IAGV assignedAGV))
+                            if (TryAssignDedicateVehicle(_taskDto, out IAGV assignedAGV, out bool isNeedUseDedicateVehicleButNoAGVReady))
                             {
+                                if (isNeedUseDedicateVehicleButNoAGVReady)
+                                    continue;
+
                                 _taskDto.DesignatedAGVName = assignedAGV.Name;
                                 _taskDto.isSpeficVehicleAssigned = true;
                             }
                             else
                             {
-
 
                                 TryGetNotAssignToVehiclesByRules(_taskDto, out List<string> noAssignToCandidateAGVNameList);
 
@@ -175,9 +177,10 @@ namespace VMSystem.Dispatch
 
         }
 
-        private bool TryAssignDedicateVehicle(clsTaskDto taskDto, out IAGV assignedAGV)
+        private bool TryAssignDedicateVehicle(clsTaskDto taskDto, out IAGV assignedAGV, out bool isNeedUseDedicateVehicleButNoAGVReady)
         {
             assignedAGV = null;
+            isNeedUseDedicateVehicleButNoAGVReady = false;
 
             var dedicateVehicles = VMSManager.AllAGV.Where(agv => agv.options.IsDedicateVehicle)
                                                     .Where(agv => agv.options.DedicateServiceStations.Contains(taskDto.From_Station_Tag) || agv.options.DedicateServiceStations.Contains(taskDto.To_Station_Tag))
@@ -185,8 +188,14 @@ namespace VMSystem.Dispatch
 
             if (dedicateVehicles.Any())
             {
+                var _usableVehicles = dedicateVehicles.Where(agv => agv.CheckOutOrderExecutableByBatteryStatusAndChargingStatus(ACTION_TYPE.Carry, out string msg))
+                                                      .ToList();
 
-                assignedAGV = dedicateVehicles.First();
+                isNeedUseDedicateVehicleButNoAGVReady = !_usableVehicles.Any();
+
+                if (_usableVehicles.Any())
+                    assignedAGV = _usableVehicles.First();
+
                 return true;
             }
 
