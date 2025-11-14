@@ -144,7 +144,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 bool _isWaitingForNotMovableVehicle = Agv.NavigationState.currentConflicToAGV?.online_state == clsEnums.ONLINE_STATE.OFFLINE ||
                                                                    Agv.NavigationState.currentConflicToAGV?.main_state == clsEnums.MAIN_STATUS.DOWN;
 
-                                bool noPathTooLong = !_isWaitingForLoadUnloadingVehicle && noPathGetTimer.Elapsed.TotalSeconds > 60;
+                                bool noPathTooLong = !_isWaitingForLoadUnloadingVehicle && noPathGetTimer.Elapsed.TotalSeconds > 10;
 
                                 PathPlaner planner = new PathPlaner(new PathPlaner.PlanerOptions
                                 {
@@ -509,7 +509,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                                 else
                                 {
-                                    subStage = Stage;
                                     CurrentNavigationState = NAVIGATION_STATE.DispatchTaskToVehicleProcess;
                                 }
                             }

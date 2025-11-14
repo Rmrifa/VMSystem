@@ -33,7 +33,7 @@ namespace VMSystem.Services.Navigation
             mapUse = this.options.speficMap ?? StaMap.Map;
         }
 
-        public async Task<(PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper)> GetPathPlanResult(IAGV owner, int source, int destine)
+        public async Task<(PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper)> GetPathPlanResult(IAGV owner, int source, int destine, bool isGetShortPathWithoutConsiderConstrain = false)
         {
             if (destine <= 0)
             {
@@ -48,7 +48,7 @@ namespace VMSystem.Services.Navigation
                 Algorithm = algorithm,
                 OnlyNormalPoint = true,
                 Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
-                ConstrainTags = _GetConstrainOfShorestPath(owner),
+                ConstrainTags = isGetShortPathWithoutConsiderConstrain ? new() : _GetConstrainOfShorestPath(owner),
                 MapUse = mapUse
             };
 
@@ -206,7 +206,7 @@ namespace VMSystem.Services.Navigation
                             }
 
                             // 如果衝突的車輛正在等待退出工作站，旋轉若不會與其當前站點的body region干涉，也是做不干涉
-                            if (isConflicPtIsAGVCurrentTag &&  _agv.main_state != clsEnums.MAIN_STATUS.RUN && !isRotationConclifTo(owner, _agv))
+                            if (isConflicPtIsAGVCurrentTag && _agv.main_state != clsEnums.MAIN_STATUS.RUN && !isRotationConclifTo(owner, _agv))
                             {
                                 continue;
                             }

@@ -6,6 +6,7 @@ using NLog.Fluent;
 using System.Diagnostics;
 using VMSystem.AGV;
 using VMSystem.AGV.TaskDispatch.Tasks;
+using VMSystem.Dispatch.Regions;
 using VMSystem.Extensions;
 using VMSystem.Services.Navigation;
 using VMSystem.TrafficControl;
@@ -76,10 +77,17 @@ namespace VMSystem.Dispatch.YieldActions
                 speficMap = StaMap.Map.Clone()
             });
             int destineOfHighPVehicle = _HightPriorityVehicle.CurrentRunningTask().DestineTag;
-            (var shorestPathInfoOfHighPVehicle, var secondaryPathInfoOfHighPVehicle) = await planer.GetPathPlanResult(_HightPriorityVehicle, _HightPriorityVehicle.currentMapPoint.TagNumber, destineOfHighPVehicle);
+            (var shorestPathInfoOfHighPVehicle, var secondaryPathInfoOfHighPVehicle) = await planer.GetPathPlanResult(_HightPriorityVehicle, _HightPriorityVehicle.currentMapPoint.TagNumber
+                                                                                                                        , destineOfHighPVehicle, isGetShortPathWithoutConsiderConstrain: true);
 
 
-            MapCircleArea lastRotationAreaOfHpv = shorestPathInfoOfHighPVehicle.path.Last().GetCircleArea(ref highProrityVehicle);
+            MapCircleArea lastRotationAreaOfHpv = null;
+            if (shorestPathInfoOfHighPVehicle != null && shorestPathInfoOfHighPVehicle.path.Last() != null)
+                lastRotationAreaOfHpv = shorestPathInfoOfHighPVehicle.path.Last().GetCircleArea(ref highProrityVehicle);
+            else if (highProrityVehicle.main_state != clsEnums.MAIN_STATUS.RUN)
+            {
+                lastRotationAreaOfHpv = highProrityVehicle.currentMapPoint.GetCircleArea(ref highProrityVehicle);
+            }
 
             if (shorestPathInfoOfHighPVehicle != null)
                 cannotAvoidPartToPoints.AddRange(shorestPathInfoOfHighPVehicle.path);
@@ -100,6 +108,8 @@ namespace VMSystem.Dispatch.YieldActions
                 cannotAvoidPartToPoints = cannotAvoidPartToPoints.Union(nearPointsOfHPVCurrentPoint).ToList();
                 cannotAvoidPartToPoints = cannotAvoidPartToPoints.Union(nearPointsExtend).ToList();
             }
+
+
             List<int> tagListOfCannotAvoidPortTo = cannotAvoidPartToPoints.GetTagCollection().ToList();
 
             double[] distanceThres = TrafficControlCenter.TrafficControlParameters.DeadLockUse.searchRadiiForAvoidPoint;
@@ -166,7 +176,44 @@ namespace VMSystem.Dispatch.YieldActions
 
             if (!pathesCandidates.Any())
                 return null;
-            return pathesCandidates.First().Last();
+
+            var result = pathesCandidates.First().LastOrDefault();
+
+            if (result != null)
+            {
+                //如果 High Level 車輛的終點位於一個區域且該區域在加上lowlevel 車輛進入後將不可進入，則lowlevel車應該不可以到該區域避車
+                var regionOfDestineForHPV = destineOfHighPVehicle.GetMapPoint().GetRegion();
+                var regionOfAvoidPtForLPV = result.GetRegion();
+
+                if (regionOfDestineForHPV != null && regionOfAvoidPtForLPV != null && regionOfAvoidPtForLPV.Name == regionOfDestineForHPV.Name && regionOfDestineForHPV.InRegionVehicles.Count() + 1 >= regionOfDestineForHPV.MaxVehicleCapacity)
+                {
+                    int oriMaxVehicleCapacity = regionOfDestineForHPV.MaxVehicleCapacity;
+
+                    logger.Info($"因避車點與高優先度車輛的終點為相同區域({regionOfDestineForHPV.Name})，且該區域容量將在低優先度車輛進入後達上限，暫時將該區域可容納車輛數暫時 +1");
+
+                    regionOfDestineForHPV.MaxVehicleCapacity += 1;
+
+                    Task.Run(async () =>
+                    {
+                        while (_HightPriorityVehicle.currentMapPoint.GetRegion().Name != regionOfDestineForHPV.Name)
+                        {
+                            bool isAgvDown = _HightPriorityVehicle.main_state == clsEnums.MAIN_STATUS.DOWN;
+                            bool isAgvOffline = _HightPriorityVehicle.online_state == clsEnums.ONLINE_STATE.OFFLINE;
+                            bool isTaskCanceled = _HightPriorityVehicle.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
+                            if (isAgvDown || isAgvOffline || isTaskCanceled)
+                                break;
+
+                            logger.Info($"等待 {_HightPriorityVehicle.Name} 進入 {regionOfDestineForHPV.Name} 後恢復該區域可容納車輛數量({oriMaxVehicleCapacity})");
+                            await Task.Delay(1000);
+                        }
+                        regionOfDestineForHPV.MaxVehicleCapacity = oriMaxVehicleCapacity;
+                        logger.Info($"{regionOfDestineForHPV.Name} 可容納車輛數已恢復為 {oriMaxVehicleCapacity}");
+                    });
+                }
+            }
+
+            return result;
+
         }
 
     }
