@@ -69,7 +69,8 @@ namespace VMSystem.Services
                                 StationName = _location,
                                 Connected = true,
                                 OnlineStatus = clsEnums.ONLINE_STATE.ONLINE,
-                                MainStatus = mainStatus
+                                MainStatus = mainStatus,
+                                Model = clsEnums.AGV_TYPE.SUBMERGED_SHIELD_Parts
                             });
                         }
                     }
