@@ -1124,8 +1124,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             //                                               .OrderBy(pt => pt.CalculateDistance(Agv.currentMapPoint))
             //                                               .GetTagCollection()
             //                                               .FirstOrDefault();
+            double _GetRatio(int tag)
+            {
+                //如果候選 tag 在 AGV 過去之後可能會與其他車輛干涉，懲罰權重
 
-            int waitingTagSetting = region.EnteryTags.OrderBy(tag => Agv.GetMoveToDistance(tag)).FirstOrDefault();
+                IAGV _cureentAGV = Agv;
+                var circleAreaOfTag = tag.GetMapPoint().GetCircleArea(ref _cureentAGV, 1);
+                bool isAnyConflic = OtherAGV.Any(agv => agv.AGVRotaionGeometry.IsIntersectionTo(circleAreaOfTag));
+
+                return isAnyConflic ? 100 : 1;
+            }
+            int waitingTagSetting = region.EnteryTags.OrderBy(tag => Agv.GetMoveToDistance(tag) * _GetRatio(tag)).FirstOrDefault();
 
             List<MapPoint> pointsOfRegion = region.GetPointsInRegion();
             MapPoint neariestPointInRegion = region.GetNearestPointOfRegion(Agv);
@@ -1167,8 +1176,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             IAGV inRegionVehicle = inRegionVehicles.FirstOrDefault();
             if (inRegionVehicle == null)
                 return false;
-
-            if (RegionManager.RegionsStates.TryGetValue(region, out var regionState))
+            var regionState = RegionManager.GetRegionStateByName(region.Name);
+            if (regionState != null)
             {
                 bool IsUpToLimit = !regionState.IsEnterable;
                 if (IsUpToLimit)

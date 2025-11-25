@@ -738,12 +738,20 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             if (isAGVArriveWaitingPoint)
                             {
                                 Agv.NavigationState.ResetNavigationPoints();
-                                //Agv.NavigationState.currentConflicToAGV = RegionManager.RegionsStates[regionWaitingForPassOrIn].BookingRegionVehicles.
                                 UpdateStateDisplayMessage($"等待-{regionWaitingForPassOrIn.Name}可進入或通過");
                             }
                             await Task.Delay(1000);
                             bool isWaitTimeout = waitRegionEnterableTimer.Elapsed.TotalSeconds > 10;
-                            var regionState = RegionManager.RegionsStates[regionWaitingForPassOrIn];
+                            var regionState = RegionManager.GetRegionStateByName(regionWaitingForPassOrIn.Name);
+                            if (regionState == null)
+                            {
+                                waitRegionEnterableTimer.Reset();
+                                searchStartPt = await ReplanWork("Region Is Null. WTF. 重新開始正常導航");
+                                tempDestine = finalMapPoint;
+                                subStage = Stage;
+                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                break;
+                            }
                             if (isWaitTimeout)
                             {
                                 PathPlaner planner = new PathPlaner(new PathPlaner.PlanerOptions

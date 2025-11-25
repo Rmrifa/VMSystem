@@ -23,7 +23,7 @@ namespace VMSystem.Dispatch.Regions
             if (goalDestinPoint != null)
             {
                 goalDestinPotinRegion = goalDestinPoint.GetRegion();
-                regionStates = RegionManager.RegionsStates.FirstOrDefault(regState => regState.Key.Name == goalDestinPotinRegion.Name).Value;
+                regionStates = RegionManager.GetRegionStateByName(goalDestinPotinRegion.Name);
             }
 
         }

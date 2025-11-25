@@ -231,6 +231,11 @@ namespace VMSystem.Dispatch.Regions
 
             }
         }
+
+        internal static clsRegionControlState GetRegionStateByName(string name)
+        {
+            return RegionsStates.Values.FirstOrDefault(reg => reg.Region.Name == name);
+        }
     }
 
     public class clsRegionControlState : IDisposable
