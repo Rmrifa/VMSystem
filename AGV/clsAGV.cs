@@ -103,6 +103,16 @@ namespace VMSystem.AGV
                 TagSetup();
             }
             Task.Run(() => HandleAlarmCodesReported());
+            StaMap.OnDefaultMapChanged += HandleMapChanged;
+        }
+
+        private void HandleMapChanged(object? sender, Map e)
+        {
+            previousMapPoint = StaMap.GetPointByTagNumber(states.Last_Visited_Node);
+            if (online_state == ONLINE_STATE.ONLINE)
+            {
+                TryRegistCurrentPtSubRegistPointsAsync();
+            }
         }
 
         private void Options_OnTransferingCargoContentStateChanged(object? sender, EquipmentManagment.MainEquipment.clsEQ.RACK_CONTENT_STATE e)
@@ -1400,7 +1410,7 @@ namespace VMSystem.AGV
                         });
                     }
 
-                    if (hostAction == "abort"|| isUserAbortMCSOrder)
+                    if (hostAction == "abort" || isUserAbortMCSOrder)
                     {
                         _ = MCSCIMService.TransferAbortInitiatedReport(transferCommand).ContinueWith(async t =>
                         {
