@@ -247,7 +247,7 @@ namespace VMSystem.Dispatch
                 StaMap.TryGetPointByTagNumber(int.Parse(taskDto.To_Station), out ToStation);
 
 
-                List<AGV_TYPE> fromstation_agvtype = Tools.GetStationAcceptAGVType(FromStation, fromSlotHeight);
+                List<AGV_TYPE> fromstation_agvtype = Tools.GetStationAcceptAGVType(FromStation, fromSlotHeight, isFindTransferStation: true);
                 goalStation = FromStation;
 
 

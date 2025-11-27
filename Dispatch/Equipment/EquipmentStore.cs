@@ -8,9 +8,15 @@ namespace VMSystem.Dispatch.Equipment
     {
         public static Dictionary<string, clsEqInformation> EquipmentInfo = new Dictionary<string, clsEqInformation>();
 
-        internal static List<clsEnums.AGV_TYPE> GetEQAcceptAGVType(int tagNumber, int slotHeight = 0)
+        internal static List<clsEnums.AGV_TYPE> GetEQAcceptAGVType(int tagNumber, int slotHeight = 0, bool isFindTransferStation = false)
         {
-            clsEqInformation eqInfo = EquipmentInfo.Values.FirstOrDefault(eq => (eq.Tag == tagNumber || eq.SecondaryTag == tagNumber) && eq.Height == slotHeight);
+            clsEqInformation eqInfo = null;
+
+            if (isFindTransferStation)
+                eqInfo = EquipmentInfo.Values.FirstOrDefault(eq => (eq.Tag == tagNumber) && eq.Height == 0);
+            else
+                eqInfo = EquipmentInfo.Values.FirstOrDefault(eq => (eq.Tag == tagNumber || eq.SecondaryTag == tagNumber) && eq.Height == slotHeight);
+
             if (eqInfo != null)
             {
                 return new List<clsEnums.AGV_TYPE> { eqInfo.Accept_AGV_Type };

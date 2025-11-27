@@ -553,14 +553,14 @@ namespace VMSystem.TrafficControl
                 return result.total_travel_distance;
         }
 
-        public static List<AGV_TYPE> GetStationAcceptAGVType(MapPoint _workStationPoint, int slotHeight)
+        public static List<AGV_TYPE> GetStationAcceptAGVType(MapPoint _workStationPoint, int slotHeight, bool isFindTransferStation = false)
         {
             if (slotHeight > 0)
                 return new List<AGV_TYPE> { AGV_TYPE.FORK, AGV_TYPE.FORK_XL };
 
             if (_workStationPoint.StationType == STATION_TYPE.EQ || _workStationPoint.StationType == STATION_TYPE.EQ_LD || _workStationPoint.StationType == STATION_TYPE.EQ_ULD ||
                 (_workStationPoint.StationType == STATION_TYPE.Buffer_EQ && slotHeight == 0))
-                return EquipmentStore.GetEQAcceptAGVType(_workStationPoint.TagNumber, slotHeight);
+                return EquipmentStore.GetEQAcceptAGVType(_workStationPoint.TagNumber, slotHeight, isFindTransferStation);
             else if (_workStationPoint.StationType == STATION_TYPE.Buffer || _workStationPoint.StationType == STATION_TYPE.Charge_Buffer)
                 return new List<AGV_TYPE> { AGV_TYPE.FORK, AGV_TYPE.FORK_XL };
             else
