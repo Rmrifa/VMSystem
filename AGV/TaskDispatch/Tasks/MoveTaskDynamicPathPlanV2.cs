@@ -1180,25 +1180,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             if (regionState != null)
             {
                 bool IsUpToLimit = !regionState.IsEnterable;
-                if (IsUpToLimit)
+                if (IsUpToLimit || inRegionVehicle.NavigationState.NextNavigtionPoints.Count() == 0)
                 {
                     Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT;
                     return false;
-                }
-                if (!IsUpToLimit)
-                {
-                    Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.FOLLOWING;
-                    return true;
                 }
 
                 List<MapPoint> pointsOfRegion = region.GetPointsInRegion();
-
-                if (inRegionVehicle.NavigationState.NextNavigtionPoints.Count() == 0)
-                {
-                    Strategy = SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT;
-                    return false;
-                }
-
                 MapPoint nextDestinePointOfInRegionVehicle = inRegionVehicle.NavigationState.NextNavigtionPoints.Last();
                 MapRegion nextDestineRegionOfInRegionVehicle = nextDestinePointOfInRegionVehicle.GetRegion();
                 MapRegion currentRegion = Agv.currentMapPoint.GetRegion();

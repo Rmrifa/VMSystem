@@ -285,6 +285,43 @@ namespace VMSystem.Dispatch.Regions
                             BookingRegionVehicles = VMSManager.AllAGV.Where(agv => (agv.currentMapPoint.GetRegion().Name == Region.Name && !_IsAGVIDLEAtWorkStation(agv)) || _IsAGVExecuteOrderAndNavigationPathInRegion(agv, Region)).ToList();
                         else
                             BookingRegionVehicles = VMSManager.AllAGV.Where(agv => agv.currentMapPoint.GetRegion().Name == Region.Name || _IsAGVExecuteOrderAndNavigationPathInRegion(agv, Region)).ToList();
+
+                        //考慮車輛當前任務的終點是在該區域內停車、充電、放貨、搬運->已取完貨後要放貨
+
+                        if (BookingRegionVehicles.Any())
+                        {
+
+                            BookingRegionVehicles = BookingRegionVehicles.Where(agv => agv.CurrentRunningTask() != null)
+                                                                         .Where(agv => !_isVehicleNextDestineInCurrentRegion(agv))
+                                                                         .ToList();
+
+                            bool _isVehicleNextDestineInCurrentRegion(IAGV agv)
+                            {
+                                if (agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
+                                    return false;
+                                var currentTask = agv.CurrentRunningTask();
+                                var orderAction = currentTask.OrderData.Action;
+
+                                bool isDestineInCurrentRegion = currentTask.OrderData.To_Station_Tag.GetMapPoint().GetRegion().Name == this.Region.Name;
+
+                                if (!isDestineInCurrentRegion)
+                                    return false;
+
+                                if (orderAction == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.None ||
+                                    orderAction == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.Discharge)
+                                    return false;
+
+                                if (orderAction == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.Carry)
+                                {
+                                    bool isSourceInCurrentRegion = currentTask.OrderData.From_Station_Tag.GetMapPoint().GetRegion().Name == this.Region.Name;
+                                    if (currentTask.Stage == VehicleMovementStage.Traveling_To_Source && !isSourceInCurrentRegion)
+                                        return false;
+                                }
+
+                                return true;
+                            }
+                        }
+
                         return BookingRegionVehicles.Count() < Region.MaxVehicleCapacity;
                     }
 
