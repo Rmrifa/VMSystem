@@ -964,7 +964,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             if (requestArgs.alarmCode != ALARMS.NONE)
             {
 
-                AGVSSerivces.TRAFFICS.DisableRackColumnTemptory(conflicAGV.currentMapPoint.TagNumber);
+                //AGVSSerivces.TRAFFICS.DisableRackColumnTemptory(conflicAGV.currentMapPoint.TagNumber);
                 UpdateMoveStateMessage($"請求-{conflicAGV.Name}離開 {conflicAGV.currentMapPoint.ToString()}失敗...!!!");
                 await Task.Delay(1000);
                 throw new VMSException(requestArgs.alarmCode);

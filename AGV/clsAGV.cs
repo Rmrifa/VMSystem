@@ -566,14 +566,14 @@ namespace VMSystem.AGV
                     NavigationState.StateReset();
                     if (value == ONLINE_STATE.ONLINE)
                     {
-                        TryRestoreOccupiedRackColumn();
+                        //TryRestoreOccupiedRackColumn();
                         taskDispatchModule.OrderHandler.RunningTask = new MoveToDestineTask();
                         TryRegistCurrentPtSubRegistPointsAsync();
                     }
                     else
                     {
                         StaMap.UnRegistPointsOfAGVRegisted(this, true);
-                        TryDisableOccupiedRackColumn();
+                        //TryDisableOccupiedRackColumn();
                     }
                     //taskDispatchModule.AsyncTaskQueueFromDatabase();
                     if (main_state == clsEnums.MAIN_STATUS.IDLE)
@@ -619,7 +619,7 @@ namespace VMSystem.AGV
 
                     if (value == MAIN_STATUS.DOWN)
                     {
-                        TryDisableOccupiedRackColumn();
+                        //TryDisableOccupiedRackColumn();
                         Task.Factory.StartNew(async () =>
                         {
                             agvDownNotificationKey = await this.SendNotification("Down!", "狀態異常");
