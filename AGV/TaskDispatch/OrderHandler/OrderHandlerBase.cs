@@ -47,7 +47,13 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
         }
 
-
+        public class ActionStartEventArgs : EventArgs
+        {
+            public IAGV vehicle { get; set; } = null;
+            public clsTaskDto order { get; set; } = new clsTaskDto();
+            public ACTION_TYPE currentActionType { get; set; } = ACTION_TYPE.NoAction;
+            public ACTION_TYPE nextActionType { get; set; } = ACTION_TYPE.NoAction;
+        }
         public abstract ACTION_TYPE OrderAction { get; }
         public Queue<TaskBase> SequenceTaskQueue { get; set; } = new Queue<TaskBase>();
         public Stack<TaskBase> CompleteTaskStack { get; set; } = new Stack<TaskBase>();
@@ -58,7 +64,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         private CancellationTokenSource _WaitOtherVehicleLeaveFromPortCancelTokenSource = new CancellationTokenSource();
         private bool _UserAortOrderFlag = false;
         internal static event EventHandler<BufferOrderState> OnBufferOrderStarted;
-
+        internal static event EventHandler<ActionStartEventArgs> OnActionStart;
         public bool TaskCancelledFlag { get; private set; } = false;
         public bool TaskAbortedFlag { get; private set; } = false;
 
@@ -105,6 +111,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
             log($"OrderHandlerBase.StartOrder Invoke. Transfer Completed Result Codes=\r\n {secsConfigsService.transferReportConfiguration.ResultCodes.ToJson()}");
 
+            Agv.NavigationState.ClearEstimatePathInfo();
             TrajectoryRecorder trajectoryRecorder = new TrajectoryRecorder(Agv, OrderData);
             trajectoryRecorder.Start();
 
@@ -142,13 +149,23 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         Agv.NavigationState.StateReset();
                         StaMap.UnRegistPointsOfAGVRegisted(Agv);
 
+
                         TaskBase task = SequenceTaskQueue.Dequeue();
                         task.orderHandler = this;
                         task.TaskName = OrderData.TaskName;
                         task.TaskSequence = CompleteTaskStack.Count + 1;
                         RunningTask = task;
 
+                        // Raise Action Start Event
+                        OnActionStart?.Invoke("", new ActionStartEventArgs()
+                        {
+                            vehicle = this.Agv,
+                            order = this.OrderData,
+                            currentActionType = task.ActionType,
+                            nextActionType = task.NextAction
+                        });
 
+                        Agv.NavigationState.UpdateNextEstimationPath(OrderData, task.NextAction);
                         _CurrnetTaskFinishResetEvent.Reset();
 
                         task.OnTaskDownloadToAGVButAGVRejected += (_alarm) =>
@@ -158,6 +175,10 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         log($"[{Agv.Name}] Task-{task.ActionType} 開始");
 
                         await SetOrderProgress(task.Stage);
+
+                        NotifyServiceHelper.INFO($"{Agv.Name} is starting execute Action = {task.ActionType}. Next Action = {task.NextAction}");
+
+
                         var dispatch_result = await task.DistpatchToAGV();
                         if (!dispatch_result.confirmed)
                         {
@@ -225,6 +246,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 }
                 finally
                 {
+                    Agv.NavigationState.ClearEstimatePathInfo();
                     monitorAGVStopByObsTooLongTimeCancellationTokenSource?.Cancel();
                     trajectoryRecorder.Stop();
 
@@ -324,7 +346,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             }
         }
 
-        private void HandleAGVMapPointChanged(object? sender, (int tag,int oldTag) e)
+        private void HandleAGVMapPointChanged(object? sender, (int tag, int oldTag) e)
         {
             int lastTag = TagsTracking.LastOrDefault();
             if (lastTag != e.tag)

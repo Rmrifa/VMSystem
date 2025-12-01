@@ -98,6 +98,17 @@ namespace VMSystem.AGV
             {
                 if (_CurrentMapPoint.TagNumber == value.TagNumber)
                     return;
+
+                //更新預估路徑
+
+                if (NextEstimatedPathPoints.Any(pt => pt.TagNumber == value.TagNumber) && Vehicle.CurrentRunningTask().Stage == VehicleMovementStage.Traveling_To_Destine)
+                {
+                    var agvCurrentTagIndex = NextEstimatedPathPoints.FindIndex(pt => pt.TagNumber == value.TagNumber);
+                    NextEstimatedPathPoints = NextEstimatedPathPoints.Skip(agvCurrentTagIndex).ToList();
+                    NextPathOccupyOfEstimatedPath = GeneratePathConverGeometry(NextEstimatedPathPoints.ToList(), lengthWithExpand, widthWithExpand
+                                                                                  , rotateLen: lengthWithExpand, firstRotateSquareLen: lengthWithExpand, isUseForCalculateConflic: true);
+                }
+
                 bool isReachWorkStation = value.StationType != MapPoint.STATION_TYPE.Normal;
 
                 if (!isReachWorkStation)
@@ -132,11 +143,17 @@ namespace VMSystem.AGV
         public WORKSTATION_MOVE_STATE WorkStationMoveState { get; set; } = WORKSTATION_MOVE_STATE.BACKWARDING;
         public List<MapPoint> NextNavigtionPoints { get; private set; } = new List<MapPoint>();
         public List<MapPoint> NextNavigtionPointsForPathCalculation { get; private set; } = new List<MapPoint>();
+
+        /// <summary>
+        /// 下個動作預估路線
+        /// </summary>
+        public List<MapPoint> NextEstimatedPathPoints { get; private set; } = new List<MapPoint>();
         public clsSpinAtPointRequest SpinAtPointRequest { get; set; } = new();
         public clsAvoidActionState AvoidActionState { get; set; } = new();
 
         public clsRegionControlState RegionControlState { get; set; } = new();
         public List<MapRectangle> NextPathOccupyRegionsForPathCalculation = new List<MapRectangle>();
+        public List<MapRectangle> NextPathOccupyOfEstimatedPath = new List<MapRectangle>();
         public List<MapRectangle> NextPathOccupyRegions = new List<MapRectangle>();
         public List<MapRectangle> NextPathOccupyRegionsWithRealTimeGeogmery
         {
@@ -455,7 +472,7 @@ namespace VMSystem.AGV
                                                                    firstRotateSquareLen: rotationSquareSideLen,
                                                                    isUseForCalculateConflic: false,
                                                                    useHalfLenOfEndPoint: useHalfLenOfEndPoint);
-
+            
             Vehicle.TryUnRegistNoNeedToRegistPointsOfVehicle(out _);
         }
 
@@ -544,6 +561,163 @@ namespace VMSystem.AGV
         {
             var newNavPoints = NextNavigtionPoints.Where(pt => !needUnRegistTags.Contains(pt.TagNumber)).ToList();
             UpdateNavigationPoints(newNavPoints);
+        }
+
+        /// <summary>
+        ///  更新下一段預估路徑
+        /// </summary>
+        /// <param name="orderData"></param>
+        /// <param name="nextAction"></param>
+        internal void UpdateNextEstimationPath(clsTaskDto orderData, ACTION_TYPE nextAction)
+        {
+            if (nextAction == ACTION_TYPE.NoAction)
+            {
+                ClearEstimatePathInfo();
+            }
+
+            var currentTaskStage = Vehicle.CurrentRunningTask().Stage;
+
+            bool isCarryOrder = orderData.Action == ACTION_TYPE.Carry;
+            bool isNormalMoveOrder = orderData.Action == ACTION_TYPE.None;
+            bool isChargeOrder = orderData.Action == ACTION_TYPE.Charge || orderData.Action == ACTION_TYPE.DeepCharge;
+            bool isUnloadOrder = orderData.Action == ACTION_TYPE.Unload;
+            bool isLoadOrder = orderData.Action == ACTION_TYPE.Load;
+            bool isParkOrder = orderData.Action == ACTION_TYPE.Park;
+            //路線預估
+            int fromTag = -1;
+            int toTag = -1;
+            if (isNormalMoveOrder || isChargeOrder || isUnloadOrder || isLoadOrder || isParkOrder)
+            {
+                //若目前為退出充電站階段-> 下一個路徑為 充電站出口點 -> 終點
+                if (currentTaskStage == VehicleMovementStage.LeaveFrom_ChargeStation)
+                {
+                    var pointOutOfChargeStation = Vehicle.currentMapPoint.TargetNormalPoints().FirstOrDefault();
+                    if (pointOutOfChargeStation != null)
+                        fromTag = pointOutOfChargeStation.TagNumber;
+
+                    if (isNormalMoveOrder)
+                        toTag = orderData.To_Station_Tag;
+                    else
+                    {
+                        var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                        if (pointOutOfDestineWorkStation != null)
+                            fromTag = pointOutOfDestineWorkStation.TagNumber;
+                    }
+                }
+
+                if (currentTaskStage == VehicleMovementStage.Traveling_To_Destine)
+                {
+                    fromTag = Vehicle.currentMapPoint.TagNumber;
+                    toTag = orderData.To_Station_Tag;
+                }
+
+                if (currentTaskStage == VehicleMovementStage.WorkingAtDestination)
+                {
+
+                    fromTag = orderData.To_Station_Tag;
+                    var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                    if (pointOutOfDestineWorkStation != null)
+                        toTag = pointOutOfDestineWorkStation.TagNumber;
+                }
+
+            }
+
+            if (isCarryOrder)
+            {
+                //若目前為退出充電站階段-> 下一個路徑為 充電站出口點 -> 來源設備門口
+                if (currentTaskStage == VehicleMovementStage.LeaveFrom_ChargeStation)
+                {
+                    var pointOutOfChargeStation = Vehicle.currentMapPoint.TargetNormalPoints().FirstOrDefault();
+                    if (pointOutOfChargeStation != null)
+                        fromTag = pointOutOfChargeStation.TagNumber;
+
+                    var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                    if (pointOutOfSourceWorkStation != null)
+                        toTag = pointOutOfSourceWorkStation.TagNumber;
+                }
+
+                //若目前是移動至來源工作站階段-> 下一個路徑為 來源設備門口 -> 終點設備門口
+                if (currentTaskStage == VehicleMovementStage.Traveling_To_Source || currentTaskStage == VehicleMovementStage.Traveling_To_Destine)
+                {
+                    var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                    if (pointOutOfSourceWorkStation != null)
+                        fromTag = pointOutOfSourceWorkStation.TagNumber;
+
+                    var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                    if (pointOutOfDestineWorkStation != null)
+                        toTag = pointOutOfDestineWorkStation.TagNumber;
+                }
+
+                //若目前是在來源設備取貨中階段-> 下一個路徑為 來源設備門口 -> 終點設備門口
+                if (currentTaskStage == VehicleMovementStage.WorkingAtSource)
+                {
+
+                    var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                    if (pointOutOfSourceWorkStation != null)
+                        fromTag = pointOutOfSourceWorkStation.TagNumber;
+
+                    var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                    if (pointOutOfDestineWorkStation != null)
+                        toTag = pointOutOfDestineWorkStation.TagNumber;
+                }
+
+                ////若目前是移動至終點工作站階段-> 下一個路徑為 終點設備門口 -> 終點設備
+                //if (currentTaskStage == VehicleMovementStage.Traveling_To_Destine)
+                //{
+
+                //    var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                //    if (pointOutOfDestineWorkStation != null)
+                //        fromTag = pointOutOfDestineWorkStation.TagNumber;
+                //    toTag = orderData.To_Station_Tag;
+                //}
+
+                //若目前是在終點設備放貨中階段-> 無下一個路徑(可能是充電或其他任務)
+                if (currentTaskStage == VehicleMovementStage.WorkingAtDestination)
+                {
+
+                }
+
+            }
+
+            if (fromTag != -1 && toTag != -1)
+            {
+
+                PathFinder pf = new PathFinder();
+                var result = pf.FindShortestPath(fromTag, toTag, new PathFinder.PathFinderOption
+                {
+                    Algorithm = TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm,
+                    OnlyNormalPoint = false,
+                    MapUse = StaMap.Map
+                });
+
+                if (result.stations.Any())
+                {
+                    var estimatedPathTags = result.stations.Select(pt => pt.TagNumber).ToList();
+                    logger.Info($"{Vehicle.Name} 下一動作預估路徑: {string.Join(" -> ", estimatedPathTags)}");
+                    NextEstimatedPathPoints = result.stations;
+                    NextPathOccupyOfEstimatedPath = GeneratePathConverGeometry(NextEstimatedPathPoints.ToList(), lengthWithExpand, widthWithExpand
+                                                                                   , rotateLen: lengthWithExpand, firstRotateSquareLen: lengthWithExpand, isUseForCalculateConflic: true);
+
+                }
+                else
+                {
+                    ClearEstimatePathInfo();
+                }
+            }
+            else
+            {
+                // 清空預估路徑
+                ClearEstimatePathInfo();
+            }
+            //GeneratePathConverGeometry
+        }
+
+        internal void ClearEstimatePathInfo()
+        {
+
+            // 清空預估路徑
+            NextEstimatedPathPoints.Clear();
+            NextPathOccupyOfEstimatedPath.Clear();
         }
     }
 

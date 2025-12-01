@@ -317,8 +317,18 @@ namespace VMSystem.Dispatch.Regions
                                     if (currentTask.Stage == VehicleMovementStage.Traveling_To_Source && !isSourceInCurrentRegion)
                                         return false;
                                 }
+                                //終點在區域內，得考慮預估路徑是否會與其他車輛的預估路徑衝突
+                                var otherVehiclesNextPathConverRegionsEstimated = VMSManager.AllAGV.FilterOutAGVFromCollection(agv).Where(_agv => _agv.NavigationState.NextPathOccupyOfEstimatedPath.Any())
+                                                                                 .SelectMany(_agv => _agv.NavigationState.NextPathOccupyOfEstimatedPath)
+                                                                                 .ToList();
+                                bool isEstimatePathConflicToOtherVehicle = agv.NavigationState.NextPathOccupyOfEstimatedPath.Any(reg => otherVehiclesNextPathConverRegionsEstimated.Any(_reg => _reg.IsIntersectionTo(reg)));
+                                return !isEstimatePathConflicToOtherVehicle;
+                            }
 
-                                return true;
+                            bool _isVehicleEstimatedPathConflicToOtherVehicle(IAGV agv)
+                            {
+
+                                return false;
                             }
                         }
 
@@ -368,6 +378,7 @@ namespace VMSystem.Dispatch.Regions
             }
 
         }
+
 
         public ConcurrentDictionary<IAGV, clsVehicleWaitingState> WaitingForEnterVehicles { get; set; } = new ConcurrentDictionary<IAGV, clsVehicleWaitingState>();
 

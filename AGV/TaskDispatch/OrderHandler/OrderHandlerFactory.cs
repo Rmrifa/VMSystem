@@ -95,7 +95,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
             if (IsAGVAtWorkStation(_agv))
             {
-                _queue.Enqueue(new DischargeTask(_agv, orderData, taskTbModifyLock));
+                _queue.Enqueue(new DischargeTask(_agv, orderData, taskTbModifyLock) { NextAction = ACTION_TYPE.None });
             }
 
             if (orderData.Action == ACTION_TYPE.None) //一般走行任務

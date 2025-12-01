@@ -104,12 +104,33 @@ namespace VMSystem.BackgroundServices
                             is_online = agv.online_state == ONLINE_STATE.ONLINE,
                             main_status = agv.main_state
                         },
-                        calculatingPathInfo = agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.Select(rect => new
+                        calculatingPathInfo = _GetPathInfo()
+                        //calculatingPathInfo = agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.Select(rect => new
+                        //{
+                        //    center = new float[2] { rect.CenterPoint.X, rect.CenterPoint.Y },
+                        //    corners = rect.CornersSet.Select(pf => new float[2] { pf.X, pf.Y })
+                        //})
+                    };
+
+                    List<object> _GetPathInfo()
+                    {
+                        List<object> collection = new List<object>();
+
+                        var current = agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.Select(rect => new
                         {
                             center = new float[2] { rect.CenterPoint.X, rect.CenterPoint.Y },
                             corners = rect.CornersSet.Select(pf => new float[2] { pf.X, pf.Y })
-                        })
-                    };
+                        });
+                        var estimate = agv.NavigationState.NextPathOccupyOfEstimatedPath.Select(rect => new
+                        {
+                            center = new float[2] { rect.CenterPoint.X, rect.CenterPoint.Y },
+                            corners = rect.CornersSet.Select(pf => new float[2] { pf.X, pf.Y }),
+                            isEstimate = true
+                        });
+                        collection.AddRange(current);
+                        collection.AddRange(estimate);
+                        return collection;
+                    }
 
                     List<int> GetNavigationTag(AGV.IAGV agv)
                     {
