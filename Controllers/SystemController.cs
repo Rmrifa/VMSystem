@@ -4,6 +4,7 @@ using AGVSystemCommonNet6.Sys.ProgramUpdates;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
+using System;
 using System.Text;
 using VMSystem.VMS;
 
@@ -85,6 +86,14 @@ namespace VMSystem.Controllers
                 return await AGVSConfigulator.GetRackUnknownFlowID();
 
             return await AGVSConfigulator.GetTrayUnknownFlowID();
+        }
+
+
+        [HttpGet("GetConfigsCompareToSnapStatus")]
+        public async Task<List<AGVSystemCommonNet6.Utilis.Snap.AppConfigsCompareHelper.CompareResultWrapper>> GetConfigsCompareToSnapStatus(DateTime compareToDate)
+        {
+            VMSConfigsCompareHelper helper = new VMSConfigsCompareHelper();
+            return helper.Compare(compareToDate);
         }
     }
 }
