@@ -141,14 +141,15 @@ namespace VMSystem.AGV
                 }
             });
         }
-
+        SemaphoreSlim alarmHandleSemaphoreSlim = new SemaphoreSlim(1, 1);
         private async Task HandleAlarmCodesReported()
         {
             while (true)
             {
-                await Task.Delay(1000);
+                await Task.Delay(100);
                 try
                 {
+                    await alarmHandleSemaphoreSlim.WaitAsync();
                     int[] currentAlarmIDList = AlarmCodes.Where(al => al.Alarm_ID != 0).Select(alarm => alarm.Alarm_ID).ToArray();
 
                     bool anyNearLaserTriggering = currentAlarmIDList.Any(al => agvNearLaserTriggeringAlarmCodes.Contains(al));
@@ -203,6 +204,7 @@ namespace VMSystem.AGV
                                 if (!ignoreAlCodes.Contains(alarmDto.AlarmCode))
                                     await AlarmManagerCenter.AddAlarmAsync(alarmDto);
                                 previousAlarmCodes.Add(alarmDto);
+                                OnAGVAlarmAdded?.Invoke(this, alarm);
                             }));
                         }
 
@@ -230,6 +232,10 @@ namespace VMSystem.AGV
                 catch (Exception ex)
                 {
                     logger.Error(ex);
+                }
+                finally
+                {
+                    alarmHandleSemaphoreSlim.Release();
                 }
             }
         }
@@ -271,6 +277,8 @@ namespace VMSystem.AGV
         public static event EventHandler<(IAGV agv, double currentMileage)> OnMileageChanged;
         public event EventHandler<string> OnTaskCancel;
         public event EventHandler OnAGVStatusDown;
+        public event EventHandler<AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode> OnAGVAlarmAdded;
+
         public IAGV.BATTERY_STATUS batteryStatus
         {
             get
@@ -328,9 +336,19 @@ namespace VMSystem.AGV
                 {
                     OnMileageChanged?.Invoke(this, (this, value.Odometry));
                 }
-                AlarmCodes = value.Alarm_Code;
+                Task.Run(async () =>
+                {
+                    try
+                    {
+                        await alarmHandleSemaphoreSlim.WaitAsync();
+                        AlarmCodes = value.Alarm_Code;
+                    }
+                    finally
+                    {
+                        alarmHandleSemaphoreSlim.Release();
+                    }
+                });
                 main_state = value.AGV_Status;
-
                 //在非運轉中或離線狀態移除卡匣判斷
                 if (_states.CSTID.AnyIDExist() && !value.CSTID.AnyIDExist() && main_state != MAIN_STATUS.RUN)
                 {

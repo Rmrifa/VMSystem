@@ -106,9 +106,9 @@ namespace VMSystem.AGV
         bool IsDeepChargeRequired();
 
         event EventHandler<string> OnTaskCancel;
-        event EventHandler<(int newTag,int oldTag)> OnMapPointChanged;
+        event EventHandler<(int newTag, int oldTag)> OnMapPointChanged;
         event EventHandler OnAGVStatusDown;
-
+        event EventHandler<AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode> OnAGVAlarmAdded;
         TaskExecuteHelper TaskExecuter { get; set; }
         /// <summary>
         /// 移動權重

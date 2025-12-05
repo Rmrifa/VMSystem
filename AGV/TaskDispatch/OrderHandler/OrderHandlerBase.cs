@@ -13,6 +13,7 @@ using AGVSystemCommonNet6.Vehicle_Control.VCS_ALARM;
 using NLog;
 using Polly;
 using Polly.Retry;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -116,7 +117,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             trajectoryRecorder.Start();
 
 
-
             _ = Task.Run(async () =>
             {
                 await SetOrderProgress(VehicleMovementStage.Not_Start_Yet);
@@ -133,8 +133,10 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 _SetOrderAsRunningState();
                 try
                 {
+                    Agv.OnAGVAlarmAdded += HandleAGVAlarmAdded;
                     StartAGVStopByObstacleLongTime();
                     bool _isLoadAtTransferStation = false;
+
                     while (SequenceTaskQueue.Count > 0)
                     {
                         if (TaskCancelledFlag)
@@ -246,6 +248,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 }
                 finally
                 {
+                    Agv.OnAGVAlarmAdded -= HandleAGVAlarmAdded;
                     Agv.NavigationState.ClearEstimatePathInfo();
                     monitorAGVStopByObsTooLongTimeCancellationTokenSource?.Cancel();
                     trajectoryRecorder.Stop();
@@ -307,6 +310,12 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
 
             });
+        }
+        ConcurrentBag<AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode> concurrentBagAGVAlarms = new ConcurrentBag<AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode>();
+
+        private void HandleAGVAlarmAdded(object? sender, AGVSystemCommonNet6.AGVDispatch.Model.clsAlarmCode e)
+        {
+            concurrentBagAGVAlarms.Add(e);
         }
 
         private void LogAGVFinalState()
@@ -627,7 +636,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
             string agvAlarmsDescription = retryPolicy.Execute(() =>
             {
-                var alarmCodeSnapshot = Agv.states.Alarm_Code.ToList(); // thread-safe snapshot
+                var alarmCodeSnapshot = concurrentBagAGVAlarms.ToList(); // thread-safe snapshot
 
                 if (alarmCodeSnapshot.Any(alarm => alarm.Alarm_ID == (int)AlarmCodes.AGVs_Abort_Task) && Agv.IsStopByObstcleForALongTime())
                 {
