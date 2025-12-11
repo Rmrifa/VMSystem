@@ -690,7 +690,7 @@ namespace VMSystem.AGV
 
                         StaMap.RegistPoint(Name, value, out string Registerrmsg);
 
-                        TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(new List<string>() { value.Graph.Display });
+                        TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(new List<string>() { value.Graph.Display }, CancellationToken.None);
                         OnMapPointChanged?.Invoke(this, (value.TagNumber, previousMapPoint.TagNumber));
                         previousMapPoint = value;
                         previousMapPoint.Direction = this.states.Coordination.Theta;

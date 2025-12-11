@@ -44,7 +44,7 @@ namespace VMSystem.TrafficControl
             File.WriteAllText(FilePath, JsonConvert.SerializeObject(Parameters, Formatting.Indented));
         }
 
-        public static async Task<(bool confirm, string message, string responseJson)> RegistStationRequestToAGVS(List<string> List_RegistNames, string AGVName = "AMCAGV")
+        public static async Task<(bool confirm, string message, string responseJson)> RegistStationRequestToAGVS(List<string> List_RegistNames, CancellationToken cancellation, string AGVName = "AMCAGV")
         {
             if (!NeedRegistRequestToParts)
             {
@@ -62,8 +62,8 @@ namespace VMSystem.TrafficControl
                     Logger.Error($"Unregist Points to Parts System FAILURE...TIMEOUT");
                     return (false, "Unregist Points to Parts System FAILURE...TIMEOUT", "");
                 }
-                await Task.Delay(500);
-                result = await parts_service.Regist(AGVName, List_RegistNames);
+                await Task.Delay(500, cancellation);
+                result = await parts_service.Regist(AGVName, List_RegistNames, cancellation);
             }
             Logger.Info($"Regist Points to Parts System Result: Accept=> {result.accept}, Message=> {result.message},ResponseJson=> {result.responseJson}");
             return result;

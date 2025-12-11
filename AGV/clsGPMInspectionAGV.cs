@@ -39,7 +39,7 @@ namespace VMSystem.AGV
                             (bool confirm, string message, string responseJson) result = (false, "", "");
                             while (!result.confirm)
                             {
-                                result = await TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(new List<string> { this.currentMapPoint.Graph.Display });
+                                result = await TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(new List<string> { this.currentMapPoint.Graph.Display }, CancellationToken.None);
                                 if (cts.IsCancellationRequested)
                                     break;
                                 await Task.Delay(1000);

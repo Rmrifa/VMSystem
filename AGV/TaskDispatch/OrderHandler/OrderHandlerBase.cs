@@ -572,7 +572,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 PartsAGVSHelper.RegistStationRequestToAGVS(new List<string>()
                 {
                     Agv.currentMapPoint.Graph.Display
-                });
+                }, CancellationToken.None);
             }
 
         }

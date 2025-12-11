@@ -49,7 +49,7 @@ namespace VMSystem.Controllers
         [HttpPost("RegistPartsRegion")]
         public async Task<IActionResult> RegistPartsRegion(string regionName, string agvName)
         {
-            var result = await TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(new List<string>() { regionName }, agvName);
+            var result = await TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(new List<string>() { regionName }, CancellationToken.None, agvName);
             return Ok(new
             {
                 confirm = result.confirm,

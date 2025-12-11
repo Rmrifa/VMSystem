@@ -396,19 +396,34 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     TrafficWaitingState.SetStatusWaitingConflictPointRelease(null, "等待Parts系統回應站點註冊狀態");
 
                     (bool confirm, string message, List<string> regions) parts_accept = (false, "", new List<string>());
+                    CancellationTokenSource cts = new CancellationTokenSource();
+                    Task.Run(async () =>
+                    {
+                        try
+                        {
+                            parts_accept = await RegistToPartsSystem(_TaskDonwloadToAGV, cts.Token);
+                        }
+                        catch (Exception)
+                        {
+                            NotifyServiceHelper.INFO($"向 Parts 派車系統註冊點位流程已取消");
+                        }
+                    });
                     Stopwatch stopwatch = Stopwatch.StartNew();
                     while (!parts_accept.confirm)
                     {
                         if (IsTaskCanceled)
                         {
+                            cts.Cancel();
                             throw new TaskCanceledException();
                         }
                         if (Agv.main_state == clsEnums.MAIN_STATUS.DOWN)
                         {
+                            cts.Cancel();
                             throw new AGVStatusDownException();
                         }
                         if (stopwatch.Elapsed.TotalSeconds > 180)
                         {
+                            cts.Cancel();
                             TrafficWaitingState.SetStatusNoWaiting();
                             return (new TaskDownloadRequestResponse
                             {
@@ -416,7 +431,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 ReturnCode = TASK_DOWNLOAD_RETURN_CODES.Parts_System_Not_Allow_Point_Regist
                             }, new clsMapPoint[0]);
                         }
-                        parts_accept = await RegistToPartsSystem(_TaskDonwloadToAGV);
                         if (!parts_accept.confirm)
                         {
                             logger.Warn($"Parts System Not Allow AMC AGV Regist Region- {string.Join(",", parts_accept.regions)}..Wait 1 sec and retry...");
@@ -428,6 +442,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         }
 
                     }
+                    cts.Cancel();
                 }
                 TrafficWaitingState.SetStatusNoWaiting();
                 return await Agv.TaskExecuter.TaskDownload(this, _TaskDonwloadToAGV);
@@ -464,14 +479,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             //LogInfoAsync($"[UpdateMoveStateMessage] {_msgDisplay}");
         }
 
-        protected virtual async Task<(bool confirm, string message, List<string> regions)> RegistToPartsSystem(clsTaskDownloadData _TaskDonwloadToAGV)
+        protected virtual async Task<(bool confirm, string message, List<string> regions)> RegistToPartsSystem(clsTaskDownloadData _TaskDonwloadToAGV, CancellationToken cancellation)
         {
             var indexOfAgv = _TaskDonwloadToAGV.ExecutingTrajecory.ToList().FindIndex(pt => pt.Point_ID == Agv.currentMapPoint.TagNumber);
             var remainPoints = _TaskDonwloadToAGV.ExecutingTrajecory.Skip(indexOfAgv);
             var pointNames = remainPoints.Select(pt => StaMap.GetStationNameByTag(pt.Point_ID)).ToList();
             var pointTags = remainPoints.Select(pt => pt.Point_ID);
             FuturePlanNavigationTags = pointTags.ToList();
-            var result = await TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(pointNames);
+            var result = await TrafficControl.PartsAGVSHelper.RegistStationRequestToAGVS(pointNames, cancellation);
             return (result.confirm, result.message, pointNames);
         }
 
