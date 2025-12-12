@@ -397,17 +397,25 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                     (bool confirm, string message, List<string> regions) parts_accept = (false, "", new List<string>());
                     CancellationTokenSource cts = new CancellationTokenSource();
-                    Task.Run(async () =>
+                    Exception RegistException = null;
+                    bool isPartsAck = false;
+                    Task regTask = new Task(async () =>
                     {
                         try
                         {
                             parts_accept = await RegistToPartsSystem(_TaskDonwloadToAGV, cts.Token);
+                            isPartsAck = true;
                         }
-                        catch (Exception)
+                        catch (TaskCanceledException)
                         {
-                            NotifyServiceHelper.INFO($"向 Parts 派車系統註冊點位流程已取消");
+                            //just cancel
+                        }
+                        catch (Exception ex)
+                        {
+                            RegistException = ex;
                         }
                     });
+                    regTask.Start();
                     Stopwatch stopwatch = Stopwatch.StartNew();
                     while (!parts_accept.confirm)
                     {
@@ -431,15 +439,29 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 ReturnCode = TASK_DOWNLOAD_RETURN_CODES.Parts_System_Not_Allow_Point_Regist
                             }, new clsMapPoint[0]);
                         }
-                        if (!parts_accept.confirm)
+                        if (RegistException != null)
                         {
-                            logger.Warn($"Parts System Not Allow AMC AGV Regist Region- {string.Join(",", parts_accept.regions)}..Wait 1 sec and retry...");
-                            await Task.Delay(1000);
+                            RegistException = null;
+                            regTask.Start(); //重新
+                            NotifyServiceHelper.WARNING($"重新向 Parts 系統註冊點位中(有例外異常)");
                         }
-                        else
+
+                        if (isPartsAck)
                         {
-                            logger.Info($"Parts System allow AMC AGV Regsit Regions : {string.Join(",", parts_accept.regions)}. Message=>{parts_accept.message}");
+                            isPartsAck = false;
+                            if (!parts_accept.confirm)
+                            {
+                                logger.Warn($"Parts System Not Allow AMC AGV Regist Region- {string.Join(",", parts_accept.regions)}..Wait 1 sec and retry...");
+                                await Task.Delay(1000);
+                                regTask.Start(); //重新
+                                NotifyServiceHelper.WARNING($"重新向 Parts 系統註冊點位中(請求被拒絕)");
+                            }
+                            else
+                            {
+                                logger.Info($"Parts System allow AMC AGV Regsit Regions : {string.Join(",", parts_accept.regions)}. Message=>{parts_accept.message}");
+                            }
                         }
+                        await Task.Delay(100);
 
                     }
                     cts.Cancel();

@@ -467,16 +467,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         public override List<List<MapPoint>> GenSequenceTaskByTrafficCheckPoints(List<MapPoint> stations)
         {
-            var trafficeControlPtNum = stations.Count() / 3;
+            var trafficeControlPtNum = stations.Count() / 4;
             List<int> indexList = new List<int>();
             // 遍歷陣列，每隔三個元素取出一個
-            for (int i = 0; i < stations.Count(); i += 3)
+            for (int i = 0; i < stations.Count(); i += 4)
             {
                 Console.WriteLine($"Index: {i}, Value: {stations[i]}");
                 indexList.Add(i);
             }
             // 確保最後一個元素的索引被取出
-            if ((stations.Count() - 1) % 3 != 0)
+            if ((stations.Count() - 1) % 4 != 0)
             {
                 int lastIndex = stations.Count() - 1;
                 indexList.Add(lastIndex);
