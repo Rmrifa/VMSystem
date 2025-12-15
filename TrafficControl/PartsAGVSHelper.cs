@@ -81,6 +81,12 @@ namespace VMSystem.TrafficControl
             {
                 using clsPartsAGVSRegionRegistService parts_service = new clsPartsAGVSRegionRegistService(PartsServerIP, port);
                 var QueryResult = await parts_service.Query();
+
+                if (!QueryResult.accept)
+                {
+                    return false;
+                }
+
                 var RegistedInfo = QueryResult.Item2;
                 var toUnRegistNames = RegistedInfo.Where(keypair => keypair.Value == AGVName && !ExceptStationNames.Contains(keypair.Key)).Select(kp => kp.Key);
                 Logger.Trace($"[UnRegistStationExceptSpeficStationName] To UnRegist Names :{toUnRegistNames.ToJson()}");

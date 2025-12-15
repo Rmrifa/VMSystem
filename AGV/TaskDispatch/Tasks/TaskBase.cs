@@ -419,8 +419,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         {
                         }
                     }
-                    Task regTask = new Task(()=>_RegistMethod());
-                    regTask.Start();
+                    _RegistMethod();
                     Stopwatch stopwatch = Stopwatch.StartNew();
                     while (!parts_accept.confirm)
                     {
@@ -447,7 +446,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         if (RegistException != null)
                         {
                             RegistException = null;
-                            Task.Run(()=>_RegistMethod());
+                            _RegistMethod();
                             NotifyServiceHelper.WARNING($"重新向 Parts 系統註冊點位中(有例外異常)");
                         }
 
@@ -458,7 +457,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             {
                                 logger.Warn($"Parts System Not Allow AMC AGV Regist Region- {string.Join(",", parts_accept.regions)}..Wait 1 sec and retry...");
                                 await Task.Delay(1000);
-                                Task.Run(() => _RegistMethod());
+                                _RegistMethod();
                                 NotifyServiceHelper.WARNING($"重新向 Parts 系統註冊點位中(請求被拒絕)");
                             }
                             else

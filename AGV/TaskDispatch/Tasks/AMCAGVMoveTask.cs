@@ -36,14 +36,20 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public override VehicleMovementStage Stage => VehicleMovementStage.Traveling_To_Destine;
 
 
-        private void Agv_OnMapPointChanged(object? sender,( int tag,int oldTag) e)
+        private void Agv_OnMapPointChanged(object? sender, (int tag, int oldTag) e)
         {
             try
             {
+                Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
+
                 var _lastPt = StaMap.GetPointByTagNumber(e.oldTag);
-                if (_lastPt != null)
+
+                var newPt = StaMap.GetPointByTagNumber(e.tag);
+
+                if (_lastPt != null && newPt != null && newPt.Graph.Display != _lastPt.Graph.Display)
                     PartsAGVSHelper.UnRegistStationRequestToAGVS(new List<string>() { _lastPt.Graph.Display });
 
+                Agv.OnMapPointChanged += Agv_OnMapPointChanged;
             }
             catch (Exception ex)
             {
@@ -206,9 +212,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     break;
             }
         }
-
+        protected override void Dispose(bool disposing)
+        {
+            Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
+            base.Dispose(disposing);
+        }
         public override async Task<(bool continuetask, clsTaskDto task, ALARMS alarmCode, string errorMsg)> ActionFinishInvoke()
         {
+            Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
             _waitTaskFinish.Set();
             return await base.ActionFinishInvoke();
         }
