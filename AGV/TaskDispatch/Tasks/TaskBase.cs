@@ -391,8 +391,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             async Task<(TaskDownloadRequestResponse, clsMapPoint[] trajectory)> _DownloadTaskInvoke(clsTaskDownloadData _TaskDonwloadToAGV)
             {
+                bool _isWatingPartsRegist = false;
                 if (TrafficControl.PartsAGVSHelper.NeedRegistRequestToParts && ActionType == ACTION_TYPE.None)
                 {
+                    _isWatingPartsRegist = true;
                     TrafficWaitingState.SetStatusWaitingConflictPointRelease(null, "等待Parts系統回應站點註冊狀態");
 
                     (bool confirm, string message, List<string> regions) parts_accept = (false, "", new List<string>());
@@ -420,9 +422,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         }
                     }
                     _RegistMethod();
+                    await Task.Delay(500);
                     Stopwatch stopwatch = Stopwatch.StartNew();
+                    bool _isNotifyAPICalled = false;
                     while (!parts_accept.confirm)
                     {
+                        if (!_isNotifyAPICalled && stopwatch.Elapsed.TotalSeconds > 5)
+                        {
+                            _isNotifyAPICalled = true;
+                            Agv.AGVHttp.PostAsync("/api/agv/WaitingPartsAreaRegistNotify", null, 3, 1);
+                        }
+
                         if (IsTaskCanceled)
                         {
                             cts.Cancel();
@@ -470,9 +480,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     }
                     cts.Cancel();
                 }
+                if (_isWatingPartsRegist)
+                    Agv.AGVHttp.PostAsync("/api/agv/WaitingPartsAreaRegistFinishNotify", null, 3, 1);
                 TrafficWaitingState.SetStatusNoWaiting();
                 return await Agv.TaskExecuter.TaskDownload(this, _TaskDonwloadToAGV);
             }
+
         }
         public CancellationTokenSource _TaskCancelTokenSource = new CancellationTokenSource();
         public virtual void UpdateStateDisplayMessage(string msg, bool append = false)
