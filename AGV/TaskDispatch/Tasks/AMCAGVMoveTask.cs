@@ -157,15 +157,39 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             return base.IsAGVReachGoal(goal_id, justAlmostReachGoal, checkTheta);
         }
+        private async Task WaitingElevatorArriveNotify()
+        {
+            try
+            {
+                Agv.AGVHttp.PostAsync("/api/agv/WaitingElevatorArriveNotify", null, 3, 0);
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex);
+            }
+        }
+
+        private async Task ElevatorArrivedNotify()
+        {
+            try
+            {
+                Agv.AGVHttp.PostAsync("/api/agv/ElevatorArrivedNotify", null, 3, 0);
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex);
+            }
+        }
         private async Task ElevatorTaskControl()
         {
             switch (ElevatorStatus)
             {
                 case ELEVATOR_ENTRY_STATUS.MOVE_TO_ENTRY_PT_OF_ELEVATOR:
-
+                    WaitingElevatorArriveNotify();
                     TrafficWaitingState.SetDisplayMessage("等待電梯底抵達當前樓層...");
                     await Elevator.CallElevatorComeAndWait(Agv.currentFloor);
                     TrafficWaitingState.SetDisplayMessage("進入電梯...");
+                    ElevatorArrivedNotify();
                     break;
                 case ELEVATOR_ENTRY_STATUS.ENTER_ELEVATOR:
 
@@ -186,8 +210,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             return;
                         await Task.Delay(1000);
                     }
+
+                    WaitingElevatorArriveNotify();
                     TrafficWaitingState.SetDisplayMessage($"等待電梯抵達[{nextFloor}]樓..");
                     await Elevator.GoTo(nextFloor);
+
+                    ElevatorArrivedNotify();
                     TrafficWaitingState.SetDisplayMessage($"進入電梯[{nextFloor}]");
                     TrafficWaitingState.SetStatusNoWaiting();
                     Agv.currentFloor = nextFloor;
