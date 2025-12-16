@@ -427,7 +427,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     bool _isNotifyAPICalled = false;
                     while (!parts_accept.confirm)
                     {
-                        if (!_isNotifyAPICalled)
+                        if (!_isNotifyAPICalled && stopwatch.Elapsed.TotalSeconds > 5)
                         {
                             _isNotifyAPICalled = true;
                             Agv.AGVHttp.PostAsync("/api/agv/WaitingPartsAreaRegistNotify", null, 3, 1);
