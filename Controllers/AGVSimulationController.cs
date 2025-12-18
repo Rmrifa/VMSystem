@@ -334,5 +334,16 @@ namespace VMSystem.Controllers
                 return;
             agv.AgvSimulation.UnCharge();
         }
+
+        [HttpGet("ChangeSpeedUpRatio")]
+        public async Task ChangeSpeedUpRatio(double ratio)
+        {
+            VMSManager.AllAGV.ForEach(agv =>
+            {
+                agv.AgvSimulation.SetSpeedUpRatio(ratio);
+            });
+
+            Console.WriteLine($"AGV 模擬器加速倍率已設置為 {ratio} 倍!");
+        }
     }
 }

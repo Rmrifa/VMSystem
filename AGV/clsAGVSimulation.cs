@@ -659,15 +659,14 @@ namespace VMSystem.AGV
 
             async Task Rotation(bool clockWise, double thetaToRotate)
             {
-
-                double deltaTheta = parameters.RotationSpeed * parameters.SpeedUpRate / 10.0;
+                double deltaTheta = parameters.RotationSpeed * parameters.SpeedUpRate;
                 double _time_spend = thetaToRotate / parameters.RotationSpeed / parameters.SpeedUpRate;//時間
 
                 double rotatedAngele = 0;
                 Stopwatch _timer = Stopwatch.StartNew();
                 while (_timer.ElapsedMilliseconds <= _time_spend * 1000)
                 {
-                    await Task.Delay(100, token);
+                    await Task.Delay(5, token);
 
                     if (ObstacleSimulation)
                     {
@@ -689,11 +688,6 @@ namespace VMSystem.AGV
                     //Console.WriteLine($"{rotatedAngele}/{thetaToRotate}");
                 }
                 _timer.Stop();
-
-                var speed_after_speed_up = thetaToRotate / _timer.ElapsedMilliseconds * 1000;
-                var speed = thetaToRotate / _timer.ElapsedMilliseconds / parameters.SpeedUpRate * 1000;
-                //Console.WriteLine($"Rotation Speed(加速後) = {speed_after_speed_up} 度/秒(預設={parameters.RotationSpeed})");
-                //Console.WriteLine($"Rotation Speed = {speed} 度/秒(預設={parameters.RotationSpeed})");
             }
             runningSTatus.Coordination.Theta = targetAngle;
         }
@@ -986,6 +980,11 @@ namespace VMSystem.AGV
         internal void UpdateCarrierID(string carrierID)
         {
             runningSTatus.CSTID = new string[] { carrierID };
+        }
+
+        internal void SetSpeedUpRatio(double ratio)
+        {
+            parameters.SpeedUpRate = ratio;
         }
     }
 }
