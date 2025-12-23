@@ -161,7 +161,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             UpdateStateDisplayMessage($"WaitAGVNotRunning...");
             await WaitAGVNotRunning(message);
             Agv.TaskExecuter.Init();
-            UpdateStateDisplayMessage($"Agv.TaskExecuter.Init...");
+            UpdateStateDisplayMessage($"Agv.TaskExecuter.Init...{message}");
             await Task.Delay(200);
         }
 
@@ -419,7 +419,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         {
                         }
                     }
-                    Task regTask = new Task(()=>_RegistMethod());
+                    Task regTask = new Task(() => _RegistMethod());
                     regTask.Start();
                     Stopwatch stopwatch = Stopwatch.StartNew();
                     while (!parts_accept.confirm)
@@ -447,7 +447,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         if (RegistException != null)
                         {
                             RegistException = null;
-                            Task.Run(()=>_RegistMethod());
+                            Task.Run(() => _RegistMethod());
                             NotifyServiceHelper.WARNING($"重新向 Parts 系統註冊點位中(有例外異常)");
                         }
 
@@ -897,7 +897,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         }
                     });
 
-                    bool inTime = Agv.TaskExecuter.WaitACTIONFinishReportedMRE.WaitOne(TimeSpan.FromSeconds(waitActionFinishReportTimeout));
+                    bool inTime = Agv.TaskExecuter.WaitACTIONFinishReportedMRE.WaitOne(TimeSpan.FromSeconds(Agv.options.Simulation ? 3 : waitActionFinishReportTimeout));
                     cancelShowCts.Cancel();
                     if (!inTime)
                         OnWaitVehicleActionFinishReportedTimeout?.Invoke(this, new WaitActionFinishTimeoutEventargs(this.Agv, this));

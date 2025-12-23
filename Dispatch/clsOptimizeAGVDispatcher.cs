@@ -109,7 +109,10 @@ namespace VMSystem.Dispatch
                 {
                     await Task.Delay(500);
 
-                    List<clsTaskDto> _taskList_waiting_and_no_DesignatedAGV = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(f => f.DesignatedAGVName == "").OrderBy(t => t.Priority).OrderBy(t => t.RecieveTime).ToList();
+                    List<clsTaskDto> _taskList_waiting_and_no_DesignatedAGV = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(f => f.DesignatedAGVName == "")
+                                                                                                                        .OrderByDescending(t => t.Priority)
+                                                                                                                        .ThenBy(t => t.RecieveTime)
+                                                                                                                        .ToList();
 
                     _taskList_waiting_and_no_DesignatedAGV.AddRange(orderForGetOptimizedVehicle);
 
@@ -117,7 +120,9 @@ namespace VMSystem.Dispatch
                     {
 
                         //將任務依照優先度排序            
-                        List<clsTaskDto> taskOrderedByPriority = _taskList_waiting_and_no_DesignatedAGV.OrderBy(t => t.RecieveTime.Ticks).OrderByDescending(task => task.Priority).ToList();
+                        List<clsTaskDto> taskOrderedByPriority = _taskList_waiting_and_no_DesignatedAGV.OrderByDescending(task => task.Priority)
+                                                                                                       .ThenBy(t => t.RecieveTime.Ticks)
+                                                                                                       .ToList();
                         for (int i = 0; i < taskOrderedByPriority.Count(); i++)
                         {
                             List<string> CannotAssignOrderAGVNames = new List<string>();
