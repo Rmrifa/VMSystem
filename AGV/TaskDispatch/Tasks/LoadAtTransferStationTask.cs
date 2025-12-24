@@ -3,10 +3,15 @@ using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.Microservices.AGVS;
+using AGVSystemCommonNet6.Microservices.MCS;
 using AGVSystemCommonNet6.Microservices.ResponseModel;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
+
+    /// <summary>
+    /// 於換車站放貨
+    /// </summary>
     public class LoadAtTransferStationTask : LoadAtDestineTask
     {
         public Dictionary<int, List<int>> dict_Transfer_to_from_tags = new Dictionary<int, List<int>>();
@@ -37,6 +42,30 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     return (response.confirm, response.AlarmCode, response.message);
             }
             return await base.DistpatchToAGV();
+        }
+        protected override async Task CarrierDepositCompleted()
+        {
+            orderHandler.transportCommand.CarrierLoc = OrderData.changeVehicleStationPortID;
+            orderHandler.transportCommand.CarrierZoneName = OrderData.changeVehicleStationZoneID;
+            await MCSCIMService.VehicleDepositCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.changeVehicleStationPortID);
+        }
+        protected override async Task McsArriveAndTransferingEventReport()
+        {
+            _ = MCSCIMService.VehicleArrivedReport(Agv.AgvIDStr, OrderData.changeVehicleStationPortID).ContinueWith(async t =>
+            {
+                await Task.Delay(100);
+                await MCSCIMService.TransferringReport(new MCSCIMService.TransportCommandDto
+                {
+                    CarrierID = OrderData.Carrier_ID,
+                    CommandID = OrderData.TaskName,
+                    CarrierLoc = this.Agv.AgvIDStr,
+                    CarrierZoneName = "",
+                    Dest = OrderData.destinePortID
+                });
+                await Task.Delay(100);
+                await MCSCIMService.VehicleDepositStartedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.changeVehicleStationPortID);
+
+            });
         }
         protected override int GetDestineWorkStationTagByOrderInfo(clsTaskDto orderInfo)
         {

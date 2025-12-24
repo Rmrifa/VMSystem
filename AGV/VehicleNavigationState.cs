@@ -109,7 +109,7 @@ namespace VMSystem.AGV
                                                                                   , rotateLen: lengthWithExpand, firstRotateSquareLen: lengthWithExpand, isUseForCalculateConflic: true);
                 }
 
-                bool isReachWorkStation = value.StationType != MapPoint.STATION_TYPE.Normal;
+                bool isReachWorkStation = value.StationType!= MapPoint.STATION_TYPE.Auto_Door && value.StationType != MapPoint.STATION_TYPE.Normal;
 
                 if (!isReachWorkStation)
                 {

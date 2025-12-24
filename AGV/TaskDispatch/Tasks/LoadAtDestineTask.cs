@@ -59,7 +59,29 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
             }
 
+            McsArriveAndTransferingEventReport();
+            var result = await base.DistpatchToAGV();
+            await WaitAGVNotRunning();
+            if (result.confirmed || !Agv.IsCargoExistAndCarrierIDExist())
+            {
+                await ReportLoadCargoToPortDone();
+                //載具在來源
+                CarrierDepositCompleted();
+            }
 
+            if (!Agv.IsCargoExistAndCarrierIDExist())
+                Agv.ClearAGVTransferingCstState();
+
+            return result;
+        }
+        protected virtual async Task CarrierDepositCompleted()
+        {
+            orderHandler.transportCommand.CarrierLoc = OrderData.destinePortID;
+            orderHandler.transportCommand.CarrierZoneName = OrderData.destineZoneID;
+            await MCSCIMService.VehicleDepositCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.destinePortID);
+        }
+        protected override async Task McsArriveAndTransferingEventReport()
+        {
             _ = MCSCIMService.VehicleArrivedReport(Agv.AgvIDStr, OrderData.destinePortID).ContinueWith(async t =>
             {
                 await Task.Delay(100);
@@ -75,23 +97,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 await MCSCIMService.VehicleDepositStartedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.destinePortID);
 
             });
-
-            var result = await base.DistpatchToAGV();
-            await WaitAGVNotRunning();
-            if (result.confirmed || !Agv.IsCargoExistAndCarrierIDExist())
-            {
-                await ReportLoadCargoToPortDone();
-                //載具在來源
-                orderHandler.transportCommand.CarrierLoc = OrderData.destinePortID;
-                orderHandler.transportCommand.CarrierZoneName = OrderData.destineZoneID;
-                //CarrierTransferFromAGVToPortReport(OrderData.destinePortID, OrderData.destineZoneID);
-                await MCSCIMService.VehicleDepositCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.destinePortID);
-            }
-
-            if (!Agv.IsCargoExistAndCarrierIDExist())
-                Agv.ClearAGVTransferingCstState();
-
-            return result;
         }
 
         public override async Task<(bool continuetask, clsTaskDto task, ALARMS alarmCode, string errorMsg)> ActionFinishInvoke()

@@ -5,6 +5,7 @@ using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.MCS;
 using AGVSystemCommonNet6.Microservices.ResponseModel;
+using EquipmentManagment.Manager;
 using VMSystem.Extensions;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
@@ -52,7 +53,21 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     return (response.confirm, response.AlarmCode, response.message);
                 }
             }
+            McsArriveAndTransferingEventReport();
 
+            var result = await base.DistpatchToAGV();
+            if (this.Agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true) //載具在車上
+            {
+                OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
+                orderHandler.transportCommand.CarrierLoc = Agv.AgvIDStr;
+                orderHandler.transportCommand.CarrierZoneName = "";
+                Agv.StoreAGVTransferingCstState(OrderData.sourceRackType);
+            }
+            return result;
+        }
+
+        protected override async Task McsArriveAndTransferingEventReport()
+        {
             _ = MCSCIMService.VehicleArrivedReport(Agv.AgvIDStr, OrderData.soucePortID).ContinueWith(async t =>
             {
                 await Task.Delay(100);
@@ -67,29 +82,23 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 await Task.Delay(100);
                 await MCSCIMService.VehicleAcquireStartedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.soucePortID);
             });
-            var result = await base.DistpatchToAGV();
-            if (this.Agv.IsAGVHasCargoOrHasCargoID(out string cstID) == true) //載具在車上
-            {
-                OrderData.Actual_Carrier_ID = this.Agv.states.CSTID[0];
-                orderHandler.transportCommand.CarrierLoc = Agv.AgvIDStr;
-                orderHandler.transportCommand.CarrierZoneName = "";
-                Agv.StoreAGVTransferingCstState(OrderData.sourceRackType);
-            }
-            return result;
         }
 
         public override async Task<(bool continuetask, clsTaskDto task, ALARMS alarmCode, string errorMsg)> ActionFinishInvoke()
         {
             var baseResult = await base.ActionFinishInvoke();
+            CarrierDepatedCompoleted();
+            await ReportUnloadCargoFromPortDone();
+            return baseResult;
+        }
+        protected virtual async Task CarrierDepatedCompoleted()
+        {
             MCSCIMService.VehicleAcquireCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.soucePortID).ContinueWith(async t =>
             {
                 await Task.Delay(100);
                 await MCSCIMService.VehicleDepartedReport(Agv.AgvIDStr, OrderData.soucePortID);
             });
-            await ReportUnloadCargoFromPortDone();
-            return baseResult;
         }
-
         internal override bool CheckCargoStatus(out ALARMS alarmCode)
         {
             alarmCode = ALARMS.CANNOT_DISPATCH_UNLOAD_TASK_WHEN_AGV_HAS_CARGO;
@@ -97,6 +106,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
     }
 
+    /// <summary>
+    /// 於換車站取貨
+    /// </summary>
     public class UnloadAtTransferStationAsSourceTask : UnloadAtSourceTask
     {
         public UnloadAtTransferStationAsSourceTask(IAGV Agv, clsTaskDto orderData, SemaphoreSlim taskTbModifyLock) : base(Agv, orderData, taskTbModifyLock)
@@ -112,6 +124,31 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         protected override (int tag, int slot) GetTagSlotUsedToUnloadFromPortDoneReport()
         {
             return (OrderData.TransferFromTag, 0);
+        }
+        protected override async Task CarrierDepatedCompoleted()
+        {
+            MCSCIMService.VehicleAcquireCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.changeVehicleStationPortID).ContinueWith(async t =>
+            {
+                await Task.Delay(100);
+                await MCSCIMService.VehicleDepartedReport(Agv.AgvIDStr, OrderData.changeVehicleStationPortID);
+            });
+        }
+        protected override async Task McsArriveAndTransferingEventReport()
+        {
+            _ = MCSCIMService.VehicleArrivedReport(Agv.AgvIDStr, OrderData.changeVehicleStationPortID).ContinueWith(async t =>
+            {
+                await Task.Delay(100);
+                await MCSCIMService.TransferringReport(new MCSCIMService.TransportCommandDto
+                {
+                    CarrierID = OrderData.Carrier_ID,
+                    CommandID = OrderData.TaskName,
+                    CarrierLoc = OrderData.changeVehicleStationPortID,
+                    CarrierZoneName = OrderData.changeVehicleStationZoneID,
+                    Dest = OrderData.destinePortID
+                });
+                await Task.Delay(100);
+                await MCSCIMService.VehicleAcquireStartedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.soucePortID);
+            });
         }
     }
 }

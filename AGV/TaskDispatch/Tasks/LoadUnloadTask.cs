@@ -671,6 +671,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             int slot = OrderData.GetToSlotInt();
             return (tag, slot);
         }
+        protected virtual async Task McsArriveAndTransferingEventReport()
+        {
 
+        }
     }
 }
