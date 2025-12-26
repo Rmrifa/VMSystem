@@ -120,7 +120,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             return OrderData.TransferFromTag;
         }
-
+        protected override int GetSlotHeight()
+        {
+            return 0;
+        }
         protected override (int tag, int slot) GetTagSlotUsedToUnloadFromPortDoneReport()
         {
             return (OrderData.TransferFromTag, 0);
