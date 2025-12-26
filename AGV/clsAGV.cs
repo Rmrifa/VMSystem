@@ -899,7 +899,7 @@ namespace VMSystem.AGV
 
             if (options.Simulation)
             {
-                AgvSimulation = new clsAGVSimulation((clsAGVTaskDisaptchModule)taskDispatchModule);
+                AgvSimulation = new clsAGVSimulationV2((clsAGVTaskDisaptchModule)taskDispatchModule);
                 AgvSimulation.StartSimulation();
                 Console.WriteLine($"[{Name}] Simulation Start");
             }

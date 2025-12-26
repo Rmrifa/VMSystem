@@ -41,7 +41,7 @@ namespace VMSystem.AGV
         private SemaphoreSlim SemaphoreSlim = new SemaphoreSlim(1, 1);
         public clsRunningStatus runningSTatus = new clsRunningStatus();
         private clsAGVSConnection AGVS;
-        private double Mileage = 0;
+        protected double Mileage = 0;
         public clsAGVSimulation() { }
         public clsAGVSimulation(clsAGVTaskDisaptchModule dispatcherModule)
         {
@@ -86,7 +86,7 @@ namespace VMSystem.AGV
 
 
         clsTaskDownloadData previousTaskData;
-        CancellationTokenSource moveCancelTokenSource;
+        protected CancellationTokenSource moveCancelTokenSource;
         Task move_task;
         bool _waitReplanflag = false;
         private bool disposedValue;
@@ -378,8 +378,6 @@ namespace VMSystem.AGV
                 {
                     MapPoint netMapPt = StaMap.GetPointByTagNumber(station.Point_ID);
 
-                    bool isNeedTrackingTagCenter = station.Control_Mode.Dodge == 11;
-
                     if (token.IsCancellationRequested)
                     {
                         token.ThrowIfCancellationRequested();
@@ -392,29 +390,39 @@ namespace VMSystem.AGV
                     int stationTag = station.Point_ID;
                     var isNeedStopAndRotaionWhenReachNextPoint = DeterminNextPtIsNeedRotationOrNot(Trajectory, currentTag, out double theta);
                     var _speed = action == ACTION_TYPE.None ? parameters.MoveSpeedRatio : parameters.TapMoveSpeedRatio;
-                    await MoveChangeSimulation(currentX, currentY, station.X, station.Y, speed: _speed * parameters.SpeedUpRate, token);
+
+                    //轉向面對下一個目標點
+                    if (moveArgs.action == ACTION_TYPE.None && currentTag != station.Point_ID)
+                    {
+
+                        double thetaFowardtoNexPt = Tools.CalculationForwardAngle(new clsCoordination(currentX, currentY, 0), new clsCoordination(station.X, station.Y, 0));
+                        await SimulationThetaChange(runningSTatus.Coordination.Theta, thetaFowardtoNexPt, token);
+                    }
+
+                    //移動至下一個目標點
+                    await MoveChangeSimulation(currentX, currentY, currentAngle, station.X, station.Y, speed: _speed * parameters.SpeedUpRate, token);
                     runningSTatus.Coordination.X = station.X;
                     runningSTatus.Coordination.Y = station.Y;
                     runningSTatus.Last_Visited_Node = stationTag;
                     var pt = StaMap.GetPointByTagNumber(runningSTatus.Last_Visited_Node);
 
-                    if (action == ACTION_TYPE.None && isNeedStopAndRotaionWhenReachNextPoint)
-                    {
-                        double targetAngle = 0;
-                        if (idx + 1 == Trajectory.Length)
-                            targetAngle = Trajectory.Last().Theta;
-                        else
-                        {
-                            double deltaX = Trajectory[idx].X - Trajectory[idx + 1].X;
-                            double deltaY = Trajectory[idx].Y - Trajectory[idx + 1].Y;
-                            targetAngle = Math.Atan2(deltaY, deltaX) * 180 / Math.PI + 180;
-                        }
-                        if (Trajectory.Last() != station)
-                        {
-                            await SimulationThetaChange(runningSTatus.Coordination.Theta, targetAngle, token);
-                            runningSTatus.Coordination.Theta = targetAngle;
-                        }
-                    }
+                    //if (action == ACTION_TYPE.None && isNeedStopAndRotaionWhenReachNextPoint)
+                    //{
+                    //    double targetAngle = 0;
+                    //    if (idx + 1 == Trajectory.Length)
+                    //        targetAngle = Trajectory.Last().Theta;
+                    //    else
+                    //    {
+                    //        double deltaX = Trajectory[idx].X - Trajectory[idx + 1].X;
+                    //        double deltaY = Trajectory[idx].Y - Trajectory[idx + 1].Y;
+                    //        targetAngle = Math.Atan2(deltaY, deltaX) * 180 / Math.PI + 180;
+                    //    }
+                    //    if (Trajectory.Last() != station)
+                    //    {
+                    //        await SimulationThetaChange(runningSTatus.Coordination.Theta, targetAngle, token);
+                    //        runningSTatus.Coordination.Theta = targetAngle;
+                    //    }
+                    //}
                     taskFeedbackData.PointIndex = moveArgs.orderTrajectory.GetTagList().ToList().IndexOf(stationTag);
                     taskFeedbackData.TaskStatus = TASK_RUN_STATUS.NAVIGATING;
                     taskFeedbackData.LastVisitedNode = stationTag;
@@ -604,7 +612,7 @@ namespace VMSystem.AGV
 
         }
 
-        private async Task MoveChangeSimulation(double CurrentX, double CurrentY, double TargetX, double TargetY, double speed = 2, CancellationToken token = default)
+        protected virtual async Task MoveChangeSimulation(double CurrentX, double CurrentY, double theta, double TargetX, double TargetY, double speed = 2, CancellationToken token = default)
         {
             double error_total_x = TargetX - runningSTatus.Coordination.X;
             double error_total_Y = TargetY - runningSTatus.Coordination.Y;
@@ -642,7 +650,7 @@ namespace VMSystem.AGV
             Mileage += O_Distance_All;
         }
 
-        private async Task SimulationThetaChange(double currentAngle, double targetAngle, CancellationToken token = default)
+        protected virtual async Task SimulationThetaChange(double currentAngle, double targetAngle, CancellationToken token = default)
         {
             bool clockwise = false;
             double shortestRotationAngle = (targetAngle - currentAngle + 360) % 360;
@@ -659,15 +667,14 @@ namespace VMSystem.AGV
 
             async Task Rotation(bool clockWise, double thetaToRotate)
             {
-
-                double deltaTheta = parameters.RotationSpeed * parameters.SpeedUpRate / 10.0;
+                double deltaTheta = parameters.RotationSpeed * parameters.SpeedUpRate;
                 double _time_spend = thetaToRotate / parameters.RotationSpeed / parameters.SpeedUpRate;//時間
 
                 double rotatedAngele = 0;
                 Stopwatch _timer = Stopwatch.StartNew();
                 while (_timer.ElapsedMilliseconds <= _time_spend * 1000)
                 {
-                    await Task.Delay(100, token);
+                    await Task.Delay(5, token);
 
                     if (ObstacleSimulation)
                     {
@@ -689,11 +696,6 @@ namespace VMSystem.AGV
                     //Console.WriteLine($"{rotatedAngele}/{thetaToRotate}");
                 }
                 _timer.Stop();
-
-                var speed_after_speed_up = thetaToRotate / _timer.ElapsedMilliseconds * 1000;
-                var speed = thetaToRotate / _timer.ElapsedMilliseconds / parameters.SpeedUpRate * 1000;
-                //Console.WriteLine($"Rotation Speed(加速後) = {speed_after_speed_up} 度/秒(預設={parameters.RotationSpeed})");
-                //Console.WriteLine($"Rotation Speed = {speed} 度/秒(預設={parameters.RotationSpeed})");
             }
             runningSTatus.Coordination.Theta = targetAngle;
         }
@@ -844,6 +846,7 @@ namespace VMSystem.AGV
                 {
                     _currentBarcodeMoveArgs.Feedback.TaskStatus = TASK_RUN_STATUS.ACTION_FINISH;
                     await WaitStatusNotRunReported();
+                    await Task.Delay(delay); //模擬車控走行到一半還不能馬上停下的狀況
                     TaskStatusFeedBack(_currentBarcodeMoveArgs.Feedback, true);
                     return;
                 }
@@ -986,6 +989,11 @@ namespace VMSystem.AGV
         internal void UpdateCarrierID(string carrierID)
         {
             runningSTatus.CSTID = new string[] { carrierID };
+        }
+
+        internal void SetSpeedUpRatio(double ratio)
+        {
+            parameters.SpeedUpRate = ratio;
         }
     }
 }

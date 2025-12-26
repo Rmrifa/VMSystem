@@ -161,7 +161,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             UpdateStateDisplayMessage($"WaitAGVNotRunning...");
             await WaitAGVNotRunning(message);
             Agv.TaskExecuter.Init();
-            UpdateStateDisplayMessage($"Agv.TaskExecuter.Init...");
+            UpdateStateDisplayMessage($"Agv.TaskExecuter.Init...{message}");
             await Task.Delay(200);
         }
 
@@ -802,7 +802,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             Stopwatch stopwatch = Stopwatch.StartNew();
             logger.Trace($"Start wait AGV Not Running..Begin Status={Agv.main_state}.(Trigger by :{message})");
 
-            if (Agv.main_state != clsEnums.MAIN_STATUS.RUN)
+            if (!Agv.options.Simulation && Agv.main_state != clsEnums.MAIN_STATUS.RUN)
             {
                 await Task.Delay(100);
             }
@@ -811,6 +811,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
                 if (stopwatch.Elapsed.TotalSeconds > 3)
                 {
+                    if (Agv.options.Simulation)
+                        break;
                     string logMsg = $"Waiting for {Agv.Name} main status not RUN...({message})";
                     NotifyServiceHelper.WARNING(logMsg);
                     logger?.Trace(logMsg);
@@ -907,7 +909,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         }
                     });
 
-                    bool inTime = Agv.TaskExecuter.WaitACTIONFinishReportedMRE.WaitOne(TimeSpan.FromSeconds(waitActionFinishReportTimeout));
+                    bool inTime = Agv.TaskExecuter.WaitACTIONFinishReportedMRE.WaitOne(TimeSpan.FromSeconds(Agv.options.Simulation ? 3 : waitActionFinishReportTimeout));
                     cancelShowCts.Cancel();
                     if (!inTime)
                         OnWaitVehicleActionFinishReportedTimeout?.Invoke(this, new WaitActionFinishTimeoutEventargs(this.Agv, this));

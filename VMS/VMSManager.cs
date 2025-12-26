@@ -567,7 +567,7 @@ namespace VMSystem.VMS
                     AGVSDbContext.Entry(databaseDto).State = EntityState.Modified;
                     if (dto.Simulation && !oriAGV.options.Simulation)
                     {
-                        oriAGV.AgvSimulation = new clsAGVSimulation((clsAGVTaskDisaptchModule)oriAGV.taskDispatchModule);
+                        oriAGV.AgvSimulation = new clsAGVSimulationV2((clsAGVTaskDisaptchModule)oriAGV.taskDispatchModule);
                         oriAGV.AgvSimulation.StartSimulation();
                     }
                     else if (!dto.Simulation && oriAGV.options.Simulation)

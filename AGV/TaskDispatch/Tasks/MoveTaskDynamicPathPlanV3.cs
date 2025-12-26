@@ -279,7 +279,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                         Agv.NavigationState.ResetNavigationPoints();
 
-                                        if (noPathGetTimer.Elapsed.TotalSeconds > 5)
+                                        if (noPathGetTimer.Elapsed.TotalSeconds > 2)
                                         {
                                             searchStartPt = Agv.currentMapPoint;
                                             await RestoreClosedPathes("NO_Path_Get_Too_Long");
@@ -684,10 +684,21 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                             else if (Agv.main_state == clsEnums.MAIN_STATUS.IDLE)
                             {
-                                await ReplanWork("等待AGV抵達(子)終點途中車輛IDLE", true);
-                                searchStartPt = Agv.currentMapPoint;
-                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
-                                break;
+                                Stopwatch sw = Stopwatch.StartNew();
+                                while (Agv.main_state == clsEnums.MAIN_STATUS.IDLE)
+                                {
+                                    if (sw.Elapsed.TotalSeconds > 2)
+                                        break;
+                                    await Task.Delay(1);
+                                }
+                                if (Agv.main_state == clsEnums.MAIN_STATUS.IDLE)
+                                {
+
+                                    await ReplanWork("等待AGV抵達(子)終點途中車輛IDLE", true);
+                                    searchStartPt = Agv.currentMapPoint;
+                                    CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                    break;
+                                }
 
                             }
                             searchStartPt = _previsousTrajectorySendToAGV.Any() ? _previsousTrajectorySendToAGV.ToMapPoints().Last() : Agv.currentMapPoint;
@@ -868,6 +879,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
             finally
             {
+                if (Agv.options.Simulation && Agv.states.AGV_Status == clsEnums.MAIN_STATUS.RUN)
+                    Agv.AgvSimulation.runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.IDLE;
                 await WaitAGVNotRunning("Task End.");
                 StaMap.OnDefaultMapChanged -= PathFinder_OnDefaultMapChanged;
                 mapUse = null;
