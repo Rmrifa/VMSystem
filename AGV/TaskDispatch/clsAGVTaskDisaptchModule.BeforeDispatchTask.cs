@@ -103,7 +103,7 @@ namespace VMSystem.AGV
                                                                       .ToList();
                     if (otherDedicateChargeStationPoints.Any())
                     {
-                        workstations = workstations.Where(station=> otherDedicateChargeStationPoints.All(pt=>pt.TagNumber!= station.TagNumber) ).ToList();
+                        workstations = workstations.Where(station => otherDedicateChargeStationPoints.All(pt => pt.TagNumber != station.TagNumber)).ToList();
                     }
                     if (dedicateChargeStationsCandicate.Any())
                     {
@@ -243,7 +243,9 @@ namespace VMSystem.AGV
 
             List<int> tagsOfCurrentOrders = new List<int>();
 
-            tagsOfCurrentOrders.AddRange(DatabaseCaches.TaskCaches.InCompletedTasks.SelectMany(order => new int[2] { order.From_Station_Tag, order.To_Station_Tag }));
+            tagsOfCurrentOrders.AddRange(DatabaseCaches.TaskCaches.InCompletedTasks.Where(order => order.currentProgress == VehicleMovementStage.Not_Start_Yet || order.currentProgress == VehicleMovementStage.Traveling_To_Source)
+                                                                                    .SelectMany(order => new int[2] { order.From_Station_Tag, order.To_Station_Tag }));
+
             tagsOfCurrentOrders = tagsOfCurrentOrders.Where(tag => tag != -1).ToList();
             return !tagsOfCurrentOrders.Contains(tagNumber);
         }
