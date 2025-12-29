@@ -34,6 +34,18 @@ namespace VMSystem.Controllers
             return Ok(new { confirm = confirm, message });
         }
 
+        /// <summary>
+        /// 院運模式
+        /// </summary>
+        /// <param name="mode"></param>
+        /// <returns></returns>
+        [HttpPost("ProcessSimulationMode")]
+        public async Task ProcessSimulationMode(bool enable = false)
+        {
+            SystemModes.ProcessSimulationMode(enable);
+        }
+
+
         [HttpGet("T1Timeout_Simulation_OnlineModeQuery")]
         public async Task Simulation(bool enable)
         {

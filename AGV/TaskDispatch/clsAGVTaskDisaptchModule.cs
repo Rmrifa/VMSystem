@@ -119,7 +119,9 @@ namespace VMSystem.AGV
                 if (agv.main_state == clsEnums.MAIN_STATUS.Charging)
                     continue;
 
-                await Task.Delay(TimeSpan.FromSeconds(AGVSConfigulator.SysConfigs.AutoModeConfigs.AGVIdleTimeUplimitToExecuteChargeTask / AGVSConfigulator.SysConfigs.ProcessFlowSimulationConfig.speedUpFactor));
+                double speedUpRatio = SystemModes.IsProcessEmulationMode ? AGVSConfigulator.SysConfigs.ProcessFlowSimulationConfig.speedUpFactor : 1;
+
+                await Task.Delay(TimeSpan.FromSeconds(AGVSConfigulator.SysConfigs.AutoModeConfigs.AGVIdleTimeUplimitToExecuteChargeTask / speedUpRatio));
                 if (agv.IsAGVHasCargoOrHasCargoID(out string cstID) && !agv.currentMapPoint.IsCharge)
                 {
                     bool alarmAddedButNotChecked = DatabaseCaches.Alarms.UnCheckedAlarms.Any(al => al.Equipment_Name == agv.Name && al.AlarmCode == (int)ALARMS.Cannot_Auto_Parking_When_AGV_Has_Cargo);

@@ -31,12 +31,17 @@ namespace VMSystem
         }
         internal static HOST_CONN_MODE HostConnMode { get; set; }
         internal static HOST_OPER_MODE HostOperMode { get; set; }
-
+        internal static bool IsProcessEmulationMode { get; set; } = false;
         public static bool RunModeSwitch(RUN_MODE mode, out string Message)
         {
             Message = string.Empty;
             RunMode = mode;
             return true;
+        }
+
+        internal static void ProcessSimulationMode(bool enable)
+        {
+            IsProcessEmulationMode = enable;
         }
     }
 }

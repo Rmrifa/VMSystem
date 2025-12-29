@@ -1080,11 +1080,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 {
                     if (subStage == Stage)
                     {
-
-                        if (this.Stage == VehicleMovementStage.Traveling_To_Source)
-                            return this.OrderData.From_Station_Tag.GetMapPoint();
+                        if (OrderData.need_change_agv)
+                        {
+                            return this.OrderData.TransferFromTag.GetMapPoint();
+                        }
                         else
-                            return this.OrderData.To_Station_Tag.GetMapPoint();
+                        {
+                            if (this.Stage == VehicleMovementStage.Traveling_To_Source)
+                                return this.OrderData.From_Station_Tag.GetMapPoint();
+                            else
+                                return this.OrderData.To_Station_Tag.GetMapPoint();
+                        }
                     }
                     else if (subStage == VehicleMovementStage.AvoidPath)
                     {
