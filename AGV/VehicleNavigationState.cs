@@ -109,7 +109,7 @@ namespace VMSystem.AGV
                                                                                   , rotateLen: lengthWithExpand, firstRotateSquareLen: lengthWithExpand, isUseForCalculateConflic: true);
                 }
 
-                bool isReachWorkStation = value.StationType!= MapPoint.STATION_TYPE.Auto_Door && value.StationType != MapPoint.STATION_TYPE.Normal;
+                bool isReachWorkStation = value.StationType != MapPoint.STATION_TYPE.Auto_Door && value.StationType != MapPoint.STATION_TYPE.Normal;
 
                 if (!isReachWorkStation)
                 {
@@ -472,7 +472,7 @@ namespace VMSystem.AGV
                                                                    firstRotateSquareLen: rotationSquareSideLen,
                                                                    isUseForCalculateConflic: false,
                                                                    useHalfLenOfEndPoint: useHalfLenOfEndPoint);
-            
+
             Vehicle.TryUnRegistNoNeedToRegistPointsOfVehicle(out _);
         }
 
@@ -627,38 +627,131 @@ namespace VMSystem.AGV
                 //若目前為退出充電站階段-> 下一個路徑為 充電站出口點 -> 來源設備門口
                 if (currentTaskStage == VehicleMovementStage.LeaveFrom_ChargeStation)
                 {
-                    var pointOutOfChargeStation = Vehicle.currentMapPoint.TargetNormalPoints().FirstOrDefault();
-                    if (pointOutOfChargeStation != null)
-                        fromTag = pointOutOfChargeStation.TagNumber;
 
-                    var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
-                    if (pointOutOfSourceWorkStation != null)
-                        toTag = pointOutOfSourceWorkStation.TagNumber;
+                    //需考慮是否為換車站
+                    if (!string.IsNullOrEmpty(orderData.changeVehicleStationPortID))
+                    {
+
+                        bool isNextStationIsChangeVStation = orderData.need_change_agv;
+
+                        if (isNextStationIsChangeVStation)
+                        {
+                            var pointOutOfChargeStation = Vehicle.currentMapPoint.TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfChargeStation != null)
+                                fromTag = pointOutOfChargeStation.TagNumber;
+                            var pointOutOfDestineWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfDestineWorkStation != null)
+                                toTag = pointOutOfDestineWorkStation.TagNumber;
+                        }
+                        else
+                        {
+                            var pointOutOfChargeStation = Vehicle.currentMapPoint.TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfChargeStation != null)
+                                fromTag = pointOutOfChargeStation.TagNumber;
+                            var pointOutOfDestineWorkStation = orderData.TransferFromTag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfDestineWorkStation != null)
+                                toTag = pointOutOfDestineWorkStation.TagNumber;
+                        }
+                    }
+                    else
+                    {
+                        var pointOutOfChargeStation = Vehicle.currentMapPoint.TargetNormalPoints().FirstOrDefault();
+                        if (pointOutOfChargeStation != null)
+                            fromTag = pointOutOfChargeStation.TagNumber;
+
+                        var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                        if (pointOutOfSourceWorkStation != null)
+                            toTag = pointOutOfSourceWorkStation.TagNumber;
+                    }
+
+
                 }
-
                 //若目前是移動至來源工作站階段-> 下一個路徑為 來源設備門口 -> 終點設備門口
-                if (currentTaskStage == VehicleMovementStage.Traveling_To_Source || currentTaskStage == VehicleMovementStage.Traveling_To_Destine)
+                if (currentTaskStage == VehicleMovementStage.Traveling_To_Source || currentTaskStage == VehicleMovementStage.Traveling_To_Destine || currentTaskStage == VehicleMovementStage.Traveling_To_Transfer_Station_Source)
                 {
-                    var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
-                    if (pointOutOfSourceWorkStation != null)
-                        fromTag = pointOutOfSourceWorkStation.TagNumber;
+                    //需考慮是否為換車站 
+                    //若需換車，且目前是移動去來源 下一個路徑為來源設備門口->換車站門口
+                    if (!string.IsNullOrEmpty(orderData.changeVehicleStationPortID))
+                    {
+                        bool isNextStationIsChangeVStation = orderData.need_change_agv;
+                        if (isNextStationIsChangeVStation)
+                        {
+                            var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfSourceWorkStation != null)
+                                fromTag = pointOutOfSourceWorkStation.TagNumber;
 
-                    var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
-                    if (pointOutOfDestineWorkStation != null)
-                        toTag = pointOutOfDestineWorkStation.TagNumber;
+                            var pointOutOfDestineWorkStation = orderData.TransferFromTag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfDestineWorkStation != null)
+                                toTag = pointOutOfDestineWorkStation.TagNumber;
+                        }
+                        else
+                        {
+                            var pointOutOfSourceWorkStation = orderData.TransferFromTag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfSourceWorkStation != null)
+                                fromTag = pointOutOfSourceWorkStation.TagNumber;
+
+                            var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfDestineWorkStation != null)
+                                toTag = pointOutOfDestineWorkStation.TagNumber;
+                        }
+
+
+                    }
+                    else
+                    {
+
+                        var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                        if (pointOutOfSourceWorkStation != null)
+                            fromTag = pointOutOfSourceWorkStation.TagNumber;
+
+                        var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                        if (pointOutOfDestineWorkStation != null)
+                            toTag = pointOutOfDestineWorkStation.TagNumber;
+                    }
                 }
 
                 //若目前是在來源設備取貨中階段-> 下一個路徑為 來源設備門口 -> 終點設備門口
                 if (currentTaskStage == VehicleMovementStage.WorkingAtSource)
                 {
+                    int toStattionTag = orderData.To_Station_Tag;
+                    //需考慮是否為換車站
+                    if (string.IsNullOrEmpty(orderData.changeVehicleStationPortID))
+                    {
+                        var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                        if (pointOutOfSourceWorkStation != null)
+                            fromTag = pointOutOfSourceWorkStation.TagNumber;
 
-                    var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
-                    if (pointOutOfSourceWorkStation != null)
-                        fromTag = pointOutOfSourceWorkStation.TagNumber;
+                        var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                        if (pointOutOfDestineWorkStation != null)
+                            toTag = pointOutOfDestineWorkStation.TagNumber;
+                    }
+                    else
+                    {
 
-                    var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
-                    if (pointOutOfDestineWorkStation != null)
-                        toTag = pointOutOfDestineWorkStation.TagNumber;
+                        //isUnloadAction ? => 換車站到終點; otherwise, 
+                        bool isNextStationIsChangeVStation = orderData.need_change_agv;
+                        if (isNextStationIsChangeVStation)
+                        {
+                            var pointOutOfSourceWorkStation = orderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfSourceWorkStation != null)
+                                fromTag = pointOutOfSourceWorkStation.TagNumber;
+
+                            var pointOutOfDestineWorkStation = orderData.TransferFromTag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfDestineWorkStation != null)
+                                toTag = pointOutOfDestineWorkStation.TagNumber;
+                        }
+                        else
+                        {
+                            var pointOutOfSourceWorkStation = orderData.TransferFromTag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfSourceWorkStation != null)
+                                fromTag = pointOutOfSourceWorkStation.TagNumber;
+
+                            var pointOutOfDestineWorkStation = orderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().FirstOrDefault();
+                            if (pointOutOfDestineWorkStation != null)
+                                toTag = pointOutOfDestineWorkStation.TagNumber;
+                        }
+                    }
+
                 }
 
                 ////若目前是移動至終點工作站階段-> 下一個路徑為 終點設備門口 -> 終點設備
