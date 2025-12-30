@@ -20,6 +20,7 @@ using VMSystem.AGV.TaskDispatch.OrderHandler.DestineChangeWokers;
 using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Dispatch;
 using VMSystem.Extensions;
+using VMSystem.TrafficControl;
 using VMSystem.TrafficControl.Solvers;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.clsEnums;
@@ -152,8 +153,9 @@ namespace VMSystem.AGV
                 if (IsNeedCharge && IsAnyBatLevelZero)
                     await Task.Delay(1000);
 
-                if (IsAGVIdleNeedCharge(out caseDescription))
+                if (GenerateChargeOrderAfterAvoidParking || IsAGVIdleNeedCharge(out caseDescription))
                 {
+
                     logger.Info($"AGV {agv.Name} Auto Dispatch Charge Order.  Reason={caseDescription}");
                     if (_charge_forbid_alarm != null)
                         AlarmManagerCenter.RemoveAlarm(_charge_forbid_alarm.Result);
@@ -186,6 +188,11 @@ namespace VMSystem.AGV
                 bool IsAGVIdleNeedCharge(out string caseDescription)
                 {
                     caseDescription = "";
+                    if (GenerateChargeOrderAfterAvoidParking)
+                    {
+                        caseDescription = $"AGV 於 RACK 避車且已經過一段時間";
+                        return true;
+                    }
 
                     if (agv.IsAGVIdlingAtParkableStationButBatteryLevelLow())
                     {
@@ -493,10 +500,20 @@ namespace VMSystem.AGV
                                 _ExecutingTask.State = TASK_RUN_STATUS.NAVIGATING;
                                 //await ExecuteTaskAsync(_ExecutingTask);
 
-                                if (OrderHandler.OrderAction == ACTION_TYPE.DeepCharge)
+                                if (OrderHandler.OrderAction == ACTION_TYPE.Charge || OrderHandler.OrderAction == ACTION_TYPE.DeepCharge)
                                 {
-                                    DeepChargeRecorder deepChargeRecorder = new DeepChargeRecorder(this.agv, OrderHandler.OrderData.TaskName);
-                                    this.agv.UpdateDeepChargeRecorder(deepChargeRecorder);
+                                    if (GenerateChargeOrderAfterAvoidParking)
+                                        GenerateChargeOrderAfterAvoidParking = false;
+
+                                    if (OrderHandler.OrderAction == ACTION_TYPE.DeepCharge)
+                                    {
+                                        DeepChargeRecorder deepChargeRecorder = new DeepChargeRecorder(this.agv, OrderHandler.OrderData.TaskName);
+                                        this.agv.UpdateDeepChargeRecorder(deepChargeRecorder);
+                                    }
+                                }
+                                else
+                                {
+                                    genChargeOrderAfterAvoidParkCancelTokenSource?.Cancel();
                                 }
                                 agv.NavigationState.StateReset();
                                 OrderHandler.StartOrder(agv);
@@ -568,10 +585,37 @@ namespace VMSystem.AGV
         }
         private async void OrderHandler_OnOrderFinish(object? sender, OrderHandlerBase e)
         {
+            var order = OrderHandler.OrderData.Clone();
+
+            if (order.TaskName.Contains("Avoid-Park") && order.IsTrafficControlTask && agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal)
+            {
+                //倒數計時 然後叫去充電
+                OnChargeFlagAfterAvoidParkActionFinishAsync();
+            }
+
             OrderHandler.OnOrderFinish -= OrderHandler_OnOrderFinish;
             taskList.RemoveAll(task => task == null || task?.TaskName == e.OrderData.TaskName);
 
             NotifyServiceHelper.SUCCESS($"任務-{e.OrderData.TaskName} 已完成.");
+        }
+
+        private async Task OnChargeFlagAfterAvoidParkActionFinishAsync()
+        {
+            try
+            {
+                genChargeOrderAfterAvoidParkCancelTokenSource = new CancellationTokenSource();
+                double _delayTime = TrafficControlCenter.TrafficControlParameters.Experimental.GoToChargeStationTimeAfterAvoidAtRackSec;
+                await Task.Delay(TimeSpan.FromSeconds(Debugger.IsAttached ? 10 : _delayTime), genChargeOrderAfterAvoidParkCancelTokenSource.Token);
+                GenerateChargeOrderAfterAvoidParking = true;
+            }
+            catch
+            {
+                GenerateChargeOrderAfterAvoidParking = false;
+            }
+            finally
+            {
+
+            }
         }
 
         private void OrderHandler_OnTaskCanceled(object? sender, OrderHandlerBase e)
@@ -595,7 +639,8 @@ namespace VMSystem.AGV
         }
 
         public string ExecutingTaskName { get; set; } = "";
-
+        private bool GenerateChargeOrderAfterAvoidParking;
+        private CancellationTokenSource genChargeOrderAfterAvoidParkCancelTokenSource = new CancellationTokenSource();
 
         private TASK_RUN_STATUS TaskTrackerQueryOrderStatusCallback(string taskName)
         {

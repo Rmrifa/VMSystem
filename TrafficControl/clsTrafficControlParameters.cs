@@ -141,6 +141,8 @@ namespace VMSystem.TrafficControl
             /// </summary>
             public OrderTransferConfiguration OrderTransfer { get; set; } = new OrderTransferConfiguration();
             public bool CycleStopWithoutSendCmdToAGV { get; set; } = false;
+
+            public double GoToChargeStationTimeAfterAvoidAtRackSec { get; set; } = 180.0;
         }
     }
 

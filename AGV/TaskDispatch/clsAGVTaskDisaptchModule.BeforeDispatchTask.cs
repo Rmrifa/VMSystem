@@ -135,7 +135,7 @@ namespace VMSystem.AGV
 
                 //filter out not assign to order stations
 
-                workstations = workstations.Where(station => StationTagNotAssignToOrderYet(station.TagNumber)).ToList();
+                workstations = workstations.OrderByDescending(station => StationTagNotAssignToOrderYet(station.TagNumber) ? 1 : 0).ToList();
 
                 if (action == ACTION_TYPE.Charge || action == ACTION_TYPE.DeepCharge && previousNoUsableChargerTag != -1)
                 {
@@ -243,7 +243,7 @@ namespace VMSystem.AGV
 
             List<int> tagsOfCurrentOrders = new List<int>();
 
-            tagsOfCurrentOrders.AddRange(DatabaseCaches.TaskCaches.InCompletedTasks.Where(order => order.currentProgress == VehicleMovementStage.Not_Start_Yet || order.currentProgress == VehicleMovementStage.Traveling_To_Source)
+            tagsOfCurrentOrders.AddRange(DatabaseCaches.TaskCaches.InCompletedTasks.Where(order => order.currentProgress == VehicleMovementStage.Not_Start_Yet || order.currentProgress == VehicleMovementStage.LeaveFrom_ChargeStation || order.currentProgress == VehicleMovementStage.Traveling_To_Source)
                                                                                     .SelectMany(order => new int[2] { order.From_Station_Tag, order.To_Station_Tag }));
 
             tagsOfCurrentOrders = tagsOfCurrentOrders.Where(tag => tag != -1).ToList();
