@@ -22,13 +22,31 @@ namespace VMSystem.TrafficControl.ConflicDetection
             if (AGVToDetect.currentMapPoint.IsCharge && AGVToDetect.CurrentRunningTask().ActionType == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.Discharge)
                 return new clsConflicDetectResultWrapper(DETECTION_RESULT.OK, "AGV Leave CHarge Station NO Need LeaveParkStation Detection");
 
-            //
+            //若區域內數量達上限，將預估路徑沒有跟其他車輛衝突
             if (AGVToDetect.NavigationState.NextPathOccupyOfEstimatedPath.Any())
             {
 
             }
             if (!RegionManager.IsRegionEnterable(this.AGVToDetect, entryPtRegion))
             {
+                var _region = RegionManager.GetRegionStateByName(entryPtRegion.Name);
+                //在該區域內的車子(位置在該區域內)
+                var inRegionRunVehicle = OtherAGV.Where(_agv => _agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN && _agv.currentMapPoint.GetRegion().Name == _region.Region.Name).ToList();
+                var boolingRegionVehicles = _region.BookingRegionVehicles.Where(agv => OtherAGV.Any(a => a.Name == agv.Name)).ToList();
+                //那些尚未實體未進入但booking的車
+                var bookingRegionButNotEnterVehicles = boolingRegionVehicles.Where(agv => inRegionRunVehicle.All(_a => _a.Name != agv.Name)).ToList();
+                var circleRegionOfEnteryPoint = GetRotationRectangeOfDetectPoint();
+                var rectangleRegionOfEnteryPoint = GetRectangleOfDetectPoint();
+
+                //表示有一些車子準備進入該區域
+                var otherVehicles = inRegionRunVehicle.Concat(bookingRegionButNotEnterVehicles).ToList();
+                var conflicVehicle = otherVehicles.Where(agv => agv.NavigationState.NextPathOccupyOfEstimatedPath.Any(r => r.IsIntersectionTo(circleRegionOfEnteryPoint) || r.IsIntersectionTo(rectangleRegionOfEnteryPoint)));
+                if (conflicVehicle == null || !conflicVehicle.Any())
+                {
+                    logger.Info($"偵測區域內車輛達上限值但是預估路線皆不會與準備從工作站退出的 {this.AGVToDetect.Name} 發生衝突");
+                    return new clsConflicDetectResultWrapper(DETECTION_RESULT.OK, "");
+                }
+
                 return new clsConflicDetectResultWrapper(DETECTION_RESULT.NG, "")
                 {
                     ConflicStatusCode = CONFLIC_STATUS_CODE.CONFLIC_TO_OTHER_NAVIGATING_PATH,

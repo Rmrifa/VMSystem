@@ -142,7 +142,30 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
             if (isLoadAtTransferStation)
             {
-                Task.Delay(1000).ContinueWith(t =>
+                //等到 8秒以上或是本來那台AGV已開始做任務
+                bool _isOrderInfoUpdated = false;
+                Task _wait8SecTask = Task.Delay(TimeSpan.FromSeconds(8));
+                Task _waitAgvStartExecuteNextOrder = Task.Run(async () =>
+                {
+                    //等待 AGV 執行新任務
+                    while (!_isAgvExecuingNewOrder())
+                    {
+                        if (_wait8SecTask.IsCompleted)
+                        {
+                            logger.Info($"[換車修改任務訂單流程] After 8 sec {Agv.Name} 仍未執行新任務捏 不等了");
+                            return;
+                        }
+                        await Task.Delay(1000);
+                    }
+
+                    bool _isAgvExecuingNewOrder()
+                    {
+                        return Agv.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING
+                               && Agv.CurrentRunningTask()?.TaskName != this.OrderData.TaskName;
+                    }
+                });
+
+                Task.WhenAny(new Task[] { _wait8SecTask, _waitAgvStartExecuteNextOrder }).ContinueWith(t =>
                 {
                     OrderData.need_change_agv = false;
                     OrderData.isVehicleAssignedChanged = true;
@@ -150,6 +173,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     OrderData.DesignatedAGVName = string.Empty;
                     OrderData.State = TASK_RUN_STATUS.WAIT;
                     AGVSSerivces.DATABASE.ModifyTaskDto(OrderData);
+                    _isOrderInfoUpdated = true;
                 });
             }
 

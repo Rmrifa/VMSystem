@@ -1100,7 +1100,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             if (NextRegion == null)
                 return (false, null, null, true);
 
-            TryGetWaitingPointSelectStregy(NextRegion, RegionManager.GetInRegionVehiclesNames(NextRegion).Where(name => name != Agv.Name).ToList(), out SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY WaitPointSelectStrategy);
+            var inNextRegionVehicleNames = RegionManager.GetInRegionVehiclesNames(NextRegion).Where(name => name != Agv.Name).ToList();
+
+            bool isNoConflicPredicted = inNextRegionVehicleNames.Select(name => VMSManager.GetAGVByName(name))
+                                                                .Where(agv => agv.main_state == clsEnums.MAIN_STATUS.RUN)
+                                                                .All(agv => agv.NavigationState.NextPathOccupyOfEstimatedPath.All(re => !this.Agv.NavigationState.NextPathOccupyOfEstimatedPath.All(r2 => r2.IsIntersectionTo(re))));
+
+            if (isNoConflicPredicted)
+            {
+                return (false, null, null, true);
+            }
+
+            TryGetWaitingPointSelectStregy(NextRegion, inNextRegionVehicleNames, out SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY WaitPointSelectStrategy);
             this.WaitPointSelectStrategy = WaitPointSelectStrategy;
             if (WaitPointSelectStrategy == SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY.SELECT_NO_BLOCKED_PATH_POINT)
             {
@@ -1131,8 +1142,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 IAGV _cureentAGV = Agv;
                 var circleAreaOfTag = tag.GetMapPoint().GetCircleArea(ref _cureentAGV, 1);
                 bool isAnyConflic = OtherAGV.Any(agv => agv.AGVRotaionGeometry.IsIntersectionTo(circleAreaOfTag));
-
-                return isAnyConflic ? 100 : 1;
+                //預估其他車輛未來路線與候選等待點衝突
+                bool isAnyPathConflicPredict = OtherAGV.Any(agv => agv.NavigationState.NextPathOccupyOfEstimatedPath.Any(pt => pt.IsIntersectionTo(circleAreaOfTag)));
+                return isAnyConflic || isAnyPathConflicPredict ? 100 : 1;
             }
             int waitingTagSetting = region.EnteryTags.OrderBy(tag => Agv.GetMoveToDistance(tag) * _GetRatio(tag)).FirstOrDefault();
 
