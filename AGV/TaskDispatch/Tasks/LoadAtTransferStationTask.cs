@@ -1,6 +1,7 @@
 ﻿using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
+using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.MCS;
@@ -47,6 +48,22 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             orderHandler.transportCommand.CarrierLoc = OrderData.changeVehicleStationPortID;
             orderHandler.transportCommand.CarrierZoneName = OrderData.changeVehicleStationZoneID;
+
+            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec)
+            {
+                //要上報 remove 從車上
+                await MCSCIMService.CarrierRemoveCompletedReport(new MCSCIMService.CarrierRemoveBody
+                {
+                    CarrierID = OrderData.Carrier_ID,
+                    CarrierLoc = OrderData.changeVehicleStationPortID,
+                    CarrierZoneName = OrderData.changeVehicleStationZoneID,
+                    HandoffType = 1,
+                    vehicleID = Agv.AgvIDStr,
+                    commandID = OrderData.TaskName
+                });
+                await Task.Delay(300);
+            }
+
             await MCSCIMService.VehicleDepositCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.changeVehicleStationPortID);
         }
         protected override async Task McsArriveAndTransferingEventReport()

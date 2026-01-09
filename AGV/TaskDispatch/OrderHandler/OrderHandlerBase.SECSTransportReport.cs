@@ -37,7 +37,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
                 if (alarm == ALARMS.AGV_NO_Carge_Cannot_Transfer_Cargo_From_AGV_To_Desinte || alarm == ALARMS.CANNOT_DISPATCH_LOAD_TASK_WHEN_AGV_NO_CARGO)
                 {
-                    MCSCIMService.CarrierRemoveCompletedReport(OrderData.Carrier_ID, Agv.options.AGV_ID, "", 1);
+                    MCSCIMService.CarrierRemoveCompletedReport(new MCSCIMService.CarrierRemoveBody { CarrierID = OrderData.Carrier_ID, CarrierLoc = Agv.options.AGV_ID, CarrierZoneName = "", HandoffType = 1 });
                 }
 
                 bool isCargoOnVehicle = Agv.IsAGVHasCargoOrHasCargoID(out string cstID);
@@ -116,9 +116,9 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     transportCommand.CarrierID = newInstallID;
 
 
-                    await MCSCIMService.CarrierRemoveCompletedReport(OrderData.Carrier_ID, Agv.AgvIDStr, "", 1);
+                    await MCSCIMService.CarrierRemoveCompletedReport(new MCSCIMService.CarrierRemoveBody { CarrierID = OrderData.Carrier_ID, CarrierLoc = Agv.AgvIDStr, CarrierZoneName = "", HandoffType = 1 });
                     await Task.Delay(200);
-                    await MCSCIMService.CarrierInstallCompletedReport(newInstallID, Agv.AgvIDStr, "", 1);
+                    await MCSCIMService.CarrierInstallCompletedReport(new MCSCIMService.CarrierInstallBody { CarrierID = newInstallID, CarrierLoc = Agv.AgvIDStr, CarrierZoneName = "", HandoffType = 1 });
                     await Task.Delay(200);
                 }
                 await MCSCIMService.TransferCompletedReport(transportCommand);

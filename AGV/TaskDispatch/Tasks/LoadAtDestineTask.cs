@@ -1,6 +1,7 @@
 ﻿using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
+using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.Exceptions;
 using AGVSystemCommonNet6.Microservices.AGVS;
@@ -64,9 +65,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             await WaitAGVNotRunning();
             if (result.confirmed || !Agv.IsCargoExistAndCarrierIDExist())
             {
+                await CarrierDepositCompleted();
                 await ReportLoadCargoToPortDone();
                 //載具在來源
-                CarrierDepositCompleted();
             }
 
             if (!Agv.IsCargoExistAndCarrierIDExist())
@@ -78,6 +79,25 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             orderHandler.transportCommand.CarrierLoc = OrderData.destinePortID;
             orderHandler.transportCommand.CarrierZoneName = OrderData.destineZoneID;
+
+
+            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec)
+            {
+                //要上報 remove 從車上
+
+                await MCSCIMService.CarrierRemoveCompletedReport(new MCSCIMService.CarrierRemoveBody
+                {
+                    CarrierID = OrderData.Carrier_ID,
+                    CarrierLoc = OrderData.destinePortID,
+                    CarrierZoneName = OrderData.destineZoneID,
+                    HandoffType = 1,
+                    vehicleID = Agv.AgvIDStr,
+                    commandID = OrderData.TaskName
+                });
+                //await MCSCIMService.CarrierRemoveCompletedReport(OrderData.Carrier_ID, OrderData.destinePortID, OrderData.destineZoneID, 1, vehicleID: Agv.AgvIDStr, commandID: OrderData.TaskName);
+                await Task.Delay(300);
+            }
+
             await MCSCIMService.VehicleDepositCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.destinePortID);
         }
         protected override async Task McsArriveAndTransferingEventReport()

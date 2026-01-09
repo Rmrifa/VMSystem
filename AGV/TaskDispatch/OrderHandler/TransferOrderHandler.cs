@@ -135,7 +135,10 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             if (!isLoadAtTransferStation)
             {
                 this.transportCommand.ResultCode = 0;
-                SECS_TransferCompletedReport(alarm: ALARMS.NONE);
+                Task.Delay(300).ContinueWith(async t =>
+                {
+                    await SECS_TransferCompletedReport(alarm: ALARMS.NONE);
+                });
             }
 
             base._SetOrderAsFinishState(isLoadAtTransferStation);

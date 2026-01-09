@@ -1,6 +1,7 @@
 ﻿using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
+using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.MCS;
@@ -93,6 +94,20 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         protected virtual async Task CarrierDepatedCompoleted()
         {
+            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec)
+            {
+                //要上報 install 在車上
+                await MCSCIMService.CarrierInstallCompletedReport(new MCSCIMService.CarrierInstallBody
+                {
+                    CarrierID = OrderData.Carrier_ID,
+                    CarrierLoc = Agv.AgvIDStr,
+                    CarrierZoneName = "",
+                    HandoffType = 1,
+                    vehicleID = Agv.AgvIDStr,
+                    commandID = OrderData.TaskName
+                });
+                await Task.Delay(300);
+            }
             MCSCIMService.VehicleAcquireCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.soucePortID).ContinueWith(async t =>
             {
                 await Task.Delay(100);
@@ -130,6 +145,22 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         protected override async Task CarrierDepatedCompoleted()
         {
+            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec)
+            {
+                //要上報 install 在車上
+                await MCSCIMService.CarrierInstallCompletedReport(
+
+                    new MCSCIMService.CarrierInstallBody
+                    {
+                        CarrierID = OrderData.Carrier_ID,
+                        CarrierLoc = Agv.AgvIDStr,
+                        CarrierZoneName = "",
+                        HandoffType = 1,
+                        vehicleID = Agv.AgvIDStr,
+                        commandID = OrderData.TaskName
+                    });
+                await Task.Delay(300);
+            }
             MCSCIMService.VehicleAcquireCompletedReport(this.Agv.AgvIDStr, OrderData.Carrier_ID, OrderData.changeVehicleStationPortID).ContinueWith(async t =>
             {
                 await Task.Delay(100);

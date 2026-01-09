@@ -352,7 +352,7 @@ namespace VMSystem.AGV
                 //在非運轉中或離線狀態移除卡匣判斷
                 if (_states.CSTID.AnyIDExist() && !value.CSTID.AnyIDExist() && main_state != MAIN_STATUS.RUN)
                 {
-                    MCSCIMService.CarrierRemoveCompletedReport(_states.CSTID.FirstOrDefault(), options.AGV_ID, "", 1);
+                    MCSCIMService.CarrierRemoveCompletedReport(new MCSCIMService.CarrierRemoveBody { CarrierID = _states.CSTID.FirstOrDefault(), CarrierLoc = options.AGV_ID, CarrierZoneName = "", HandoffType = 1 });
                     ClearAGVTransferingCstState();
                 }
 
@@ -694,7 +694,7 @@ namespace VMSystem.AGV
                         OnMapPointChanged?.Invoke(this, (value.TagNumber, previousMapPoint.TagNumber));
                         previousMapPoint = value;
                         previousMapPoint.Direction = this.states.Coordination.Theta;
-                        MCSCIMService.VehicleCoordinateChangedReport(AgvIDStr, value.X.ToString() + "", value.Y.ToString());
+                        MCSCIMService.VehicleCoordinateChangedReport(AgvIDStr, value.X.ToString() + "", value.Y.ToString(), value.TagNumber);
                         RegionManager.UpdateRegion(this);
                     }
                 }

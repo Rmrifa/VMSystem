@@ -253,7 +253,13 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     monitorAGVStopByObsTooLongTimeCancellationTokenSource?.Cancel();
                     trajectoryRecorder.Stop();
 
-                    Task.Delay(1000).ContinueWith(async t => await MCSCIMService.VehicleUnassignedReport(Agv.AgvIDStr, OrderData.TaskName));
+                    bool isGPMSecsSpec = AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec;
+
+                    if (isGPMSecsSpec)
+                        await MCSCIMService.VehicleUnassignedReport(Agv.AgvIDStr, OrderData.TaskName);
+                    else
+                        Task.Delay(1000).ContinueWith(async t => await MCSCIMService.VehicleUnassignedReport(Agv.AgvIDStr, OrderData.TaskName));
+
                     ActionsWhenOrderCancle();
                     //Agv.taskDispatchModule.AsyncTaskQueueFromDatabase();
                     double finalMileageOfVehicle = Agv.states.Odometry;
