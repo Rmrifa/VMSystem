@@ -31,12 +31,19 @@ namespace VMSystem.BackgroundServices
 
                 while (true)
                 {
-                    var agvInfos = dbcontext.AGVInfo.AsNoTracking().ToList();
-
-                    foreach (var agvInfo in agvInfos)
+                    try
                     {
-                        //Update IAGV State like report from agv.
-                        ReportVehicleState(agvInfo);
+                        var agvInfos = dbcontext.AGVInfo.AsNoTracking().ToList();
+
+                        foreach (var agvInfo in agvInfos)
+                        {
+                            //Update IAGV State like report from agv.
+                            ReportVehicleState(agvInfo);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+
                     }
                     await Task.Delay(500);
                 }
@@ -108,11 +115,15 @@ namespace VMSystem.BackgroundServices
             status.AGV_Status = (AGVSystemCommonNet6.clsEnums.MAIN_STATUS)agvInfo.AGVMainStatus;
             try
             {
-                MapPoint currentMapPoint = StaMap.Map.Points[(int)agvInfo.CurrentPos];
-                status.Last_Visited_Node = currentMapPoint.TagNumber;
-                status.Coordination.X = currentMapPoint.X;
-                status.Coordination.Y = currentMapPoint.Y;
+                StaMap.Map.Points.TryGetValue((int)agvInfo.CurrentPos, out MapPoint currentMapPoint);
+
+                //MapPoint currentMapPoint = StaMap.Map.Points[(int)agvInfo.CurrentPos];
+                status.Last_Visited_Node = currentMapPoint==null? 0: currentMapPoint.TagNumber;
+                status.Coordination.X = currentMapPoint == null ? 0 : currentMapPoint.X;
+                status.Coordination.Y = currentMapPoint == null ? 0 : currentMapPoint.Y;
                 status.Coordination.Theta = 0;
+                status.ForkStatus.VerticalPose = (double)agvInfo.ForkHeight;
+                status.AppVersion = "3.4.8.43";
             }
             catch (Exception ex)
             {
