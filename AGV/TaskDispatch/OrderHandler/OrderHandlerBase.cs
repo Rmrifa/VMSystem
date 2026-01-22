@@ -253,7 +253,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                     monitorAGVStopByObsTooLongTimeCancellationTokenSource?.Cancel();
                     trajectoryRecorder.Stop();
 
-                    bool isGPMSecsSpec = AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec;
+                    bool isGPMSecsSpec = AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec();
 
                     if (isGPMSecsSpec)
                         await MCSCIMService.VehicleUnassignedReport(Agv.AgvIDStr, OrderData.TaskName);

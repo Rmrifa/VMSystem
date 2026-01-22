@@ -49,7 +49,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             orderHandler.transportCommand.CarrierLoc = OrderData.changeVehicleStationPortID;
             orderHandler.transportCommand.CarrierZoneName = OrderData.changeVehicleStationZoneID;
 
-            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec)
+            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec())
             {
                 //要上報 remove 從車上
                 await MCSCIMService.CarrierRemoveCompletedReport(new MCSCIMService.CarrierRemoveBody

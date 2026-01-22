@@ -94,7 +94,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         protected virtual async Task CarrierDepatedCompoleted()
         {
-            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec)
+            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec())
             {
                 //要上報 install 在車上
                 await MCSCIMService.CarrierInstallCompletedReport(new MCSCIMService.CarrierInstallBody
@@ -145,7 +145,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         }
         protected override async Task CarrierDepatedCompoleted()
         {
-            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec)
+            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec())
             {
                 //要上報 install 在車上
                 await MCSCIMService.CarrierInstallCompletedReport(

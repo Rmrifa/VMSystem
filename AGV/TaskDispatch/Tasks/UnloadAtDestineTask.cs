@@ -67,7 +67,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             if (result.confirmed)
             {
-                if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec)
+                if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec())
                 {
                     //要上報 install 在車上
                     await MCSCIMService.CarrierInstallCompletedReport(new MCSCIMService.CarrierInstallBody

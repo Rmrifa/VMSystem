@@ -81,7 +81,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             orderHandler.transportCommand.CarrierZoneName = OrderData.destineZoneID;
 
 
-            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec)
+            if (AGVSConfigulator.SysConfigs.SECSGem.IsGPMSpec())
             {
                 //要上報 remove 從車上
 
