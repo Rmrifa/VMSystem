@@ -202,7 +202,7 @@ namespace VMSystem.Dispatch
             if (path != null && path.Count() != 0 && TrafficControlCenter.TrafficControlParameters.Experimental.NavigationWithTrafficControlPoints)
             {
                 var _path = path.Clone().ToList();
-                var firstTrafficControlPt = _path.Skip(1).FirstOrDefault(pt => pt.IsTrafficCheckPoint);
+                var firstTrafficControlPt = _path.Skip(1).FirstOrDefault(pt => !pt.IsVirtualPoint && pt.IsTrafficCheckPoint);
                 if (firstTrafficControlPt != null)
                 {
                     int index = _path.IndexOf(firstTrafficControlPt); // 0,1,2,3,4

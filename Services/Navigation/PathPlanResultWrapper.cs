@@ -74,7 +74,7 @@ namespace VMSystem.Services.Navigation
                     }
                     List<MapPoint> GetPathToGoFirstTrafficControlPt(List<MapPoint> path)
                     {
-                        int index = path.Skip(1).ToList().FindIndex(p => p.IsTrafficCheckPoint);
+                        int index = path.Skip(1).ToList().FindIndex(p => !p.IsVirtualPoint && p.IsTrafficCheckPoint);
                         if (index < 0)
                             return path;
                         var ret = path.Take(index + 2).ToList();

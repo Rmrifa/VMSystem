@@ -733,7 +733,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             List<List<MapPoint>> sequenceList = new List<List<MapPoint>>();
 
-            List<MapPoint> traffic_eheck_points = stations.Where(station => stations.IndexOf(station) > 0 && station.IsTrafficCheckPoint).ToList();
+            List<MapPoint> traffic_eheck_points = stations.Where(station => stations.IndexOf(station) > 0 && !station.IsVirtualPoint && station.IsTrafficCheckPoint).ToList();
 
             if (traffic_eheck_points.Count == 0)
             {
