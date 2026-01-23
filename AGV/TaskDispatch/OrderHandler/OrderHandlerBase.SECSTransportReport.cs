@@ -86,7 +86,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 {
                     transportCommand.CarrierID = OrderData.Carrier_ID;
                     VMSManager.UpdateCarrierIDOfAGVAsync(Agv.Name, transportCommand.CarrierID); //要求AGV更新當前帳籍
-                    await MCSCIMService.CarrierIDReadReport(OrderData.Carrier_ID, Agv.AgvIDStr, ID_READ_STATE.SUCCESS);
+                    await MCSCIMService.CarrierIDReadReport(Agv.AgvIDStr, OrderData.soucePortID, OrderData.Carrier_ID, Agv.AgvIDStr, ID_READ_STATE.SUCCESS);
                 }
                 else if (isIDReadMissmatch || isIDReadFail)
                 {
@@ -110,7 +110,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                         cstIdReadState = ID_READ_STATE.Mismatch;
                         newInstallID = cstID.ToLower().Contains("trayunknow") ? await AGVSConfigulator.GetTrayUnknownFlowID() : cstID;
                     }
-                    await MCSCIMService.CarrierIDReadReport(newInstallID, Agv.AgvIDStr, cstIdReadState);
+                    await MCSCIMService.CarrierIDReadReport(Agv.AgvIDStr, OrderData.soucePortID, newInstallID, Agv.AgvIDStr, cstIdReadState);
                     await Task.Delay(200);
 
                     transportCommand.CarrierID = newInstallID;

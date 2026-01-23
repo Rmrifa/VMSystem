@@ -210,7 +210,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             {
                 MCSCIMService.TransferCancelCompletedReport(_transportCommand);
             }
-
             if (isTransferAbortedByHost)
             {
                 MCSCIMService.TransferAbortCompletedReport(_transportCommand);

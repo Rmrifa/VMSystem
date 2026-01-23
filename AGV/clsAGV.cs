@@ -694,7 +694,7 @@ namespace VMSystem.AGV
                         OnMapPointChanged?.Invoke(this, (value.TagNumber, previousMapPoint.TagNumber));
                         previousMapPoint = value;
                         previousMapPoint.Direction = this.states.Coordination.Theta;
-                        MCSCIMService.VehicleCoordinateChangedReport(AgvIDStr, value.X.ToString() + "", value.Y.ToString(), value.TagNumber);
+                        _ = MCSCIMService.VehicleCoordinateChangedReport(AgvIDStr, value.X.ToString() + "", value.Y.ToString(), value.TagNumber);
                         RegionManager.UpdateRegion(this);
                     }
                 }
