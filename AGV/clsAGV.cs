@@ -79,7 +79,7 @@ namespace VMSystem.AGV
             this.options = options;
             this.options.OnTransferingCargoContentStateChanged += Options_OnTransferingCargoContentStateChanged;
             dbContext = aGVSDbContext;
-            IsStatusSyncFromThirdPartySystem = AGVSConfigulator.SysConfigs.BaseOnKGSWebAGVSystem;
+            IsStatusSyncFromThirdPartySystem = AGVSConfigulator.SysConfigs.kgsWebAGVSysConfig.BaseOnKGSWebAGVSystem;
             Name = name;
             TaskExecuter = new TaskExecuteHelper(this);
             logger = LogManager.GetLogger($"AGVLog/{name}");

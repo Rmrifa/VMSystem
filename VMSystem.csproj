@@ -9,8 +9,8 @@
 		<ApplicationIcon>favicon2.ico</ApplicationIcon>
 		<UserSecretsId>5aaaca2e-7b5d-4629-ac34-12d155a519a9</UserSecretsId>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
-		<AssemblyVersion>2.8.18.16</AssemblyVersion>
-		<FileVersion>2.8.18.16</FileVersion>
+		<AssemblyVersion>2.8.18.17</AssemblyVersion>
+		<FileVersion>2.8.18.17</FileVersion>
 	</PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
 		<ShouldCreateLogs>True</ShouldCreateLogs>

@@ -51,7 +51,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         public delegate clsLeaveFromWorkStationConfirmEventArg BeforeLeaveFromWorkStationDelegate(clsLeaveFromWorkStationConfirmEventArg args);
         public static BeforeLeaveFromWorkStationDelegate BeforeLeaveFromWorkStation;
-        public static event EventHandler<PathConflicRequest> OnPathConflicForSoloveRequest;
         public static event EventHandler<WaitActionFinishTimeoutEventargs> OnWaitVehicleActionFinishReportedTimeout;
         public event EventHandler OnTaskDone;
 
@@ -754,10 +753,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             OnTaskDone?.Invoke(this, EventArgs.Empty);
         }
 
-        public void PathConflicSolveRequestInvoke(PathConflicRequest request)
-        {
-            TaskBase.OnPathConflicForSoloveRequest?.Invoke(this, request);
-        }
 
         internal virtual void HandleAGVNavigatingFeedback(FeedbackData feedbackData)
         {

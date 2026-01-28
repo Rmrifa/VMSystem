@@ -146,7 +146,16 @@ namespace VMSystem.AGV
                 lastTaskDonwloadToAGV = _TaskDonwloadToAGV.Clone();
                 TrackingTaskSimpleName = _newTaskSimplex;
                 sequence += 1;
-                if (_TaskDonwloadToAGV.Trajectory.Any())
+                bool _isMoveToDestineWithoutRotation = false;
+                try
+                {
+                    _isMoveToDestineWithoutRotation = (task as MoveTaskDynamicPathPlanV3).CurrentNavigationState == MoveTask.NAVIGATION_STATE.MoveToDestineWithoutRotation;
+                }
+                catch (Exception)
+                {
+                }
+
+                if (!_isMoveToDestineWithoutRotation && _TaskDonwloadToAGV.Trajectory.Any())
                     _TaskDonwloadToAGV.Trajectory.Last().Theta = GetFinalStopAngle(task, _TaskDonwloadToAGV, IsRotateToAvoidAngleTask);
                 logger.Info($"Trajectory prepared  send to AGV = {string.Join("->", _TaskDonwloadToAGV.ExecutingTrajecory.GetTagList())},Destine={_TaskDonwloadToAGV.Destination},最後航向角度 ={_TaskDonwloadToAGV.ExecutingTrajecory.Last().Theta}");
 
@@ -248,6 +257,7 @@ namespace VMSystem.AGV
         private double GetFinalStopAngle(TaskBase task, clsTaskDownloadData _TaskDonwloadToAGV, bool IsRotateToAvoidAngleTask = false)
         {
             clsTaskDto order = task.OrderData;
+
             bool IsAMVAGV = Vehicle.model == clsEnums.AGV_TYPE.INSPECTION_AGV;
 
             if (!IsAMVAGV && _TaskDonwloadToAGV.Action_Type == ACTION_TYPE.None && _TaskDonwloadToAGV.Trajectory.Length > 0)
@@ -294,9 +304,9 @@ namespace VMSystem.AGV
                         }
                         else if (taskSubStage == VehicleMovementStage.MoveToTurnPoint)
                         {
-                            var _startPt= _TaskDonwloadToAGV.Trajectory.Last();
-                            var _endPt = _TaskDonwloadToAGV.Trajectory[_TaskDonwloadToAGV.Trajectory.Length-2];
-                            angle = Tools.CalculationForwardAngle(_startPt,_endPt);
+                            var _startPt = _TaskDonwloadToAGV.Trajectory.Last();
+                            var _endPt = _TaskDonwloadToAGV.Trajectory[_TaskDonwloadToAGV.Trajectory.Length - 2];
+                            angle = Tools.CalculationForwardAngle(_startPt, _endPt);
                         }
                         else if (taskSubStage == VehicleMovementStage.AvoidPath || taskSubStage == VehicleMovementStage.AvoidPath_Park)
                         {

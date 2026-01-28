@@ -33,7 +33,7 @@ namespace VMSystem.Services.Navigation
             mapUse = this.options.speficMap ?? StaMap.Map;
         }
 
-        public async Task<(PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper)> GetPathPlanResult(IAGV owner, int source, int destine, bool isGetShortPathWithoutConsiderConstrain = false)
+        public async Task<(PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper)> GetPathPlanResult(IAGV owner, int source, int destine, bool isGetShortPathWithoutConsiderConstrain = false, bool isNoRotationAtDestine = false)
         {
             if (destine <= 0)
             {
@@ -60,13 +60,14 @@ namespace VMSystem.Services.Navigation
                 ConstrainTags = _GetConstrainOfSecondaryPath(owner).Where(pt => pt != destine && pt != source).ToList(),
                 MapUse = mapUse
             };
+
             PathPlanResultWrapper? shortestPathResultWrapper = null;
             PathPlanResultWrapper? secondaryPathReusltWrapper = null;
 
             try
             {
                 clsPathInfo shorestPathReuslt = pathFinder.FindShortestPath(source, destine, pathFindOptionOfShortestPath);
-                shortestPathResultWrapper = GetPathResultWrapper(shorestPathReuslt, owner);
+                shortestPathResultWrapper = GetPathResultWrapper(shorestPathReuslt, owner, destine, isNoRotationAtDestine);
             }
             catch (Exception)
             {
@@ -95,7 +96,7 @@ namespace VMSystem.Services.Navigation
                 }
 
                 clsPathInfo secondaryPathReuslt = pathFinder.FindShortestPath(source, destine, pathFindOptionOfSecondayPath);
-                secondaryPathReusltWrapper = GetPathResultWrapper(secondaryPathReuslt, owner);
+                secondaryPathReusltWrapper = GetPathResultWrapper(secondaryPathReuslt, owner, destine, isNoRotationAtDestine);
 
             }
             catch (Exception)
@@ -171,7 +172,7 @@ namespace VMSystem.Services.Navigation
             return neverUnReachablePointTags;
         }
 
-        private PathPlanResultWrapper GetPathResultWrapper(clsPathInfo pathInfo, IAGV owner)
+        private PathPlanResultWrapper GetPathResultWrapper(clsPathInfo pathInfo, IAGV owner, int destine, bool isNoRotationAtDestine = false)
         {
             try
             {
@@ -180,8 +181,14 @@ namespace VMSystem.Services.Navigation
                 var pathCoveryRegions = owner.NavigationState.NextPathOccupyRegionsForPathCalculation;
                 List<MapRectangle> conflicPathRegion = new List<MapRectangle>();
                 List<IAGV> conflicVehicles = new List<IAGV>();
+
                 foreach (MapRectangle pathRegion in pathCoveryRegions)
                 {
+                    bool _isDestineRegion = (pathRegion.StartPoint.TagNumber == pathRegion.EndPoint.TagNumber) && pathRegion.EndPoint.TagNumber == destine;
+                    if (isNoRotationAtDestine && _isDestineRegion && pathRegion.IsForRotation)
+                    {
+                        continue;
+                    }
                     foreach (var _agv in otherVehicles)
                     {
                         var conflicRegion = _agv.NavigationState.NextPathOccupyRegionsWithRealTimeGeogmery.FirstOrDefault(_pathRegion => _pathRegion.IsIntersectionTo(pathRegion));

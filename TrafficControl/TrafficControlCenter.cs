@@ -45,7 +45,6 @@ namespace VMSystem.TrafficControl
             LoadTrafficControlParameters();
             SystemModes.OnRunModeON += HandleRunModeOn;
             TaskBase.BeforeMoveToNextGoalTaskDispatch += ProcessTaskRequest;
-            TaskBase.OnPathConflicForSoloveRequest += HandleOnPathConflicForSoloveRequest;
             TaskBase.OnWaitVehicleActionFinishReportedTimeout += HandleWaitVehicleActionFinishReportedTimeout;
             MoveTaskDynamicPathPlanV3.OnRequestVehicleLeaveWorkStationRequest += HandleOnRequestVehicleLeaveWorkStationRequest;
             LoadUnloadTask.OnReleaseEntryPointRequesting += LoadUnloadTask_OnReleaseEntryPointRequesting;

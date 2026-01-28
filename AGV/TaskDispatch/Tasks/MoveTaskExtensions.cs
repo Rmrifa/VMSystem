@@ -95,7 +95,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             return mapPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index))
                                        .Where(pt => pt != null)
                                        .Where(pt => StaMap.Map.Points.Values.Any(_pt => _pt.TagNumber == pt.TagNumber))
-                                       .Where(pt => pt.StationType == MapPoint.STATION_TYPE.Normal);
+                                       .Where(pt => !pt.IsVirtualPoint && pt.StationType == MapPoint.STATION_TYPE.Normal);
         }
 
         /// <summary>

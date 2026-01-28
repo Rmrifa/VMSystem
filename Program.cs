@@ -133,11 +133,11 @@ try
         builder.Services.AddHostedService<PartsAGVInfoService>();
     }
 
-    if (AGVSConfigulator.SysConfigs.BaseOnKGSWebAGVSystem)
+    if (AGVSConfigulator.SysConfigs.kgsWebAGVSysConfig.BaseOnKGSWebAGVSystem)
     {
         builder.Services.AddDbContext<WebAGVSystemContext>(options =>
         {
-            options.UseSqlServer(AGVSConfigulator.SysConfigs.KGSWebAGVSystemDBConnection);
+            options.UseSqlServer(AGVSConfigulator.SysConfigs.kgsWebAGVSysConfig.KGSWebAGVSystemDBConnection);
         });
         builder.Services.AddHostedService<KGSVehicleStatusSyncBackgroundService>();
     }

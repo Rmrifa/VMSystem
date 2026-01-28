@@ -38,7 +38,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             CycleStopReplan,
             SpinAtCurrnetPoint,
             Avoid,
-            Completed
+            Completed,
+            MoveToDestineWithoutRotation
         }
 
         protected NAVIGATION_STATE _CurrentNavigationState = NAVIGATION_STATE.Pendding;

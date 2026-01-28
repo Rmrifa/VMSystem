@@ -1,28 +1,29 @@
-﻿using AGVSystemCommonNet6.AGVDispatch;
-using AGVSystemCommonNet6.MAP;
-using static VMSystem.Dispatch.DispatchCenter;
-using VMSystem.Dispatch;
+﻿using AGVSystemCommonNet6;
+using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
-using VMSystem.AGV.TaskDispatch.Exceptions;
-using VMSystem.Extensions;
-using VMSystem.Dispatch.Regions;
-using System.Diagnostics;
-using AGVSystemCommonNet6.Exceptions;
-using VMSystem.TrafficControl;
-using VMSystem.Services.Navigation;
-using VMSystem.VMS;
-using AGVSystemCommonNet6.MAP.Geometry;
-using Microsoft.AspNetCore.Components;
-using System.Linq;
-using AGVSystemCommonNet6.Configuration;
-using AGVSystemCommonNet6.GPMRosMessageNet.Messages;
-using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.Alarm;
-using AGVSystemCommonNet6.Notify;
-using AGVSystemCommonNet6.Microservices.AGVS;
-using System.Threading.Tasks;
-using static AGVSystemCommonNet6.MAP.MapPoint;
+using AGVSystemCommonNet6.Configuration;
 using AGVSystemCommonNet6.DATABASE;
+using AGVSystemCommonNet6.Exceptions;
+using AGVSystemCommonNet6.GPMRosMessageNet.Messages;
+using AGVSystemCommonNet6.MAP;
+using AGVSystemCommonNet6.MAP.Geometry;
+using AGVSystemCommonNet6.Microservices.AGVS;
+using AGVSystemCommonNet6.Notify;
+using Microsoft.AspNetCore.Components;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using VMSystem.AGV.TaskDispatch.Exceptions;
+using VMSystem.Dispatch;
+using VMSystem.Dispatch.Regions;
+using VMSystem.Extensions;
+using VMSystem.Services.Navigation;
+using VMSystem.TrafficControl;
+using VMSystem.VMS;
+using static AGVSystemCommonNet6.MAP.MapPoint;
+using static SQLite.SQLite3;
+using static VMSystem.Dispatch.DispatchCenter;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -116,7 +117,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 {
                     bool succss = await RaiseLeaveAwayReuest(conflicAGV, "在移動終點旋轉將與停在Buffer或充電站內之車輛衝突");
                 }
-
+                List<MapPoint> _moveToDestWithoutRotationPath = new List<MapPoint>();
                 while (true)
                 {
 
@@ -291,6 +292,19 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                                                                                                                     currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
                                                 var conflicePt = currentPathPlanResultWrapper?.conflicPoints.FirstOrDefault(p => p.TagNumber != Agv.currentMapPoint.TagNumber);
 
+                                                //開過去但不旋轉是否可行?
+
+                                                if (conflicePt?.TagNumber == tempDestine?.TagNumber)
+                                                {
+                                                    (PathPlanResultWrapper? shorestPathOfMoveToConflicPt, PathPlanResultWrapper? secondaryPathOfMoveToConflicPt) = await planner.GetPathPlanResult(Agv, Agv.currentMapPoint.TagNumber, conflicePt.TagNumber, isNoRotationAtDestine: true);
+                                                    if (shorestPathOfMoveToConflicPt.movablePath.Any())
+                                                    {
+                                                        _moveToDestWithoutRotationPath = shorestPathOfMoveToConflicPt.movablePath;
+                                                        CurrentNavigationState = NAVIGATION_STATE.MoveToDestineWithoutRotation;
+                                                        continue;
+                                                    }
+                                                }
+
                                                 string _conflicPathMsg = GetConflicMsg(currentPathPlanResultWrapper?.conflicPoints);
 
                                                 UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] {_conflicPathMsg}");
@@ -353,6 +367,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         continue;
                                     }
 
+
+                                    if (rotateConflicPathesClosedFlag)
+                                    {
+                                        CurrentNavigationState = NAVIGATION_STATE.NoPathCanGoAfterPathClosed;
+                                        continue;
+                                    }
+
                                     if (IsRotationOnEntryPointHasWhenWorkStationHasVehicle(dispatchCenterReturnPath, out MapRectangle[] pathesConflic))
                                     {
                                         LogInfoAsync($"{Agv.Name} 需轉向但位於有車輛停放的工作站進入點，動態關閉多路徑-{string.Join("&", pathesConflic.Select(p => p.ToString()))}", true);
@@ -408,9 +429,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                             IAGV _agv = Agv;
                             List<int> cannotRotateForwardToTagList = rotatingOnSpinForbidPtExceptionStore == null ? new List<int>() : rotatingOnSpinForbidPtExceptionStore.pathRectangles.Select(p => p.EndPoint.TagNumber).ToList();
-                            List<MapPoint> nextPointCandidates = Agv.currentMapPoint.TargetNormalPoints().Where(pt => !cannotRotateForwardToTagList.Contains(pt.TagNumber))
+                            List<MapPoint> nextPointCandidates = CurrentMap.Points.Values.Where(pt => pt.StationType == STATION_TYPE.Normal && pt.Enable && !pt.IsVirtualPoint && pt.TagNumber != Agv.currentMapPoint.TagNumber)
+                                                                                                         .Where(pt => !cannotRotateForwardToTagList.Contains(pt.TagNumber))
                                                                                                          .Where(pt => !OtherAGV.Any(otherAgv => otherAgv.AGVRealTimeGeometery.IsIntersectionTo(pt.GetCircleArea(ref _agv))))
-                                                                                                         .OrderBy(pt => pt.CalculateDistance(Agv.currentMapPoint)).ToList();
+                                                                                                          .OrderBy(pt => pt.CalculateDistance(Agv.currentMapPoint))
+                                                                                                         .Where(pt =>
+                                                                                                         {
+                                                                                                             //計算目前位置與候選點位的航向角 ,
+                                                                                                             var forwardAngleToPt = Tools.CalculationForwardAngle(Agv.currentMapPoint, pt);
+                                                                                                             return Tools.CalculateTheateDiff(forwardAngleToPt, Agv.states.Coordination.Theta) < 30;
+                                                                                                         }) //夾角排序
+                                                                                                        .ToList();
 
                             if (nextPointCandidates.Any())
                             {
@@ -418,9 +447,52 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 //需判斷在該點旋轉不可與其他車輛干涉
                                 subStage = VehicleMovementStage.MoveToTurnPoint;
                                 CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                rotateConflicPathesClosedFlag = false;
                                 await ReplanWork("NoPathCanGoAfterPathClosed->Go Turn Point", true, true);
                             }
 
+                            break;
+                        case NAVIGATION_STATE.MoveToDestineWithoutRotation:
+                            await ReplanWork("MoveToDestineWithoutRotation Replan");
+
+                            var trajToDest = PathFinder.GetTrajectory(_moveToDestWithoutRotationPath);
+                            var dest = trajToDest.Last().Point_ID;
+
+
+                            double theta = Tools.CalculationForwardAngle(_moveToDestWithoutRotationPath[_moveToDestWithoutRotationPath.Count - 2], _moveToDestWithoutRotationPath[_moveToDestWithoutRotationPath.Count - 1]);
+                            trajToDest.Last().Theta = theta;
+
+                            (TaskDownloadRequestResponse _result, clsMapPoint[] _trajectory) = await _DispatchTaskToAGV(new clsTaskDownloadData
+                            {
+                                Action_Type = ACTION_TYPE.None,
+                                Task_Name = OrderData.TaskName,
+                                Destination = dest,
+                                Trajectory = trajToDest,
+                            });
+
+                            if (_result.ReturnCode == 0)
+                            {
+                                ReleaseTrafficLock(ref getTrafficNavigationPrority);
+                                UpdateMoveStateMessage($"Move to Destine without roatation...");
+                                await WaitAGVRunning();
+                                await WaitAGVNotRunningAndActionFinishReported("Move to Destine without roatation..", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, _TaskCancelTokenSource.Token);
+
+                                if (_TaskCancelTokenSource.IsCancellationRequested)
+                                    break;
+
+                                //await WaitAGVNotRunning("等待原地旋轉面向下一點位完成..");
+                                searchStartPt = await ReplanWork("等待原地旋轉面向下一點位完成..", cycleStopCommandSend: false, unRegistPtIncluedSubRegistedPt: true);
+                                tempDestine = finalMapPoint;
+                                await Task.Delay(50);
+                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                break;
+                            }
+                            else
+                            {
+                                searchStartPt = await ReplanWork("原地旋轉前 ReplanWork", unRegistPtIncluedSubRegistedPt: true);
+                                CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                break;
+                            }
                             break;
                         case NAVIGATION_STATE.SpinAtCurrnetPoint:
                             try
@@ -1155,7 +1227,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return "";
 
             if (conflicPoints.Count == 1)
-                return $"發生衝突-點位:{conflicPoints.First().Graph.Display}";
+                return $"發生衝突-點位: Tag-{conflicPoints.First().TagNumber},{conflicPoints.First().Graph.Display}";
             else
             {
                 string conflicPtStart = conflicPoints[0].Graph.Display;

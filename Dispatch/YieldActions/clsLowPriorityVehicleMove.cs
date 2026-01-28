@@ -120,8 +120,8 @@ namespace VMSystem.Dispatch.YieldActions
                 List<MapPoint> usablePoints = StaMap.Map.Points.Values.Where(pt => pt.StationType == MapPoint.STATION_TYPE.Normal && !pt.IsVirtualPoint && pt.Enable && !pt.IsNotUseForAvoiding && _isPtInSearchableRange(pt, lastSearchThres, thres) &&
                                                                                     !tagListOfCannotAvoidPortTo.Contains(pt.TagNumber))
                                                                        .Where(pt => _isStopRotationNOTConflicToHighPAGV(pt))
-                                                                      .DistinctBy(pt => pt.TagNumber)
-                                                                      .ToList();
+                                                                       .DistinctBy(pt => pt.TagNumber)
+                                                                       .ToList();
 
                 bool _isPtInSearchableRange(MapPoint pt, double rangeFrom, double rangeTo)
                 {
@@ -130,7 +130,7 @@ namespace VMSystem.Dispatch.YieldActions
                 }
                 bool _isStopRotationNOTConflicToHighPAGV(MapPoint pt)
                 {
-                    return !pt.GetCircleArea(ref toAvoidVehicle, 1).IsIntersectionTo(lastRotationAreaOfHpv);
+                    return !pt.GetCircleArea(ref toAvoidVehicle, 1.2).IsIntersectionTo(lastRotationAreaOfHpv);
                 }
                 Stopwatch sw = Stopwatch.StartNew();
                 List<Task<PathPlanResultWrapper?>> getPathTasks = usablePoints.Select(ptCandidate =>
