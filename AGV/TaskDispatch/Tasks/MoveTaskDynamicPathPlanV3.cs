@@ -292,19 +292,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                                                                                                                     currentPathPlanResultWrapper?.conflicVehicles.FirstOrDefault();
                                                 var conflicePt = currentPathPlanResultWrapper?.conflicPoints.FirstOrDefault(p => p.TagNumber != Agv.currentMapPoint.TagNumber);
 
-                                                //開過去但不旋轉是否可行?
-
-                                                if (conflicePt?.TagNumber == tempDestine?.TagNumber)
-                                                {
-                                                    (PathPlanResultWrapper? shorestPathOfMoveToConflicPt, PathPlanResultWrapper? secondaryPathOfMoveToConflicPt) = await planner.GetPathPlanResult(Agv, Agv.currentMapPoint.TagNumber, conflicePt.TagNumber, isNoRotationAtDestine: true);
-                                                    if (shorestPathOfMoveToConflicPt.movablePath.Any())
-                                                    {
-                                                        _moveToDestWithoutRotationPath = shorestPathOfMoveToConflicPt.movablePath;
-                                                        CurrentNavigationState = NAVIGATION_STATE.MoveToDestineWithoutRotation;
-                                                        continue;
-                                                    }
-                                                }
-
                                                 string _conflicPathMsg = GetConflicMsg(currentPathPlanResultWrapper?.conflicPoints);
 
                                                 UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] {_conflicPathMsg}");

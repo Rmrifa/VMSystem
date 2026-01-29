@@ -19,6 +19,7 @@ using Microsoft.JSInterop.Infrastructure;
 using Newtonsoft.Json;
 using NLog;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using VMSystem.AGV;
@@ -589,7 +590,7 @@ namespace VMSystem.VMS
             }
             catch (Exception ex)
             {
-                return (false, ex.Message);
+                throw ex;
             }
             finally
             {

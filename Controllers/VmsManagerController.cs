@@ -2,6 +2,7 @@
 using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.DATABASE.Services;
+using AGVSystemCommonNet6.Utilis;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VMSystem.AGV;
@@ -9,6 +10,7 @@ using VMSystem.BackgroundServices;
 using VMSystem.Services;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.clsEnums;
+using static SQLite.SQLite3;
 using static VMSystem.AGV.clsGPMInspectionAGV;
 
 namespace VMSystem.Controllers
@@ -89,20 +91,44 @@ namespace VMSystem.Controllers
         [HttpPost("AddVehicle")]
         public async Task<IActionResult> AddVehicle([FromBody] clsAGVStateDto dto)
         {
-            var result = await VMSManager.AddVehicle(dto);
-            return Ok(new { confirm = result.confirm, message = result.message });
+            try
+            {
+                var result = await RetryHelper.ExecuteAsync(async () => await VMSManager.AddVehicle(dto), 3, 1);
+                return Ok(new { confirm = result.confirm, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                return Ok(new { confirm = false, message = ex.Message });
+
+            }
         }
         [HttpPost("EditVehicle")]
         public async Task<IActionResult> EditVehicle([FromBody] clsAGVStateDto dto, string oriAGVID)
         {
-            var result = await VMSManager.EditVehicle(dto, oriAGVID);
-            return Ok(new { confirm = result.confirm, message = result.message });
+            try
+            {
+                var result = await RetryHelper.ExecuteAsync(async () => await VMSManager.EditVehicle(dto, oriAGVID), 3, 1);
+                return Ok(new { confirm = result.confirm, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                return Ok(new { confirm = false, message = ex.Message });
+
+            }
         }
         [HttpDelete("DeleteVehicle")]
         public async Task<IActionResult> DeleteVehicle(string AGV_Name)
         {
-            var result = await VMSManager.DeleteVehicle(AGV_Name);
-            return Ok(new { confirm = result.confirm, message = result.message });
+            try
+            {
+                var result = await RetryHelper.ExecuteAsync(async () =>  await VMSManager.DeleteVehicle(AGV_Name), 3, 1);
+                return Ok(new { confirm = result.confirm, message = result.message });
+            }
+            catch (Exception ex)
+            {
+                return Ok(new { confirm = false, message = ex.Message });
+
+            }
         }
 
         [HttpPost("UnregisterFromNetwork")]
