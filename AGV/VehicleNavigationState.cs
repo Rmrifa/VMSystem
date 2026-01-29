@@ -26,9 +26,23 @@ namespace VMSystem.AGV
 {
     public class VehicleNavigationState
     {
+        public VehicleNavigationState()
+        {
+            OnLaserRangeSettingChanged += VehicleNavigationState_OnLaserRangeSettingChanged;
+        }
+        private void DetermineLaserRangerUse()
+        {
+            laserRange = Vehicle.model == clsEnums.AGV_TYPE.SUBMERGED_SHIELD ? laserRangeSet.submaineAGVLaser : laserRangeSet.forkAGVLaserRange;
+        }
+        private void VehicleNavigationState_OnLaserRangeSettingChanged(object? sender, LaserRangeSet e)
+        {
+            DetermineLaserRangerUse();
+        }
+
         public static event EventHandler<IAGV> OnAGVStartWaitConflicSolve;
         public static event EventHandler<IAGV> OnAGVNoWaitConflicSolve;
         public static event EventHandler<IAGV> OnAGVStartWaitLeavingWorkStation;
+        public static event EventHandler<LaserRangeSet> OnLaserRangeSettingChanged;
 
         internal event EventHandler OnStartWaitConflicSolve;
         internal event EventHandler OnEndWaitConflicSolve;
@@ -80,17 +94,41 @@ namespace VMSystem.AGV
             public double rotation { get; set; } = 10;
         }
 
-        public LaserRange submaineAGVLaser = new LaserRange();
-        public LaserRange forkAGVLaserRange = new LaserRange();
+        public static void UpdateLaserRange(LaserRangeSet _laserRangeSet)
+        {
+            laserRangeSet = _laserRangeSet;
+            OnLaserRangeSettingChanged?.Invoke("", _laserRangeSet);
+        }
+
+        public class LaserRangeSet
+        {
+            public string Notes { get; set; } = "Unit : cm";
+            public LaserRange submaineAGVLaser { get; set; } = new LaserRange();
+            public LaserRange forkAGVLaserRange { get; set; } = new LaserRange();
+        }
+
+        internal static LaserRangeSet laserRangeSet = new LaserRangeSet();
+
+        private LaserRange laserRange = new LaserRange();
 
         public double vehicleLength => Vehicle.options.VehicleLength / 100.0;
         public double vehicleWidth => Vehicle.options.VehicleWidth / 100.0;
-        public double lengthWithExpand => vehicleLength + submaineAGVLaser.front / 100.0 * 2;
-        public double widthWithExpand => vehicleWidth + submaineAGVLaser.right / 100.0 + submaineAGVLaser.left / 100.0;
-        public double rotationSquareSideLen => vehicleLength + submaineAGVLaser.rotation / 100.0 * 2;
+        public double lengthWithExpand => vehicleLength + laserRange.front / 100.0 * 2;
+        public double widthWithExpand => vehicleWidth + laserRange.right / 100.0 + laserRange.left / 100.0;
+        public double rotationSquareSideLen => vehicleLength + laserRange.rotation / 100.0 * 2;
         public static Map CurrentMap => StaMap.Map;
         public NAV_STATE State { get; set; } = NAV_STATE.IDLE;
-        public IAGV Vehicle { get; set; }
+        public IAGV _Vehicle;
+        public IAGV Vehicle
+        {
+            get => _Vehicle;
+            set
+            {
+                _Vehicle = value;
+
+                DetermineLaserRangerUse();
+            }
+        }
         public MapPoint CurrentMapPoint
         {
             get => _CurrentMapPoint;

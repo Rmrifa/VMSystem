@@ -180,10 +180,20 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                     currentPathPlanResultWrapper = shorest;
                                     dispatchCenterReturnPath = isHighProrityOrder && !shorest.conflicPoints.Any() ? shorest.path : shorest?.movablePath;
                                 }
-                                else
+                                else //第二路徑
                                 {
-                                    currentPathPlanResultWrapper = secondary;
-                                    dispatchCenterReturnPath = secondary?.movablePath;
+                                    if (secondary == null && shorest != null)
+                                    {
+                                        //期待使用第二路徑但卻無路 => 改回使用最短路徑
+                                        currentPathChioseType = PATH_CHIOSE.SHOREST_PATH;
+                                        currentPathPlanResultWrapper = shorest;
+                                        dispatchCenterReturnPath = shorest?.movablePath;
+                                    }
+                                    else
+                                    {
+                                        currentPathPlanResultWrapper = secondary;
+                                        dispatchCenterReturnPath = secondary?.movablePath;
+                                    }
                                 }
 
                                 #endregion
@@ -1400,10 +1410,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             if (lastPtRgistFail || noPathTooLong || subStage == VehicleMovementStage.AvoidPath || subStage == VehicleMovementStage.AvoidPath_Park)
                 return PATH_CHIOSE.SECONDARY_PATH;
 
-            if (VMSManager.IsHighProrityVehicle(Agv, out double weight))
-                return PATH_CHIOSE.SHOREST_PATH;
-            else
-                return PATH_CHIOSE.SECONDARY_PATH;
+            //if (VMSManager.IsHighProrityVehicle(Agv, out double weight))
+            //    return PATH_CHIOSE.SHOREST_PATH;
+            //else
+            return PATH_CHIOSE.SECONDARY_PATH;
         }
         private bool IsRotationAndConflicToOtherVehicleAtWorkStations(IEnumerable<MapPoint>? path, out List<MapRectangle> conflicPathes)
         {

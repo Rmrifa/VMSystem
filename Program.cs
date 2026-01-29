@@ -23,7 +23,9 @@ using VMSystem.Dispatch;
 using VMSystem.Services;
 using Task = System.Threading.Tasks.Task;
 
-Console.WriteLine(@" 佛祖保佑
+Console.WriteLine(@"
+佛 祖 保 佑，VMS 系 統 永 無 BUG                佛 祖 保 佑，VMS 系 統 永 無 BUG
+_________________________________________________________________________
 _      `-._     `-.     `.   \      :      /   .'     .-'     _.-'      _
  `--._     `-._    `-.    `.  `.    :    .'  .'    .-'    _.-'     _.--'
       `--._    `-._   `-.   `.  \   :   /  .'   .-'   _.-'    _.--'
@@ -38,7 +40,13 @@ __    `--.__    `--._  `-._ `-. `. \:/ .' .-' _.-'  _.--'    __.--'    __
  ___   __  ________   _______   _       _   _______    ___   __   _______
 || \\  ||     ||     ||_____))  \\     //  ||_____||  || \\  ||  ||_____||
 ||  \\_||  ___||___  ||     \\   \\___//   ||     ||  ||  \\_||  ||     ||
+_________________________________________________________________________
+
+佛 祖 保 佑，VMS 系 統 永 無 BUG                佛 祖 保 佑，VMS 系 統 永 無 BUG 
 ");
+
+Thread.Sleep(1000);
+
 var logger = LogManager.Setup().LoadConfigurationFromAppSettings().GetCurrentClassLogger();
 await ProcessTools.TryExitAppWhenAlreadRunning(logger);
 

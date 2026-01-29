@@ -11,6 +11,7 @@ using AGVSystemCommonNet6.MAP.Geometry;
 using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Notify;
 using Newtonsoft.Json;
+using Nini.Config;
 using NLog;
 using System.Collections.Concurrent;
 using System.Data;
@@ -29,6 +30,7 @@ using static AGVSystemCommonNet6.clsEnums;
 using static AGVSystemCommonNet6.MAP.MapPoint;
 using static AGVSystemCommonNet6.MAP.PathFinder;
 using static VMSystem.AGV.TaskDispatch.Tasks.clsLeaveFromWorkStationConfirmEventArg;
+using static VMSystem.AGV.VehicleNavigationState;
 
 namespace VMSystem.TrafficControl
 {
@@ -39,9 +41,11 @@ namespace VMSystem.TrafficControl
         private static FileSystemWatcher TrafficControlParametersChangedWatcher;
 
         static Logger logger = LogManager.GetCurrentClassLogger();
+        static string vehicleLaserRangeConfigFilePath => Path.Combine(AGVSConfigulator.ConfigsFilesFolder, "VehicleLaserRange.json");
 
         internal static void Initialize()
         {
+            LoadVehicleLaserRangeParameters();
             LoadTrafficControlParameters();
             SystemModes.OnRunModeON += HandleRunModeOn;
             TaskBase.BeforeMoveToNextGoalTaskDispatch += ProcessTaskRequest;
@@ -100,6 +104,32 @@ namespace VMSystem.TrafficControl
             logger.Debug("TrafficControlCenter Load TrafficControl Parameters done");
         }
 
+        private static void LoadVehicleLaserRangeParameters()
+        {
+            LaserRangeSet configs = new LaserRangeSet();
+            try
+            {
+                if (File.Exists(vehicleLaserRangeConfigFilePath))
+                {
+                    configs = JsonConvert.DeserializeObject<LaserRangeSet>(File.ReadAllText(vehicleLaserRangeConfigFilePath));
+                }
+            }
+            catch (Exception)
+            {
+            }
+            finally
+            {
+            }
+            VehicleNavigationState.UpdateLaserRange(configs);
+            File.WriteAllText(vehicleLaserRangeConfigFilePath, JsonConvert.SerializeObject(configs, Formatting.Indented));
+        }
+
+
+        internal static void UpdateUpdateLaserRangeConfig(VehicleNavigationState.LaserRangeSet settings)
+        {
+            VehicleNavigationState.UpdateLaserRange(settings);
+            File.WriteAllText(vehicleLaserRangeConfigFilePath, JsonConvert.SerializeObject(settings, Formatting.Indented));
+        }
         private static void TrafficControlParametersChangedWatcher_Changed(object sender, FileSystemEventArgs e)
         {
             logger.Debug($"TrafficControlParametersChangedWatcher_Changed event triggered.({e.ChangeType})");

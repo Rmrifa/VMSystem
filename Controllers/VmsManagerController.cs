@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using VMSystem.AGV;
 using VMSystem.BackgroundServices;
 using VMSystem.Services;
+using VMSystem.TrafficControl;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.clsEnums;
 using static SQLite.SQLite3;
@@ -121,7 +122,7 @@ namespace VMSystem.Controllers
         {
             try
             {
-                var result = await RetryHelper.ExecuteAsync(async () =>  await VMSManager.DeleteVehicle(AGV_Name), 3, 1);
+                var result = await RetryHelper.ExecuteAsync(async () => await VMSManager.DeleteVehicle(AGV_Name), 3, 1);
                 return Ok(new { confirm = result.confirm, message = result.message });
             }
             catch (Exception ex)
@@ -169,6 +170,12 @@ namespace VMSystem.Controllers
 
                 throw;
             }
+        }
+
+        [HttpPost("UpdateUpdateLaserRangeConfig")]
+        public async Task UpdateLaserRange([FromBody] VehicleNavigationState.LaserRangeSet settings)
+        {
+            TrafficControlCenter.UpdateUpdateLaserRangeConfig(settings);
         }
     }
 }
