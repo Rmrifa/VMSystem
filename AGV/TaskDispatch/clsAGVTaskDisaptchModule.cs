@@ -587,7 +587,7 @@ namespace VMSystem.AGV
         {
             var order = OrderHandler.OrderData.Clone();
 
-            if (order.TaskName.Contains("Avoid-Park") && order.IsTrafficControlTask && agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal)
+            if (order.TaskName.Contains($"Avoid-{ACTION_TYPE.Park.ToString()}") && order.IsTrafficControlTask && agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal)
             {
                 //倒數計時 然後叫去充電
                 OnChargeFlagAfterAvoidParkActionFinishAsync();
