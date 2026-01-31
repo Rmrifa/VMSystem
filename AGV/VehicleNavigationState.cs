@@ -178,7 +178,19 @@ namespace VMSystem.AGV
             FORWARDING,
             BACKWARDING
         }
-        public WORKSTATION_MOVE_STATE WorkStationMoveState { get; set; } = WORKSTATION_MOVE_STATE.BACKWARDING;
+        private WORKSTATION_MOVE_STATE _WorkStationMoveState = WORKSTATION_MOVE_STATE.BACKWARDING;
+        public WORKSTATION_MOVE_STATE WorkStationMoveState
+        {
+            get => _WorkStationMoveState;
+            set
+            {
+                if (_WorkStationMoveState != value)
+                {
+                    _WorkStationMoveState = value;
+                    logger.Info($"WorkStationMoveState 現在是 {_WorkStationMoveState}");
+                }
+            }
+        }
         public List<MapPoint> NextNavigtionPoints { get; private set; } = new List<MapPoint>();
         public List<MapPoint> NextNavigtionPointsForPathCalculation { get; private set; } = new List<MapPoint>();
 

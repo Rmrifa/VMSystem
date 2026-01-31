@@ -15,8 +15,6 @@ namespace VMSystem.TrafficControl.ConflicDetection
         public readonly IAGV AGVToDetect;
         public readonly double ThetaOfPridiction;
         protected Logger logger = LogManager.GetLogger("ConflicDetection");
-        public virtual clsVehicleGeometryExpand GeometryExpand { get; set; } = new clsVehicleGeometryExpand();
-
         public IEnumerable<IAGV> OtherAGV => GetOtherVehicles();
 
         protected virtual IEnumerable<IAGV> GetOtherVehicles()
@@ -151,8 +149,8 @@ namespace VMSystem.TrafficControl.ConflicDetection
             double x = DetectPoint.X;
             double y = DetectPoint.Y;
             double theta = ThetaOfPridiction;
-            double width = AGVToDetect.options.VehicleWidth / 100.0 * GeometryExpand.Width;
-            double length = AGVToDetect.options.VehicleLength / 100.0 * GeometryExpand.Length;
+            double width = AGVToDetect.NavigationState.widthWithExpand;
+            double length = AGVToDetect.NavigationState.widthWithExpand;
             return Tools.CreateRectangle(x, y, theta, width, length);
         }
         protected MapRectangle GetRotationRectangeOfDetectPoint()
@@ -160,7 +158,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
             double x = DetectPoint.X;
             double y = DetectPoint.Y;
             double theta = ThetaOfPridiction;
-            double length = AGVToDetect.options.VehicleLength / 100.0 * GeometryExpand.Length;
+            double length = AGVToDetect.NavigationState.widthWithExpand;
             return Tools.CreateRectangle(x, y, theta, length, length);
         }
 

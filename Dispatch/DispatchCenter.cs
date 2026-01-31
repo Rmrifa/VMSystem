@@ -88,7 +88,7 @@ namespace VMSystem.Dispatch
                 {
                     var superPath = await GenNextNavigationPath(vehicle, startPoint, finalMapPoint, taskDto, stage, goalSelectMethod: GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY, true);
                     if (superPath != null && superPath.Any() && superPath.Last().TagNumber == finalMapPoint.TagNumber)
-                        return superPath;
+                        return superPath.ToList();
                 }
 
                 var path = await GenNextNavigationPath(vehicle, startPoint, finalMapPoint, taskDto, stage, goalSelectMethod, isNavigationLostTimeout);
@@ -103,7 +103,7 @@ namespace VMSystem.Dispatch
                 path = GetPathWithPathReverseCheck(vehicle, startPoint, path);
                 if (path == null)
                     return null;
-                return path.Clone();
+                return path.ToList().Clone();
             }
             catch (RotatingOnSpinForbidPtException ex)
             {

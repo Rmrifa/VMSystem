@@ -10,7 +10,6 @@ namespace VMSystem.TrafficControl.ConflicDetection
 {
     public class SpinOnPointDetection : ConflicDetectionBase
     {
-        public override clsTrafficControlParameters.clsVehicleGeometryExpand GeometryExpand { get; set; } = TrafficControlCenter.TrafficControlParameters.VehicleGeometryExpands.SpinOnPointGeoExpand;
         public SpinOnPointDetection(MapPoint DetectPoint, double ThetaOfPrediction, IAGV AGVToDetect) : base(DetectPoint, ThetaOfPrediction, AGVToDetect)
         {
 

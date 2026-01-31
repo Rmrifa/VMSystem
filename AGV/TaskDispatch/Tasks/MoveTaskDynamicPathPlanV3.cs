@@ -343,14 +343,23 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 {
                                     if (TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV _conflicAGV, out bool needRaisedAvoidAction))
                                     {
+                                        if (_conflicAGV.NavigationState.IsWaitingForLeaveWorkStation && _conflicAGV.NavigationState.currentConflicToAGV == Agv)
+                                        {
+                                            //Fucking away, dude. 卡到人家啦
+                                            searchStartPt = await ReplanWork("與在工作站等待退出的車輛");
+                                            logger.Info($"與在工作站等待退出的車輛-{_conflicAGV.Name} 衝突");
+                                            Agv.NavigationState.currentConflicToAGV = _conflicAGV;
+                                            Agv.NavigationState.IsWaitingConflicSolve = true;
+                                            CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                            continue;
+                                        }
+
                                         #region 觸發事件嘗試請求該車輛離開
                                         if (!isWorkStationVehicleNeedLeaveAwayRequestRaised)
                                         {
                                             searchStartPt = await ReplanWork("");
-
                                             if (needRaisedAvoidAction)
                                                 isWorkStationVehicleNeedLeaveAwayRequestRaised = await RaiseLeaveAwayReuest(_conflicAGV, "搬運終點被閒置車輛占據");
-
                                             CurrentNavigationState = NAVIGATION_STATE.GetPath;
                                             continue;
                                         }
@@ -786,20 +795,38 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 Agv.NavigationState.AvoidActionState.IsAvoidRaising = false;
                                 searchStartPt = await ReplanWork("Arrive Avoid Pt and replan to final goal", unRegistPtIncluedSubRegistedPt: true);
 
-
+                                var avoidToAgv = Agv.NavigationState.AvoidActionState.AvoidToVehicle;
                                 CancellationTokenSource cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                                 UpdateMoveStateMessage($"Wait be yielded vehicle Pass");
                                 await Task.Delay(500);
                                 bool _isAnotherVehicleStartPass = false;
-                                while (!(_isAnotherVehicleStartPass = (Agv.NavigationState.AvoidActionState.AvoidToVehicle?.main_state == clsEnums.MAIN_STATUS.RUN)))
+
+
+                                if (avoidToAgv.CurrentRunningTask().ActionType != ACTION_TYPE.None)
                                 {
-                                    if (cancellationTokenSource.IsCancellationRequested)
+                                    while (avoidToAgv.currentMapPoint.StationType != STATION_TYPE.Normal)
                                     {
-                                        LogInfoAsync($"等待{Agv.NavigationState.AvoidActionState.AvoidToVehicle?.Name}狀態變為 RUN 超時，重新規畫路徑", true);
-                                        break;
+                                        if (cancellationTokenSource.IsCancellationRequested)
+                                        {
+                                            LogInfoAsync($"等待{avoidToAgv?.Name}退出工作站超時，重新規畫路徑", true);
+                                            break;
+                                        }
+                                        await Task.Delay(500);
                                     }
-                                    await Task.Delay(1000);
                                 }
+                                else
+                                {
+                                    while (!(_isAnotherVehicleStartPass = (avoidToAgv?.main_state == clsEnums.MAIN_STATUS.RUN)))
+                                    {
+                                        if (cancellationTokenSource.IsCancellationRequested)
+                                        {
+                                            LogInfoAsync($"等待{avoidToAgv?.Name}狀態變為 RUN 超時，重新規畫路徑", true);
+                                            break;
+                                        }
+                                        await Task.Delay(1000);
+                                    }
+                                }
+                                   
                                 if (Agv.NavigationState.AvoidActionState.deadLockSolveRecord != null)
                                 {
                                     Agv.NavigationState.AvoidActionState.deadLockSolveRecord.finishAvoidTimeStamp = DateTime.Now;
@@ -1091,6 +1118,11 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             newPath = dispatchCenterReturnPath.ToList();
             bool _isDestineOccupied = IsDestineOccupied(out IAGV? occupiedAGV);
             conflicAGV = occupiedAGV;
+            if (conflicAGV != null && conflicAGV.IsWaitingLeaveWorkstationNow())
+            {
+                needRaisedAvoidAction = false;
+                return true;
+            }
             if (!_isDestineOccupied)
                 return false;
 

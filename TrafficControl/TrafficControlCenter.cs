@@ -377,6 +377,7 @@ namespace VMSystem.TrafficControl
 
                         _RaiseReqAGV.NavigationState.IsWaitingConflicSolve = false;
                         _RaiseReqAGV.NavigationState.IsWaitingForLeaveWorkStation = false;
+                        _RaiseReqAGV.NavigationState.currentConflicToAGV = null;
                         var radius = _RaiseReqAGV.AGVRotaionGeometry.RotationRadius;
                         var forbidPoints = StaMap.Map.Points.Values.Where(pt => pt.CalculateDistance(entryPointOfWorkStation) <= radius);
                         List<MapPoint> _navingPointsForbid = new List<MapPoint>();

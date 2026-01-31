@@ -73,12 +73,12 @@ namespace VMSystem.Extensions
         /// <returns></returns>
         public static IEnumerable<IAGV> FilterOutAGVFromCollection(this IEnumerable<IAGV> AGVLIST, IAGV FilterOutAGV)
         {
-            return AGVLIST.Where(agv => agv != FilterOutAGV);
+            return AGVLIST.Where(agv => agv != FilterOutAGV).ToList();
         }
 
         public static IEnumerable<IAGV> FilterOutAGVFromCollection(this IEnumerable<IAGV> AGVLIST, string FilterOutAGVName)
         {
-            return AGVLIST.Where(agv => agv.Name != FilterOutAGVName);
+            return AGVLIST.Where(agv => agv.Name != FilterOutAGVName).ToList();
         }
 
         public static bool IsSingleWay(this MapPoint mapoint)
