@@ -412,7 +412,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
         }
 
-        protected virtual IEnumerable<MapPoint> GetNextPath(clsPathInfo optimzedPathInfo, int agvCurrentTag, out bool isNexPathHasEQReplacingParts, out int TagOfBlockedByPartsReplace, int pointNum = 3)
+        protected virtual IReadOnlyList<MapPoint> GetNextPath(clsPathInfo optimzedPathInfo, int agvCurrentTag, out bool isNexPathHasEQReplacingParts, out int TagOfBlockedByPartsReplace, int pointNum = 3)
         {
             isNexPathHasEQReplacingParts = false;
             TagOfBlockedByPartsReplace = -1;

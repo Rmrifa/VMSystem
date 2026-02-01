@@ -18,7 +18,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
             return baseDetectResult;
         }
 
-        protected override IEnumerable<IAGV> GetOtherVehicles()
+        protected override IReadOnlyList<IAGV> GetOtherVehicles()
         {
             IEnumerable<IAGV> baseFiltered = base.GetOtherVehicles();
             var chargeDetetionAGVList = baseFiltered.Where(agv => agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Charge).ToList();

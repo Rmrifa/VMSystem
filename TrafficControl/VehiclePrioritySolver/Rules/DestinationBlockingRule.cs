@@ -12,7 +12,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
         {
         }
 
-        public PrioritySolverResult? ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        public PrioritySolverResult? ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
             // 實作原本的終點阻擋檢查邏輯...
             if (deadlockedVehicles.FirstOrDefault(agv => _IsAnyAGVInNearbyOfDestineOfOthers(agv)) == null)

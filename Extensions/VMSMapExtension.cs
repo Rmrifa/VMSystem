@@ -27,7 +27,7 @@ namespace VMSystem.Extensions
             var statationtype = tagNumber.GetMapPoint()?.StationType;
             return statationtype == MapPoint.STATION_TYPE.EQ;
         }
-        public static bool IsEntryPointOfWorkStation(this int tagNumber, out IEnumerable<MapPoint> workStations)
+        public static bool IsEntryPointOfWorkStation(this int tagNumber, out IReadOnlyList<MapPoint> workStations)
         {
             workStations = new List<MapPoint>();
             if (!StaMap.TryGetPointByTagNumber(tagNumber, out MapPoint pt))
@@ -67,7 +67,7 @@ namespace VMSystem.Extensions
             return result == null ? double.MaxValue : result.total_travel_distance;
         }
 
-        public static IEnumerable<MapPoint> ToMapPoints(this IEnumerable<clsMapPoint> trajWithTaskModel)
+        public static IReadOnlyList<MapPoint> ToMapPoints(this IEnumerable<clsMapPoint> trajWithTaskModel)
         {
             if (trajWithTaskModel == null || !trajWithTaskModel.Any())
                 return new List<MapPoint>();

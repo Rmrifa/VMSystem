@@ -124,8 +124,8 @@ namespace VMSystem.TrafficControl.Solvers
             no_parkable_tag_list.AddRange(OthersAGVCurrentTags);
             no_parkable_tag_list = no_parkable_tag_list.Distinct().ToList();
 
-            IEnumerable<MapPoint> normalPoints = StaMap.Map.Points.Values.Where(pt => pt.StationType == STATION_TYPE.Normal && pt.Enable && !pt.IsVirtualPoint);
-            IEnumerable<MapPoint> parkablePoints = normalPoints.Where(pt => !no_parkable_tag_list.Contains(pt.TagNumber));
+            IReadOnlyList<MapPoint> normalPoints = StaMap.Map.Points.Values.Where(pt => pt.StationType == STATION_TYPE.Normal && pt.Enable && !pt.IsVirtualPoint).ToList();
+            IReadOnlyList<MapPoint> parkablePoints = normalPoints.Where(pt => !no_parkable_tag_list.Contains(pt.TagNumber)).ToList();
 
             clsPathInfo findPath(MapPoint AGVCurrentPoint, MapPoint ParkPoint, List<int> AviodPassTagList)
             {

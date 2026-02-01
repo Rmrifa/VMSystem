@@ -23,10 +23,10 @@ namespace VMSystem.Dispatch.YieldActions
             MapPoint optimizeParkPort = null;
             try
             {
-                IEnumerable<MapPoint> parkablePortPointsInRegion = _LowProrityVehicle.currentMapPoint.GetRegion().GetParkablePointOfRegion(_LowProrityVehicle);
+                List<MapPoint> parkablePortPointsInRegion = _LowProrityVehicle.currentMapPoint.GetRegion().GetParkablePointOfRegion(_LowProrityVehicle).ToList();
                 if (parkablePortPointsInRegion.Any())
                 {
-                    parkablePortPointsInRegion = parkablePortPointsInRegion.Where(pt => _IsPassableWhenMoveTo(pt)); //過濾出移動過去時不會與其他AGV衝突的可停車點。
+                    parkablePortPointsInRegion = parkablePortPointsInRegion.Where(pt => _IsPassableWhenMoveTo(pt)).ToList(); //過濾出移動過去時不會與其他AGV衝突的可停車點。
                     var orderedByDistance = parkablePortPointsInRegion.ToDictionary(pt => pt, pt => pt.CalculateDistance(_LowProrityVehicle.states.Coordination))
                                                                       .OrderBy(pt => pt.Value); //找離目前位置最近的停車點。
 
@@ -51,7 +51,7 @@ namespace VMSystem.Dispatch.YieldActions
                                 List<MapPoint> constrains = VMSManager.AllAGV.FilterOutAGVFromCollection(_LowProrityVehicle)
                                                                              .Select(vehicle => vehicle.currentMapPoint)
                                                                              .ToList();
-                                IEnumerable<MapPoint> path = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(_LowProrityVehicle.currentMapPoint, secondaryPt, constrains);
+                                List<MapPoint> path = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(_LowProrityVehicle.currentMapPoint, secondaryPt, constrains);
                                 if (path.Count() == 0)
                                     return false;
                                 //計算干涉與註冊狀況

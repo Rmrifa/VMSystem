@@ -54,7 +54,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 List<MapPoint> entryPoints = _workStationPoint.GetEntryPointsOfWorkStation();
 
-                IEnumerable<int> forbidTags = executeAGV.GetForbidPassTagByAGVModel();
+                IReadOnlyList<int> forbidTags = executeAGV.GetForbidPassTagByAGVModel();
                 List<MapPoint> validPoints = entryPoints.Where(points => !forbidTags.Contains(points.TagNumber)).ToList();
                 MapPoint pt = validPoints.FirstOrDefault();
                 if (pt == null)
@@ -87,15 +87,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         /// </summary>
         /// <param name="mapPoint"></param>
         /// <returns></returns>
-        public static IEnumerable<MapPoint> TargetNormalPoints(this MapPoint mapPoint)
+        public static IReadOnlyList<MapPoint> TargetNormalPoints(this MapPoint mapPoint)
         {
             if (mapPoint == null || mapPoint.Target == null || !mapPoint.Target.Any())
-                return Enumerable.Empty<MapPoint>();
+                return Array.Empty<MapPoint>();
 
             return mapPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index))
                                        .Where(pt => pt != null)
                                        .Where(pt => StaMap.Map.Points.Values.Any(_pt => _pt.TagNumber == pt.TagNumber))
-                                       .Where(pt => !pt.IsVirtualPoint && pt.StationType == MapPoint.STATION_TYPE.Normal);
+                                       .Where(pt => !pt.IsVirtualPoint && pt.StationType == MapPoint.STATION_TYPE.Normal)
+                                       .ToList();
         }
 
         /// <summary>
@@ -103,14 +104,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         /// </summary>
         /// <param name="mapPoint"></param>
         /// <returns></returns>
-        public static IEnumerable<MapPoint> TargetWorkSTationsPoints(this MapPoint mapPoint)
+        public static IReadOnlyList<MapPoint> TargetWorkSTationsPoints(this MapPoint mapPoint)
         {
             if (mapPoint == null || mapPoint.Target == null || !mapPoint.Target.Any())
-                return Enumerable.Empty<MapPoint>();
+                return Array.Empty<MapPoint>();
             return mapPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index))
                                        .Where(pt => pt != null)
                                        .Where(pt => StaMap.Map.Points.Values.Any(_p => _p.TagNumber == pt.TagNumber))
-                                       .Where(pt => pt.StationType != MapPoint.STATION_TYPE.Normal);
+                                       .Where(pt => pt.StationType != MapPoint.STATION_TYPE.Normal)
+                                       .ToList();
         }
 
         /// <summary>
@@ -118,12 +120,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         /// </summary>
         /// <param name="mapPoint"></param>
         /// <returns></returns>
-        public static IEnumerable<MapPoint> TargetParkableStationPoints(this MapPoint mapPoint)
+        public static IReadOnlyList<MapPoint> TargetParkableStationPoints(this MapPoint mapPoint)
         {
             if (mapPoint == null || mapPoint.Target == null || !mapPoint.Target.Any())
-                return Enumerable.Empty<MapPoint>();
-            IEnumerable<MapPoint> stations = mapPoint.TargetWorkSTationsPoints();
-            return stations.Where(pt => pt.IsParking);
+                return Array.Empty<MapPoint>();
+            IReadOnlyList<MapPoint> stations = mapPoint.TargetWorkSTationsPoints();
+            return stations.Where(pt => pt.IsParking).ToList();
         }
 
         /// <summary>
@@ -131,16 +133,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         /// </summary>
         /// <param name="mapPoint"></param>
         /// <returns></returns>
-        public static IEnumerable<MapPoint> TargetParkableStationPoints(this MapPoint mapPoint, ref IAGV AgvToPark)
+        public static IReadOnlyList<MapPoint> TargetParkableStationPoints(this MapPoint mapPoint, ref IAGV AgvToPark)
         {
             if (mapPoint == null || mapPoint.Target == null || !mapPoint.Target.Any())
-                return Enumerable.Empty<MapPoint>();
-            IEnumerable<MapPoint> stations = mapPoint.TargetParkableStationPoints();
+                return Array.Empty<MapPoint>();
+            IReadOnlyList<MapPoint> stations = mapPoint.TargetParkableStationPoints();
             //所有被註冊的Tag
             var registedTags = StaMap.RegistDictionary.Keys.ToList();
             List<int> _forbiddenTags = AgvToPark.GetCanNotReachTags().Clone().ToList();
             _forbiddenTags.AddRange(registedTags);
-            return stations.Where(pt => pt.IsParking && !_forbiddenTags.Contains(pt.TagNumber));
+            return stations.Where(pt => pt.IsParking && !_forbiddenTags.Contains(pt.TagNumber)).ToList();
         }
         /// <summary>
         /// 
@@ -241,7 +243,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             }
         }
 
-        public static IEnumerable<int> GetForbidPassTagByAGVModel(this IAGV agv)
+        public static IReadOnlyList<int> GetForbidPassTagByAGVModel(this IAGV agv)
         {
             return StaMap.GetNoStopTagsByAGVModel(agv.model);
         }
@@ -264,10 +266,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                  .OrderBy(pt => pt.CalculateDistance(agvToGo.states.Coordination)).First();
         }
 
-        public static IEnumerable<MapPoint> GetParkablePointOfRegion(this MapRegion region, IAGV agvToGo)
+        public static IReadOnlyList<MapPoint> GetParkablePointOfRegion(this MapRegion region, IAGV agvToGo)
         {
             var pointsOfRegion = region.GetPointsInRegion();
-            return region.GetPointsInRegion().SelectMany(pt => pt.TargetParkableStationPoints(ref agvToGo));
+            return region.GetPointsInRegion().SelectMany(pt => pt.TargetParkableStationPoints(ref agvToGo)).ToList();
         }
 
     }

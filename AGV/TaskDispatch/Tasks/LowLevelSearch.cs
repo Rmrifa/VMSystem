@@ -18,7 +18,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             /// <param name="GoalPoint"></param>
             /// <returns></returns>
             /// <exception cref="Exceptions.NotFoundAGVException"></exception>
-            public static IEnumerable<MapPoint> GetOptimizedMapPoints(MapPoint StartPoint, MapPoint GoalPoint, IEnumerable<MapPoint>? constrains, double VehicleCurrentAngle = double.MaxValue)
+            public static List<MapPoint> GetOptimizedMapPoints(MapPoint StartPoint, MapPoint GoalPoint, IEnumerable<MapPoint>? constrains, double VehicleCurrentAngle = double.MaxValue)
             {
                 constrains = constrains?.Where(pt => pt.TagNumber > 0 && pt.TagNumber != StartPoint.TagNumber && pt.TagNumber != GoalPoint.TagNumber).ToList();
                 PathFinder _pathFinder = new PathFinder();
@@ -39,7 +39,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 return _pathInfo?.stations;
             }
 
-            public static bool TryGetOptimizedMapPointWithConstrains(ref IEnumerable<MapPoint> originalPath, IEnumerable<MapPoint> constrains, out IEnumerable<MapPoint> newPath)
+            public static bool TryGetOptimizedMapPointWithConstrains(ref IEnumerable<MapPoint> originalPath, IEnumerable<MapPoint> constrains, out IReadOnlyList<MapPoint> newPath)
             {
                 newPath = new List<MapPoint>();
                 var start = originalPath.First();

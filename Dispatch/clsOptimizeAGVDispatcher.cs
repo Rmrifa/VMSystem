@@ -270,7 +270,8 @@ namespace VMSystem.Dispatch
             {
                 List<object> temp = new List<object>();
 
-                IEnumerable<IAGV> agvCandicators = VMSManager.AllAGV.Where(agv => (EQAcceptEQTypes.Contains(AGV_TYPE.Any) || EQAcceptEQTypes.Contains(agv.model)) && agv.online_state == ONLINE_STATE.ONLINE && !agv.IsSolvingTrafficInterLock);
+                IReadOnlyList<IAGV> agvCandicators = VMSManager.AllAGV.Where(agv => (EQAcceptEQTypes.Contains(AGV_TYPE.Any) || EQAcceptEQTypes.Contains(agv.model)) && agv.online_state == ONLINE_STATE.ONLINE && !agv.IsSolvingTrafficInterLock)
+                                                                      .ToList();
 
                 ConcurrentDictionary<IAGV, double> agvDistance = new ConcurrentDictionary<IAGV, double>();
 

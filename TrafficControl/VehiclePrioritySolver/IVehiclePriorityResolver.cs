@@ -4,6 +4,6 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
 {
     public interface IVehiclePriorityResolver
     {
-        PrioritySolverResult ResolvePriority(IEnumerable<IAGV> deadlockedVehicles);
+        PrioritySolverResult ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles);
     }
 }

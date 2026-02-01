@@ -276,7 +276,7 @@ namespace VMSystem.Services.Navigation
 
         private List<MapPath> GetPathesOcuupiedByOtherVehicles(IAGV owner)
         {
-            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).ToList();
+            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).Where(agv => !agv.IsLoadUnloadActing()).ToList();
             List<MapPath> allPathes = mapUse.Segments;
             List<MapPath> ocuupiedPathes = otherVehicles.SelectMany(vehicle =>
             {

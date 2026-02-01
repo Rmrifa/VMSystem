@@ -222,10 +222,11 @@ namespace VMSystem.TrafficControl.Solvers
 
             var allParkablePoints = StaMap.Map.Points.Values.Where(pt => pt.StationType != MapPoint.STATION_TYPE.Normal && pt.StationType != MapPoint.STATION_TYPE.EQ && pt.StationType != MapPoint.STATION_TYPE.Buffer_EQ)
                                                             .Where(pt => pt.TagNumber != Vehicle.currentMapPoint.TagNumber)
-                                                            .Where(pt => pt.IsAvoid || pt.IsChargeAble()) //可停車點
+                                                            .Where(pt => pt.IsParking || pt.IsAvoid || pt.IsChargeAble()) //可停車點
                                                             .Where(pt => !VMSManager.AllAGV.Select(v => v.currentMapPoint.TagNumber).Contains(pt.TagNumber)) //沒有車子停著的點
                                                             .Where(pt => !assignToOrderTags.Contains(pt.TagNumber))//沒有被指派任務起終點的點
-                                                            .Where(pt => !tagsOfNearByCarryWorkStations.Contains(pt.TagNumber));//非起終點鄰近點
+                                                            .Where(pt => !tagsOfNearByCarryWorkStations.Contains(pt.TagNumber))
+                                                            .ToList();//非起終點鄰近點
             if (!allParkablePoints.Any())
                 return null;
 

@@ -5,7 +5,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
 {
     public class WaitingForEnterRegionRule : IPriorityRule
     {
-        public PrioritySolverResult? ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        public PrioritySolverResult? ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
             IAGV waitingForEntryRegionVehicle = deadlockedVehicles.FirstOrDefault(v => v.NavigationState.RegionControlState.IsWaitingForEntryRegion);
             if (waitingForEntryRegionVehicle == null)

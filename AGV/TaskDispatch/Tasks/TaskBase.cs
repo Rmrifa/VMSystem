@@ -62,7 +62,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         public MapPoint NextCheckPoint { get; set; } = new MapPoint();
 
-        public IEnumerable<IAGV> OtherAGV => VMSManager.AllAGV.FilterOutAGVFromCollection(this.Agv);
+        public IReadOnlyList<IAGV> OtherAGV => VMSManager.AllAGV.FilterOutAGVFromCollection(this.Agv);
 
         public Logger logger;
 
@@ -78,7 +78,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         internal AGV.TaskDispatch.OrderHandler.OrderTransferSpace.OrderTransfer? OrderTransfer { get; set; } = null;
 
         private string _lastRealTimeNavigationMessage = string.Empty;
-
+        public bool isGoInToWorkStationNow { get; protected set; } = false;
         protected virtual void HandleAGVStatusDown(object? sender, EventArgs e)
         {
             AgvStatusDownFlag = true;
@@ -143,7 +143,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public bool IsTaskCanceled { get; protected set; } = false;
         public List<int> PassedTags { get; set; } = new List<int>();
         public clsWaitingInfo TrafficWaitingState { set; get; } = new clsWaitingInfo();
-        public IEnumerable<MapPoint> RealTimeOptimizePathSearchReuslt = new List<MapPoint>();
+        public IReadOnlyList<MapPoint> RealTimeOptimizePathSearchReuslt = new List<MapPoint>();
         public virtual bool IsAGVReachDestine
         {
             get

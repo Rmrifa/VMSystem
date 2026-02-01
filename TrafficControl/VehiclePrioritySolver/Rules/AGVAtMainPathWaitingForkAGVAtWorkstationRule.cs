@@ -6,7 +6,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
 {
     public class AGVAtMainPathWaitingForkAGVAtWorkstationRule : IPriorityRule
     {
-        public PrioritySolverResult? ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        public PrioritySolverResult? ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
             //dealockedV
             bool isAllVehicleAtMainPath = deadlockedVehicles.All(v => v.currentMapPoint.StationType == AGVSystemCommonNet6.MAP.MapPoint.STATION_TYPE.Normal);

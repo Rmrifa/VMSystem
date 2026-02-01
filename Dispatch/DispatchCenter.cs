@@ -70,7 +70,7 @@ namespace VMSystem.Dispatch
             queueingOrderMonitor.StopMonitor();
         }
 
-        public static async Task<IEnumerable<MapPoint>> MoveToDestineDispatchRequest(IAGV vehicle, MapPoint startPoint, MapPoint goalPoint, clsTaskDto taskDto, VehicleMovementStage stage, GOAL_SELECT_METHOD goalSelectMethod = GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, bool isNavigationLostTimeout = false)
+        public static async Task<IReadOnlyList<MapPoint>> MoveToDestineDispatchRequest(IAGV vehicle, MapPoint startPoint, MapPoint goalPoint, clsTaskDto taskDto, VehicleMovementStage stage, GOAL_SELECT_METHOD goalSelectMethod = GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, bool isNavigationLostTimeout = false)
         {
             bool _waitTrafficHandleSignalTimeout = true;
             try
@@ -125,16 +125,16 @@ namespace VMSystem.Dispatch
             }
         }
 
-        private static IEnumerable<MapPoint>? GetPathWithDestineWorkStationStatusCheck(IAGV vehicle, IEnumerable<MapPoint>? path)
+        private static IReadOnlyList<MapPoint>? GetPathWithDestineWorkStationStatusCheck(IAGV vehicle, IEnumerable<MapPoint>? path)
         {
             if (path == null)
                 return null;
 
-            IEnumerable<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle).Where(agv => agv.online_state == clsEnums.ONLINE_STATE.ONLINE
+            IReadOnlyList<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle).Where(agv => agv.online_state == clsEnums.ONLINE_STATE.ONLINE
                                                                                                                && agv.main_state == clsEnums.MAIN_STATUS.RUN).ToList();
             //判斷是否有其他車輛當前位置位於目的地工作站內且當前路徑包含工作站進入點或進入點前
             int currentWorkStationTagToGo = vehicle.GetNextWorkStationTag();
-            bool isDestineBelongEntryPointsOfWorkStations = currentWorkStationTagToGo.IsEntryPointOfWorkStation(out IEnumerable<MapPoint> workStations);
+            bool isDestineBelongEntryPointsOfWorkStations = currentWorkStationTagToGo.IsEntryPointOfWorkStation(out IReadOnlyList<MapPoint> workStations);
 
 
             List<int> constrainTags = new List<int>();
@@ -157,7 +157,7 @@ namespace VMSystem.Dispatch
             }
             else
             {
-                IEnumerable<MapPoint> entryPoints = StaMap.GetPointByTagNumber(currentWorkStationTagToGo).TargetNormalPoints();
+                IReadOnlyList<MapPoint> entryPoints = StaMap.GetPointByTagNumber(currentWorkStationTagToGo).TargetNormalPoints();
                 constrainTags.AddRange(entryPoints.GetTagCollection());
                 constrainTags.AddRange(entryPoints.SelectMany(entryPt => entryPt.TargetNormalPoints().GetTagCollection()));
                 vehicleAtWorkStation = otherVehicles.FirstOrDefault(_vehicle => _vehicle.currentMapPoint.TagNumber == currentWorkStationTagToGo);
@@ -168,10 +168,10 @@ namespace VMSystem.Dispatch
                 return null;
             }
 
-            return path;
+            return path.ToList();
         }
 
-        private static IEnumerable<MapPoint>? GetPathWithPathReverseCheck(IAGV vehicle, MapPoint startPoint, IEnumerable<MapPoint>? path)
+        private static IReadOnlyList<MapPoint>? GetPathWithPathReverseCheck(IAGV vehicle, MapPoint startPoint, IEnumerable<MapPoint>? path)
         {
             if (path != null && path.Count() > 1 && startPoint.SpinMode == 1)
             {
@@ -191,13 +191,13 @@ namespace VMSystem.Dispatch
                     throw new RotatingOnSpinForbidPtException(vehicle.NavigationState.CurrentConflicRegion);
                 }
                 else
-                    return path;
+                    return path.ToList();
             }
             else
-                return path;
+                return path.ToList();
         }
 
-        private static IEnumerable<MapPoint>? GetPathNavToTrafficCheckPoint(IAGV vehicle, IEnumerable<MapPoint>? path)
+        private static IReadOnlyList<MapPoint>? GetPathNavToTrafficCheckPoint(IAGV vehicle, IEnumerable<MapPoint>? path)
         {
             if (path != null && path.Count() != 0 && TrafficControlCenter.TrafficControlParameters.Experimental.NavigationWithTrafficControlPoints)
             {
@@ -210,16 +210,16 @@ namespace VMSystem.Dispatch
                 }
             }
 
-            return path;
+            return path.ToList();
         }
 
-        private static async Task<IEnumerable<MapPoint>> GenNextNavigationPath(IAGV vehicle, MapPoint startPoint, MapPoint goalPoint, clsTaskDto order, VehicleMovementStage stage, GOAL_SELECT_METHOD goalSelectMethod = GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, bool isNavigationLostTimeout = false)
+        private static async Task<IReadOnlyList<MapPoint>> GenNextNavigationPath(IAGV vehicle, MapPoint startPoint, MapPoint goalPoint, clsTaskDto order, VehicleMovementStage stage, GOAL_SELECT_METHOD goalSelectMethod = GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, bool isNavigationLostTimeout = false)
         {
             vehicle.NavigationState.ResetNavigationPointsOfPathCalculation();
             var otherAGV = VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle);
             MapPoint finalMapPoint = goalPoint;
-            IEnumerable<MapPoint> optimizePath_Init_No_constrain = null;
-            IEnumerable<MapPoint> optimizePath_only_with_registed_pt_constrain = null;
+            IReadOnlyList<MapPoint> optimizePath_Init_No_constrain = null;
+            IReadOnlyList<MapPoint> optimizePath_only_with_registed_pt_constrain = null;
 
             optimizePath_Init_No_constrain = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(startPoint, finalMapPoint, GetConstrainsOfPointsOnlyUseForSpeficTagsInRegions(vehicle, isNavigationLostTimeout), vehicle.states.Coordination.Theta);
 
@@ -231,13 +231,13 @@ namespace VMSystem.Dispatch
             {
             }
 
-            IEnumerable<MapPoint>? optimizePath_Init = null;
+            IReadOnlyList<MapPoint>? optimizePath_Init = null;
 
             try
             {
                 if (order.IsTrafficControlTask && optimizePath_only_with_registed_pt_constrain != null)
                 {
-                    optimizePath_Init = optimizePath_only_with_registed_pt_constrain;
+                    optimizePath_Init = optimizePath_only_with_registed_pt_constrain.ToList();
                 }
                 else
                 {
@@ -278,7 +278,7 @@ namespace VMSystem.Dispatch
             }
 
             usableSubGoals = usableSubGoals.Any() ? usableSubGoals : new List<MapPoint>() { finalMapPoint };
-            List<IEnumerable<MapPoint>> subGoalResults = new List<IEnumerable<MapPoint>>();
+            List<IReadOnlyList<MapPoint>> subGoalResults = new List<IReadOnlyList<MapPoint>>();
 
             foreach (var point in usableSubGoals)
             {
@@ -297,11 +297,13 @@ namespace VMSystem.Dispatch
                 try
                 {
                     List<MapPoint> path = new();
-                    IEnumerable<MapPoint> _noConflicPathToDestine = null;
+                    List<MapPoint> _noConflicPathToDestine = null;
                     if (goalSelectMethod == GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY)
-                        _noConflicPathToDestine = subGoalResults.FirstOrDefault(_path => _path.Last().TagNumber == finalMapPoint.TagNumber);
+                        _noConflicPathToDestine = subGoalResults.FirstOrDefault(_path => _path.Last().TagNumber == finalMapPoint.TagNumber).ToList();
 
-                    _noConflicPathToDestine = _noConflicPathToDestine ?? subGoalResults.FirstOrDefault(_path => _path != null && _path.Last().TagNumber == finalMapPoint.TagNumber && _path.All(pt => !otherAGV.SelectMany(agv => agv.NavigationState.NextNavigtionPoints).GetTagCollection().Contains(pt.TagNumber)));
+                    _noConflicPathToDestine = _noConflicPathToDestine ??
+                                                subGoalResults.FirstOrDefault(_path => _path != null && _path.Last().TagNumber == finalMapPoint.TagNumber && _path.All(pt => !otherAGV.SelectMany(agv => agv.NavigationState.NextNavigtionPoints).GetTagCollection().Contains(pt.TagNumber)))
+                                                              .ToList();
 
 
                     if (_noConflicPathToDestine != null && !_WillFinalStopPointConflicMaybe(_noConflicPathToDestine))
@@ -312,7 +314,7 @@ namespace VMSystem.Dispatch
 
                             Dictionary<MapPoint, MapRegion> stopablePointsAndRegion = _noConflicPathToDestine.Skip(1).Where(pt => !pt.IsVirtualPoint)
                                                                                                              .ToDictionary(pt => pt, pt => pt.GetRegion(StaMap.Map));
-                            IEnumerable<string> regionNames = stopablePointsAndRegion.Values.Select(region => region.Name).Distinct();
+                            IReadOnlyList<string> regionNames = stopablePointsAndRegion.Values.Select(region => region.Name).Distinct().ToList();
 
                             var select = stopablePointsAndRegion.LastOrDefault(p => p.Value.Name == regionNames.First());
                             if (select.Key != null)
@@ -367,7 +369,8 @@ namespace VMSystem.Dispatch
                             //return;
                         }
                         bool isTooCloseWithVehicleEntryPointOFWorkStation = false;
-                        IEnumerable<IAGV> atWorkStationVehicles = otherAGV.Where(agv => !agv.currentMapPoint.IsCharge && agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal);
+                        IReadOnlyList<IAGV> atWorkStationVehicles = otherAGV.Where(agv => !agv.currentMapPoint.IsCharge && agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal)
+                                                                            .ToList();
 
                         try
                         {
@@ -406,9 +409,9 @@ namespace VMSystem.Dispatch
                     return error < 5;
                 }
             }
-            async Task<IEnumerable<MapPoint>> FindPath(IAGV vehicle, IEnumerable<IAGV> otherAGV, MapPoint _finalMapPoint, IEnumerable<MapPoint> oriOptimizePath, bool autoSolve = false)
+            async Task<IReadOnlyList<MapPoint>> FindPath(IAGV vehicle, IEnumerable<IAGV> otherAGV, MapPoint _finalMapPoint, IEnumerable<MapPoint> oriOptimizePath, bool autoSolve = false)
             {
-                IEnumerable<MapPoint> _optimizePath = null;
+                IReadOnlyList<MapPoint> _optimizePath = null;
                 MapRectangle conflicRegion = null;
                 if (FindConflicRegion(vehicle, out conflicRegion))
                 {
@@ -417,7 +420,7 @@ namespace VMSystem.Dispatch
                 else
                 {
                     vehicle.NavigationState.CurrentConflicRegion = null;
-                    _optimizePath = oriOptimizePath;
+                    _optimizePath = oriOptimizePath.ToList();
                 }
                 return _optimizePath;
 
@@ -507,28 +510,28 @@ namespace VMSystem.Dispatch
                 return constrains;
             }
             // 优化获取已进入的点
-            IEnumerable<MapPoint> GetVehicleEnteredEntryPoint(IAGV _vehicle)
+            IReadOnlyList<MapPoint> GetVehicleEnteredEntryPoint(IAGV _vehicle)
             {
                 if (!_vehicle.currentMapPoint.IsCharge)
-                    return Enumerable.Empty<MapPoint>();
+                    return Array.Empty<MapPoint>();
 
-                return _vehicle.currentMapPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index));
+                return _vehicle.currentMapPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index)).ToList();
             }
 
-            IEnumerable<MapPoint> GetOtherVehicleChargeStationEnteredEntryPoint(IAGV _vehicle)
+            IReadOnlyList<MapPoint> GetOtherVehicleChargeStationEnteredEntryPoint(IAGV _vehicle)
             {
                 if (!_vehicle.currentMapPoint.IsCharge)
-                    return Enumerable.Empty<MapPoint>();
+                    return Array.Empty<MapPoint>();
 
-                return _vehicle.currentMapPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index));
+                return _vehicle.currentMapPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index)).ToList();
             }
 
             // 优化获取车辆重叠点
-            IEnumerable<MapPoint> GetVehicleOverlapPoint(IAGV _vehicle)
+            IReadOnlyList<MapPoint> GetVehicleOverlapPoint(IAGV _vehicle)
             {
                 return StaMap.Map.Points.Values
                     .Where(pt => pt.StationType == MapPoint.STATION_TYPE.Normal)
-                    .Where(pt => pt.CalculateDistance(_vehicle.states.Coordination) <= _vehicle.AGVRotaionGeometry.RotationRadius);
+                    .Where(pt => pt.CalculateDistance(_vehicle.states.Coordination) <= _vehicle.AGVRotaionGeometry.RotationRadius).ToList();
             }
 
             var disabledPoints = StaMap.Map.Points.Values
@@ -652,7 +655,7 @@ namespace VMSystem.Dispatch
             return result;
         }
 
-        private static List<MapPoint> GetConstrainsOfHighestPriorityOdrder(IAGV MainVehicle, IEnumerable<IAGV>? otherAGV, MapPoint finalMapPoint, ref IEnumerable<MapPoint> optimizePath_Init_No_constrain)
+        private static List<MapPoint> GetConstrainsOfHighestPriorityOdrder(IAGV MainVehicle, IEnumerable<IAGV>? otherAGV, MapPoint finalMapPoint, ref IReadOnlyList<MapPoint> optimizePath_Init_No_constrain)
         {
             List<int> tagsOfTopPriorityOrderPath = optimizePath_Init_No_constrain.GetTagCollection().ToList();
             List<MapPoint> exceptPoints = StaMap.Map.Points.Values.Where(pt => !tagsOfTopPriorityOrderPath.Contains(pt.TagNumber)).ToList();

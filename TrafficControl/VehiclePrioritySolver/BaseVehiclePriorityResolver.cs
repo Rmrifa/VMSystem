@@ -9,13 +9,13 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
         {
         }
 
-        public virtual PrioritySolverResult ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        public virtual PrioritySolverResult ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
             // 依序檢查各種優先權規則
             foreach (var resolver in GetPriorityResolvers())
             {
                 var result = resolver.ResolvePriority(deadlockedVehicles);
-                if (result!=null)
+                if (result != null)
                     return result;
             }
 
@@ -23,7 +23,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
             return ResolveByWeight(deadlockedVehicles);
         }
 
-        protected abstract IEnumerable<IPriorityRule> GetPriorityResolvers();
+        protected abstract IReadOnlyList<IPriorityRule> GetPriorityResolvers();
         protected abstract PrioritySolverResult ResolveByWeight(IEnumerable<IAGV> vehicles);
     }
 }

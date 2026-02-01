@@ -37,14 +37,15 @@ namespace VMSystem.BackgroundServices
 
                     async Task _TryGetConflic(IAGV vehicle)
                     {
-                        IEnumerable<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle);
-                        IEnumerable<MapPoint> trajectoryRunning(IAGV _vehicle)
+                        IReadOnlyList<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(vehicle);
+                        IReadOnlyList<MapPoint> trajectoryRunning(IAGV _vehicle)
                         {
                             return _vehicle.NavigationState.NextNavigtionPoints;
                         }
 
-                        IEnumerable<IAGV> conflicVehicles = otherVehicles.Where(agv => agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
-                                                                         .Where(agv => trajectoryRunning(agv).GetTagCollection().Intersect(trajectoryRunning(vehicle).GetTagCollection()).Any());
+                        IReadOnlyList<IAGV> conflicVehicles = otherVehicles.Where(agv => agv.main_state == AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
+                                                                           .Where(agv => trajectoryRunning(agv).GetTagCollection().Intersect(trajectoryRunning(vehicle).GetTagCollection()).Any())
+                                                                           .ToList();
                         List<IAGV> conflicVehicles_BodyCollision = otherVehicles.Where(agv => vehicle.NavigationState.NextPathOccupyRegions.Count > 2)
                                                                                 .Where(agv => vehicle.NavigationState.NextPathOccupyRegions.Skip(1).Any(reg => reg.IsIntersectionTo(agv.AGVRealTimeGeometery)))
                                                                                 .ToList();
@@ -100,7 +101,8 @@ namespace VMSystem.BackgroundServices
                         {
                             //vehicle.CurrentRunningTask().TaskExecutePauseMRE.Set();
                         }
-                    };
+                    }
+                    ;
                 }
             });
         }

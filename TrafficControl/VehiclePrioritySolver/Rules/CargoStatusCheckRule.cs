@@ -6,7 +6,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
 {
     public class CargoStatusCheckRule : IPriorityRule
     {
-        public PrioritySolverResult? ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        public PrioritySolverResult? ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
             bool allVehicleHasCargo = deadlockedVehicles.All(agv => agv.states.Cargo_Status == 1);
             bool allVehicleNoCargo = deadlockedVehicles.All(agv => agv.states.Cargo_Status == 0);

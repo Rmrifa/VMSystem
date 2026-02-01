@@ -31,7 +31,7 @@ namespace VMSystem.Extensions
         /// </summary>
         /// <param name="vehicle"></param>
         /// <returns></returns>
-        public static IEnumerable<int> GetCanNotReachTags(this IAGV vehicle)
+        public static IReadOnlyList<int> GetCanNotReachTags(this IAGV vehicle)
         {
             return vehicle.model == clsEnums.AGV_TYPE.SUBMERGED_SHIELD ?
                                                  StaMap.Map.TagForbiddenForSubMarineAGV : StaMap.Map.TagForbiddenForForkAGV;
@@ -242,8 +242,34 @@ namespace VMSystem.Extensions
                     await Task.Delay(50);
                 }
             }
+        }
 
+        public static bool IsLoadUnloadActing(this IAGV? currentConflicToAGV)
+        {
+            if (currentConflicToAGV == null)
+                return false;
+            TaskBase? conflicVehicleCurrentTask = currentConflicToAGV.CurrentRunningTask();
+            if (conflicVehicleCurrentTask == null)
+                return false;
 
+            if (conflicVehicleCurrentTask.OrderData.Action != ACTION_TYPE.None && conflicVehicleCurrentTask.ActionType == ACTION_TYPE.None)
+            {
+                //非純移動訂單任務過程中的移動 而且已經到達目的地的二次定位點
+                var secondaryPtofSource = conflicVehicleCurrentTask.OrderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().GetTagCollection();
+                var secondaryPtofDest = conflicVehicleCurrentTask.OrderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().GetTagCollection();
+
+                var currentTag = currentConflicToAGV.currentMapPoint.TagNumber;
+                if (secondaryPtofSource.Contains(currentTag) || secondaryPtofDest.Contains(currentTag))
+                    return true;
+
+            }
+            var loadUnloadingStages = new List<VehicleMovementStage>() {
+                VehicleMovementStage.WorkingAtSource,
+                VehicleMovementStage.WorkingAtDestination,
+                VehicleMovementStage.ParkAtWorkStation,
+                VehicleMovementStage.WorkingAtChargeStation
+                };
+            return loadUnloadingStages.Contains(conflicVehicleCurrentTask.Stage) && conflicVehicleCurrentTask.isGoInToWorkStationNow;
         }
     }
 }

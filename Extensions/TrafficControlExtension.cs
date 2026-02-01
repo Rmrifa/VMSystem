@@ -71,12 +71,12 @@ namespace VMSystem.Extensions
         /// <param name="AGVLIST"></param>
         /// <param name="FilterOutAGV"></param>
         /// <returns></returns>
-        public static IEnumerable<IAGV> FilterOutAGVFromCollection(this IEnumerable<IAGV> AGVLIST, IAGV FilterOutAGV)
+        public static IReadOnlyList<IAGV> FilterOutAGVFromCollection(this IReadOnlyList<IAGV> AGVLIST, IAGV FilterOutAGV)
         {
             return AGVLIST.Where(agv => agv != FilterOutAGV).ToList();
         }
 
-        public static IEnumerable<IAGV> FilterOutAGVFromCollection(this IEnumerable<IAGV> AGVLIST, string FilterOutAGVName)
+        public static IReadOnlyList<IAGV> FilterOutAGVFromCollection(this IReadOnlyList<IAGV> AGVLIST, string FilterOutAGVName)
         {
             return AGVLIST.Where(agv => agv.Name != FilterOutAGVName).ToList();
         }
@@ -90,7 +90,7 @@ namespace VMSystem.Extensions
 
         }
 
-        public static MapPoint GetOutPointOfPathWithSingleWay(this IEnumerable<MapPoint> path)
+        public static MapPoint GetOutPointOfPathWithSingleWay(this IReadOnlyList<MapPoint> path)
         {
             try
             {
@@ -139,7 +139,7 @@ namespace VMSystem.Extensions
             }
         }
 
-        public static bool IsAnyVehicleConflicTo(this IEnumerable<MapRectangle> coveryRegion, IAGV requestAGV)
+        public static bool IsAnyVehicleConflicTo(this IReadOnlyList<MapRectangle> coveryRegion, IAGV requestAGV)
         {
             List<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(requestAGV).ToList();
             return coveryRegion.Any(rect => otherVehicles.Select(agv => agv.AGVRealTimeGeometery).Any(agvBody => agvBody.IsIntersectionTo(rect)));

@@ -4,6 +4,7 @@ using AGVSystemCommonNet6.MAP;
 using VMSystem.AGV;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl.VehiclePrioritySolver.Rules;
+using VMSystem.VMS;
 
 namespace VMSystem.TrafficControl.VehiclePrioritySolver
 {
@@ -36,7 +37,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
             };
         }
 
-        protected override IEnumerable<IPriorityRule> GetPriorityResolvers()
+        protected override IReadOnlyList<IPriorityRule> GetPriorityResolvers()
         {
             return _priorityRules;
         }
@@ -45,14 +46,17 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver
         {
             // 實作原本的權重計算邏輯...
             Dictionary<IAGV, double> orderedByWeight = DeadLockVehicles.ToDictionary(v => v, v => v.moveWeight);
-            IEnumerable<IAGV> ordered = new List<IAGV>();
+            List<IAGV> ordered = new List<IAGV>();
             if (orderedByWeight.First().Value == orderedByWeight.Last().Value)
             {
-                //權重相同,先等待者為高優先權車輛
-                ordered = DeadLockVehicles.OrderBy(vehicle => (DateTime.Now - vehicle.NavigationState.StartWaitConflicSolveTime).TotalSeconds);
+                ordered = DeadLockVehicles.OrderByDescending(vehicle => numberOfVehicleWaitingMe(vehicle)).ToList();
+                int numberOfVehicleWaitingMe(IAGV _vehicle)
+                {
+                    return VMSManager.AllAGV.FilterOutAGVFromCollection(_vehicle).Count(v => v.NavigationState.currentConflicToAGV?.Name == _vehicle.Name);
+                }
             }
             else
-                ordered = orderedByWeight.OrderBy(kp => kp.Value).Select(kp => kp.Key);
+                ordered = orderedByWeight.OrderBy(kp => kp.Value).Select(kp => kp.Key).ToList();
             return new PrioritySolverResult(null)
             {
                 lowPriorityVehicle = ordered.First(),

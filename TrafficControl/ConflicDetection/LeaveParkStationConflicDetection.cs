@@ -95,12 +95,13 @@ namespace VMSystem.TrafficControl.ConflicDetection
                     MapPoint nextDestinePt = StaMap.GetPointByTagNumber(agv.CurrentRunningTask().DestineTag);
 
                     bool isAgvLDULDRunning = agv.CurrentRunningTask().ActionType != AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.None && agv.NavigationState.WorkStationMoveState == VehicleNavigationState.WORKSTATION_MOVE_STATE.BACKWARDING;
-                    IEnumerable<MapPoint> _optimizedPath = new List<MapPoint>();
+                    List<MapPoint> _optimizedPath = new List<MapPoint>();
                     if (isAgvLDULDRunning)
                     {
                         _optimizedPath = agv.CurrentRunningTask().TaskDonwloadToAGV.Homing_Trajectory
                                                                                    .Reverse()
-                                                                                   .Select(pt => StaMap.GetPointByTagNumber(pt.Point_ID));
+                                                                                   .Select(pt => StaMap.GetPointByTagNumber(pt.Point_ID))
+                                                                                   .ToList();
                     }
                     else
                         _optimizedPath = LowLevelSearch.GetOptimizedMapPoints(agv.currentMapPoint, nextDestinePt, null);

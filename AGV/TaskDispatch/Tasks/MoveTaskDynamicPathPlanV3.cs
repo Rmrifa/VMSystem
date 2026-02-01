@@ -87,7 +87,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 Agv.NavigationState.ResetNavigationPoints();
                 //
                 bool isNavigationLostTimeout = false;
-                IEnumerable<MapPoint>? dispatchCenterReturnPath = null;
+                List<MapPoint>? dispatchCenterReturnPath = null;
                 MapPoint tempDestine = _finalMapPoint;
                 bool isHighProrityOrder = OrderData.IsHighestPriorityTask;
                 Stopwatch noPathGetTimer = Stopwatch.StartNew();
@@ -118,6 +118,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     bool succss = await RaiseLeaveAwayReuest(conflicAGV, "在移動終點旋轉將與停在Buffer或充電站內之車輛衝突");
                 }
                 List<MapPoint> _moveToDestWithoutRotationPath = new List<MapPoint>();
+                bool isWaitingForLoadUnloadingVehicleFlag = false;
                 while (true)
                 {
 
@@ -141,7 +142,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             {
                                 #region 路徑取得
 
-                                bool _isWaitingForLoadUnloadingVehicle = Agv.NavigationState.currentConflicToAGV != null && IsWaitingForLoadUnloadingVehicle(Agv.NavigationState.currentConflicToAGV);
+                                bool _isWaitingForLoadUnloadingVehicle = Agv.NavigationState.currentConflicToAGV != null && Agv.NavigationState.currentConflicToAGV.IsLoadUnloadActing();
+                                if (_isWaitingForLoadUnloadingVehicle && isWaitingForLoadUnloadingVehicleFlag == false)
+                                    isWaitingForLoadUnloadingVehicleFlag = true;
+
                                 bool _isWaitingForNotMovableVehicle = Agv.NavigationState.currentConflicToAGV?.online_state == clsEnums.ONLINE_STATE.OFFLINE ||
                                                                    Agv.NavigationState.currentConflicToAGV?.main_state == clsEnums.MAIN_STATUS.DOWN;
 
@@ -156,7 +160,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
                                 await RestoreClosedPathes("Restore Map Use After ");
 
-                                var pathChise = _isWaitingForLoadUnloadingVehicle || isWorkStationVehicleNeedLeaveAwayRequestRaised ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong, _isWaitingForNotMovableVehicle);
+                                var pathChise = isWaitingForLoadUnloadingVehicleFlag || isWorkStationVehicleNeedLeaveAwayRequestRaised ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong, _isWaitingForNotMovableVehicle);
                                 currentPathChioseType = pathChise;
 
                                 if (currentPathChioseType == PATH_CHIOSE.SHOREST_PATH && shorest != null && shorest.movablePath != null)
@@ -341,7 +345,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 }
                                 else
                                 {
-                                    if (TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV _conflicAGV, out bool needRaisedAvoidAction))
+                                    if (TryReplanTrajectoyByWorkStationOccupiedStateCheck(dispatchCenterReturnPath, out List<MapPoint> newPath, out IAGV _conflicAGV, out bool needRaisedAvoidAction))
                                     {
                                         if (_conflicAGV.NavigationState.IsWaitingForLeaveWorkStation && _conflicAGV.NavigationState.currentConflicToAGV == Agv)
                                         {
@@ -826,7 +830,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         await Task.Delay(1000);
                                     }
                                 }
-                                   
+
                                 if (Agv.NavigationState.AvoidActionState.deadLockSolveRecord != null)
                                 {
                                     Agv.NavigationState.AvoidActionState.deadLockSolveRecord.finishAvoidTimeStamp = DateTime.Now;
@@ -1111,7 +1115,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             return conflicAGV != null;
         }
 
-        private bool TryReplanTrajectoyByWorkStationOccupiedStateCheck(IEnumerable<MapPoint> dispatchCenterReturnPath, out IEnumerable<MapPoint> newPath, out IAGV conflicAGV, out bool needRaisedAvoidAction)
+        private bool TryReplanTrajectoyByWorkStationOccupiedStateCheck(IEnumerable<MapPoint> dispatchCenterReturnPath, out List<MapPoint> newPath, out IAGV conflicAGV, out bool needRaisedAvoidAction)
         {
             needRaisedAvoidAction = false;
             MapPoint predictPt = GetPredictPt();
@@ -1264,22 +1268,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 return $"發生衝突-{conflicPtStart}->{conflicPtEnd}";
             }
-        }
-
-        private bool IsWaitingForLoadUnloadingVehicle(IAGV? currentConflicToAGV)
-        {
-            if (currentConflicToAGV == null)
-                return false;
-            TaskBase? conflicVehicleCurrentTask = currentConflicToAGV.CurrentRunningTask();
-            if (conflicVehicleCurrentTask == null)
-                return false;
-            var loadUnloadingStages = new List<VehicleMovementStage>() {
-                VehicleMovementStage.WorkingAtSource,
-                VehicleMovementStage.WorkingAtDestination,
-                VehicleMovementStage.ParkAtWorkStation,
-                VehicleMovementStage.WorkingAtChargeStation
-                };
-            return loadUnloadingStages.Contains(conflicVehicleCurrentTask.Stage);
         }
 
         private void StaMap_OnPointsDisabled(object? sender, List<MapPoint> disabledPtList)

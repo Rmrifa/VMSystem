@@ -436,9 +436,9 @@ namespace VMSystem
 
         internal static List<MapPoint> GetRegistedPointsOfPath(List<MapPoint> path_to_nav, string navigating_agv_name)
         {
-            var registPoints = RegistDictionary.Where(kp => kp.Value.RegisterAGVName != navigating_agv_name).Select(kp => StaMap.GetPointByTagNumber(kp.Key));
-            IEnumerable<MapPoint> commonItems = registPoints.Intersect(path_to_nav, new MapPointComparer());
-            return commonItems.OrderBy(pt => path_to_nav.IndexOf(pt)).ToArray().ToList();
+            IReadOnlyList<MapPoint> registPoints = RegistDictionary.Where(kp => kp.Value.RegisterAGVName != navigating_agv_name).Select(kp => StaMap.GetPointByTagNumber(kp.Key)).ToList();
+            List<MapPoint> commonItems = registPoints.Intersect(path_to_nav, new MapPointComparer()).ToList();
+            return commonItems.OrderBy(pt => path_to_nav.IndexOf(pt)).ToList();
         }
 
         internal static string GetStationNameByTag(int tag)
@@ -609,23 +609,23 @@ namespace VMSystem
 
         internal static List<MapPoint> GetNoStopPointsByAGVModel(clsEnums.AGV_TYPE model)
         {
-            IEnumerable<int> tags = GetNoStopTagsByAGVModel(model);
+            IReadOnlyList<int> tags = GetNoStopTagsByAGVModel(model);
             return tags.Select(tag => GetPointByTagNumber(tag)).ToList();
         }
-        internal static IEnumerable<int> GetNoStopTagsByAGVModel(clsEnums.AGV_TYPE model)
+        internal static IReadOnlyList<int> GetNoStopTagsByAGVModel(clsEnums.AGV_TYPE model)
         {
-            IEnumerable<int> tags = new List<int>();
+            List<int> tags = new List<int>();
             switch (model)
             {
                 case clsEnums.AGV_TYPE.FORK:
-                    tags = Map.TagForbiddenForForkAGV;
+                    tags = Map.TagForbiddenForForkAGV.ToList();
                     break;
                 case clsEnums.AGV_TYPE.YUNTECH_FORK_AGV:
                     break;
                 case clsEnums.AGV_TYPE.INSPECTION_AGV:
                     break;
                 case clsEnums.AGV_TYPE.SUBMERGED_SHIELD:
-                    tags = Map.TagForbiddenForSubMarineAGV.Clone();
+                    tags = Map.TagForbiddenForSubMarineAGV.ToList().Clone();
                     break;
                 case clsEnums.AGV_TYPE.SUBMERGED_SHIELD_Parts:
                     break;

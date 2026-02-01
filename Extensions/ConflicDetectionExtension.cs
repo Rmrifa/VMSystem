@@ -10,7 +10,7 @@ namespace VMSystem.Extensions
         /// </summary>
         /// <param name="agvList"></param>
         /// <returns></returns>
-        public static string GetNames(this IEnumerable<IAGV> agvList)
+        public static string GetNames(this IReadOnlyList<IAGV> agvList)
         {
             return string.Join(",", agvList.DistinctBy(agv => agv.Name).Where(agv => agv != null).Select(agv => agv.Name));
         }

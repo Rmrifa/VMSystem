@@ -4,7 +4,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
 {
     public class HasAvoidFailRule : IPriorityRule
     {
-        public PrioritySolverResult? ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        public PrioritySolverResult? ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
             IAGV highProrityAGV = deadlockedVehicles.FirstOrDefault(agv => agv.NavigationState.AvoidActionState.AvoidFailFlag);
             if (highProrityAGV == null)

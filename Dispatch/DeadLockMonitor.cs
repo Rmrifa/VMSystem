@@ -2,6 +2,7 @@
 using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.DATABASE;
+using AGVSystemCommonNet6.GPMRosMessageNet.Messages;
 using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
 using AGVSystemCommonNet6.Notify;
@@ -80,6 +81,7 @@ namespace VMSystem.Dispatch
 
                         (IAGV firstWaitingVehicle, IAGV second) GetDeadLockVehiclePair(IAGV vehicleSearch)
                         {
+                            var _deadLockVehicles = WaitingConflicReleaseVehicles.ToArray();
 
                             IAGV firstWaitingVehicle = vehicleSearch;
                             IAGV second = _deadLockVehicles.Where(agv => agv.Name != firstWaitingVehicle.Name)
@@ -94,6 +96,9 @@ namespace VMSystem.Dispatch
                             if (_secondVehicle != null)
                             {
                                 _firstWaitingVehicle.NavigationState.IsConflicSolving = _secondVehicle.NavigationState.IsConflicSolving = true;
+                                _firstWaitingVehicle.NavigationState.AvoidActionState.AvoidFailFlag = _secondVehicle.NavigationState.AvoidActionState.AvoidFailFlag = false;
+
+
                                 (IAGV? yieldVehicle, PrioritySolverResult solverResult) = await DeadLockSolve(new List<IAGV>() { _firstWaitingVehicle, _secondVehicle });
 
                                 bool _isUseHistoryDeadLockSolveResult = solverResult != null && solverResult.ruleBase != null && solverResult.ruleBase.GetType() == typeof(AvoidHistoryRule);
@@ -176,7 +181,10 @@ namespace VMSystem.Dispatch
                             }
                         }
 
-
+                        foreach (var item in toSolveConflicVehicles)
+                        {
+                            item.NavigationState.AvoidActionState.AvoidFailFlag = false;
+                        }
                         PrioritySolverResult result = DeterminPriorityOfVehicles(toSolveConflicVehicles);
                         result.lowPriorityVehicle.NavigationState.IsWaitingForLeaveWorkStationTimeout =
                             result.highPriorityVehicle.NavigationState.IsWaitingForLeaveWorkStationTimeout = false;
@@ -210,7 +218,7 @@ namespace VMSystem.Dispatch
             //return vehicle.NavigationState.IsWaitingConflicSolve && !vehicle.NavigationState.IsConflicSolving;
         }
 
-        private async Task<(IAGV?, PrioritySolverResult)> DeadLockSolve(IEnumerable<IAGV> DeadLockVehicles)
+        private async Task<(IAGV?, PrioritySolverResult)> DeadLockSolve(IReadOnlyList<IAGV> DeadLockVehicles)
         {
             PrioritySolverResult solverResult = null;
             try
@@ -254,7 +262,7 @@ namespace VMSystem.Dispatch
             }
         }
 
-        public static PrioritySolverResult DeterminPriorityOfVehicles(IEnumerable<IAGV> DeadLockVehicles)
+        public static PrioritySolverResult DeterminPriorityOfVehicles(IReadOnlyList<IAGV> DeadLockVehicles)
         {
             bool _useHistoryAvoidRecord = TrafficControlCenter.TrafficControlParameters.DeadLockUse.useAvoidHistoryRecordToDetermineAvoidVehicleAndDestine;
 
@@ -396,8 +404,8 @@ namespace VMSystem.Dispatch
 
             bool _IsEQOfNormalPointHasTask(MapPoint pt)
             {
-                IEnumerable<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(agvToPark);
-                IEnumerable<int> otherVehiclesCurrentGoalTags = otherVehicles.Select(vehicle => vehicle.CurrentRunningTask().DestineTag);
+                List<IAGV> otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(agvToPark).ToList();
+                List<int> otherVehiclesCurrentGoalTags = otherVehicles.Select(vehicle => vehicle.CurrentRunningTask().DestineTag).ToList();
                 return pt.TargetWorkSTationsPoints().Any(pt => otherVehiclesCurrentGoalTags.Contains(pt.TagNumber));
             }
         }
@@ -406,7 +414,7 @@ namespace VMSystem.Dispatch
         {
             var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(waitingVehicle);
 
-            if (_IsWaitForVehicleAtWorkStationNear(out IEnumerable<IAGV> vehiclesAtWorkStation))
+            if (_IsWaitForVehicleAtWorkStationNear(out List<IAGV> vehiclesAtWorkStation))
             {
                 await DynamicPathClose(waitingVehicle, vehiclesAtWorkStation);
             }
@@ -427,10 +435,11 @@ namespace VMSystem.Dispatch
                 //}
             }
             //是否與停在設備中的車輛互相停等
-            bool _IsWaitForVehicleAtWorkStationNear(out IEnumerable<IAGV> vehiclesAtWorkStation)
+            bool _IsWaitForVehicleAtWorkStationNear(out List<IAGV> vehiclesAtWorkStation)
             {
                 vehiclesAtWorkStation = otherVehicles.Where(v => v.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal)
-                                                     .Where(v => v.Name == waitingVehicle.NavigationState.currentConflicToAGV?.Name);
+                                                     .Where(v => v.Name == waitingVehicle.NavigationState.currentConflicToAGV?.Name)
+                                                     .ToList();
                 //vehiclesAtWorkStation = otherVehicles.Where(v => v.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
                 //                                     .Where(v => v.CurrentRunningTask().ActionType != ACTION_TYPE.None)
                 //                                     .Where(v => v.NavigationState.IsWaitingForLeaveWorkStation);
@@ -451,9 +460,9 @@ namespace VMSystem.Dispatch
                     return false;
 
                 MapPoint nextGoalPt = StaMap.GetPointByTagNumber(waitingVehicle.CurrentRunningTask().DestineTag);
-                IEnumerable<MapPoint> pathToGoal = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(waitingVehicle.currentMapPoint, nextGoalPt, null).ToList();
-                IEnumerable<MapPoint> outOfRegionPoints = pathToGoal.Skip(1).Where(pt => pt.GetRegion().Name != currentRegion.Name).ToList();
-                IEnumerable<MapRegion> otherVehicleCurrentRegions = waitingForEntryRegionVehicles.Select(agv => agv.currentMapPoint.GetRegion()).ToList();
+                IReadOnlyList<MapPoint> pathToGoal = MoveTaskDynamicPathPlanV2.LowLevelSearch.GetOptimizedMapPoints(waitingVehicle.currentMapPoint, nextGoalPt, null).ToList();
+                IReadOnlyList<MapPoint> outOfRegionPoints = pathToGoal.Skip(1).Where(pt => pt.GetRegion().Name != currentRegion.Name).ToList();
+                IReadOnlyList<MapRegion> otherVehicleCurrentRegions = waitingForEntryRegionVehicles.Select(agv => agv.currentMapPoint.GetRegion()).ToList();
 
                 return outOfRegionPoints.Any(pt => otherVehicleCurrentRegions.Any(reg => reg.Name == pt.GetRegion().Name));
 

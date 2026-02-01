@@ -290,7 +290,8 @@ namespace VMSystem.AGV
 
                 async Task _BackToHome(BarcodeMoveArguments _args, CancellationToken _token)
                 {
-                    _args.orderTrajectory = _args.orderTrajectory.Reverse();
+                    _args.orderTrajectory = _args.orderTrajectory.ToList();
+                    _args.orderTrajectory.Reverse();
                     _args.Feedback.PointIndex = 1;
                     _args.Feedback.TaskStatus = TASK_RUN_STATUS.NAVIGATING;
                     TaskStatusFeedBack(_args.Feedback);
@@ -355,7 +356,7 @@ namespace VMSystem.AGV
                 int currentTagIndex = moveArgs.nextMoveTrajectory.GetTagList().ToList().IndexOf(currentTag);
 
 
-                moveArgs.nextMoveTrajectory = moveArgs.action == ACTION_TYPE.Measure ? moveArgs.orderTrajectory : moveArgs.orderTrajectory.Skip(currentTagIndex).ToArray();
+                moveArgs.nextMoveTrajectory = moveArgs.action == ACTION_TYPE.Measure ? moveArgs.orderTrajectory : moveArgs.orderTrajectory.Skip(currentTagIndex).ToList();
                 bool _isSinglePt = moveArgs.nextMoveTrajectory.Count() == 1;
                 clsMapPoint[] Trajectory = _isSinglePt ? moveArgs.nextMoveTrajectory.ToArray() : moveArgs.nextMoveTrajectory.Where(pt => pt.Point_ID != currentTag).ToArray();
                 ACTION_TYPE action = moveArgs.action;
@@ -488,8 +489,8 @@ namespace VMSystem.AGV
                 action = orderData.Action_Type,
                 CSTID = orderData.CST.Count() == 0 ? "" : orderData.CST.First().CST_ID,
                 goal = orderData.Destination,
-                nextMoveTrajectory = orderData.ExecutingTrajecory,
-                orderTrajectory = orderData.ExecutingTrajecory,
+                nextMoveTrajectory = orderData.ExecutingTrajecory.ToList(),
+                orderTrajectory = orderData.ExecutingTrajecory.ToList(),
                 Feedback = new FeedbackData
                 {
                     PointIndex = 0,
@@ -508,8 +509,8 @@ namespace VMSystem.AGV
             public int TaskSequence;
             public string CSTID;
             public ACTION_TYPE action = ACTION_TYPE.None;
-            public IEnumerable<clsMapPoint> nextMoveTrajectory = new List<clsMapPoint>();
-            public IEnumerable<clsMapPoint> orderTrajectory = new List<clsMapPoint>();
+            public List<clsMapPoint> nextMoveTrajectory = new List<clsMapPoint>();
+            public List<clsMapPoint> orderTrajectory = new List<clsMapPoint>();
             public int goal = 0;
             public bool isTrajectoryEndIsGoal => nextMoveTrajectory.Count() == 0 ? true : nextMoveTrajectory.Last().Point_ID == goal;
             public FeedbackData Feedback = new FeedbackData()

@@ -12,7 +12,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
         {
             this.deadLockSolveRecord = deadLockSolveRecord;
         }
-        public PrioritySolverResult? ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        public PrioritySolverResult? ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
             throw new NotImplementedException();
         }

@@ -57,7 +57,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             public bool IsConflicByNarrowPathDirection { get; set; }
             public bool isPathConflicByAGVGeometry { get; set; }
 
-            public IEnumerable<IAGV> ConflicAGVCollection { get; set; }
+            public IReadOnlyList<IAGV> ConflicAGVCollection { get; set; }
         }
         public int SeqIndex = 0;
 
@@ -271,7 +271,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         DispatchCenter.GOAL_SELECT_METHOD goalSelectMethod = subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point ? DispatchCenter.GOAL_SELECT_METHOD.TO_GOAL_DIRECTLY :
                                                                                                                                              DispatchCenter.GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL;
 
-                        IEnumerable<MapPoint> dispatchCenterReturnPath = null;
+                        IReadOnlyList<MapPoint> dispatchCenterReturnPath = null;
                         bool isVehicleNeedParkAtRackAndCurrentPointIsInfrontOfRack = _IsVehicleNeedParkAtRackAndCurrentPointIsInfrontOfRack();
                         if (isVehicleNeedParkAtRackAndCurrentPointIsInfrontOfRack)
                             dispatchCenterReturnPath = new List<MapPoint> { Agv.currentMapPoint };

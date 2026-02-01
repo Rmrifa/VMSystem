@@ -14,7 +14,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
         {
         }
 
-        public PrioritySolverResult? ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        public PrioritySolverResult? ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
             if (!TrafficControlCenter.TrafficControlParameters.Experimental.UseRackToAvoid)
                 return null;
@@ -41,15 +41,15 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
             };
 
         }
-        IEnumerable<MapPoint> GetParkablePointOfAGVInRegion(IAGV forkAGV)
+        IReadOnlyList<MapPoint> GetParkablePointOfAGVInRegion(IAGV forkAGV)
         {
             var currentRegion = forkAGV.currentMapPoint.GetRegion();
             if (currentRegion == null || currentRegion.RegionType == MapRegion.MAP_REGION_TYPE.UNKNOWN)
                 return new MapPoint[0];
 
-            IEnumerable<MapPoint> parkablePortPointsInRegion = currentRegion.GetParkablePointOfRegion(forkAGV);
+            IReadOnlyList<MapPoint> parkablePortPointsInRegion = currentRegion.GetParkablePointOfRegion(forkAGV);
             if (!parkablePortPointsInRegion.Any())
-                return new List<MapPoint>();
+                return Array.Empty<MapPoint>();
             return parkablePortPointsInRegion;
         }
     }

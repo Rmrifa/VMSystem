@@ -15,11 +15,11 @@ namespace VMSystem.TrafficControl.ConflicDetection
         public readonly IAGV AGVToDetect;
         public readonly double ThetaOfPridiction;
         protected Logger logger = LogManager.GetLogger("ConflicDetection");
-        public IEnumerable<IAGV> OtherAGV => GetOtherVehicles();
+        public IReadOnlyList<IAGV> OtherAGV => GetOtherVehicles();
 
-        protected virtual IEnumerable<IAGV> GetOtherVehicles()
+        protected virtual IReadOnlyList<IAGV> GetOtherVehicles()
         {
-            return VMSManager.AllAGV.FilterOutAGVFromCollection(AGVToDetect);
+            return VMSManager.AllAGV.FilterOutAGVFromCollection(AGVToDetect).ToList();
         }
 
         public ConflicDetectionBase(MapPoint DetectPoint, double ThetaOfPridiction, IAGV AGVToDetect)
@@ -67,7 +67,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
                 _baseResult.Result = DETECTION_RESULT.NG;
                 _baseResult.ConflicStatusCode = CONFLIC_STATUS_CODE.CONFLIC_TO_OTHER_NAVIGATING_PATH;
                 _baseResult.ConflicToAGVList = conflicState.Keys.ToList();
-                _baseResult.Message = $"Point({DetectPoint.GetName()}) is conflic to navigating path of {conflicState.Keys.GetNames()} ";
+                _baseResult.Message = $"Point({DetectPoint.GetName()}) is conflic to navigating path of {conflicState.Keys.ToList().GetNames()} ";
             }
             else
             {
@@ -136,7 +136,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
         public bool IsConflicToOtherVehicleNavigatingPath(out Dictionary<IAGV, List<MapRectangle>> conflicState)
         {
             MapRectangle RectangleOfDetectPoint = GetRectangleOfDetectPoint();
-            Dictionary<IAGV, IEnumerable<MapRectangle>> pathConflicStates = OtherAGV.ToDictionary(agv => agv, agv => agv.NavigationState.NextPathOccupyRegions.Where(rect => rect.IsIntersectionTo(RectangleOfDetectPoint)));
+            Dictionary<IAGV, List<MapRectangle>> pathConflicStates = OtherAGV.ToDictionary(agv => agv, agv => agv.NavigationState.NextPathOccupyRegions.Where(rect => rect.IsIntersectionTo(RectangleOfDetectPoint)).ToList());
             conflicState = pathConflicStates.Where(kp => kp.Value.Any())
                                             .ToDictionary(kp => kp.Key, kp => kp.Value.ToList());
             return conflicState.Any();
@@ -150,7 +150,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
             double y = DetectPoint.Y;
             double theta = ThetaOfPridiction;
             double width = AGVToDetect.NavigationState.widthWithExpand;
-            double length = AGVToDetect.NavigationState.widthWithExpand;
+            double length = AGVToDetect.NavigationState.lengthWithExpand;
             return Tools.CreateRectangle(x, y, theta, width, length);
         }
         protected MapRectangle GetRotationRectangeOfDetectPoint()
@@ -158,7 +158,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
             double x = DetectPoint.X;
             double y = DetectPoint.Y;
             double theta = ThetaOfPridiction;
-            double length = AGVToDetect.NavigationState.widthWithExpand;
+            double length = AGVToDetect.NavigationState.lengthWithExpand;
             return Tools.CreateRectangle(x, y, theta, length, length);
         }
 

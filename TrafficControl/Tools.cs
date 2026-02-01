@@ -1,23 +1,24 @@
-﻿using System.Drawing;
-using VMSystem.AGV;
-using Newtonsoft.Json.Linq;
-using AGVSystemCommonNet6.MAP;
-using AGVSystemCommonNet6.MAP.Geometry;
-using System.Numerics;
-using VMSystem.VMS;
-using AGVSystemCommonNet6.Configuration;
-using System.Linq;
-using AGVSystemCommonNet6;
-using Newtonsoft.Json;
+﻿using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.AGVDispatch.Model;
-using static AGVSystemCommonNet6.MAP.MapPoint;
-using VMSystem.AGV.TaskDispatch.Tasks;
+using AGVSystemCommonNet6.Configuration;
+using AGVSystemCommonNet6.MAP;
+using AGVSystemCommonNet6.MAP.Geometry;
 using AGVSystemCommonNet6.Microservices.AGVS;
-using static AGVSystemCommonNet6.clsEnums;
+using Microsoft.Extensions.Options;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Numerics;
+using VMSystem.AGV;
+using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Dispatch.Equipment;
 using VMSystem.Extensions;
-using Microsoft.Extensions.Options;
+using VMSystem.VMS;
+using static AGVSystemCommonNet6.clsEnums;
+using static AGVSystemCommonNet6.MAP.MapPoint;
 
 namespace VMSystem.TrafficControl
 {
@@ -41,7 +42,7 @@ namespace VMSystem.TrafficControl
     public class Tools
     {
         public static clsInterferenceCalculateParameters Parameters { get; set; } = new clsInterferenceCalculateParameters();
-        public static bool CalculatePathInterference(IEnumerable<MapPoint> _Path, IAGV _UsePathAGV, out IEnumerable<IAGV> ConflicAGVList, bool IsAGVBackward, double expandRatio = 1)
+        public static bool CalculatePathInterference(IEnumerable<MapPoint> _Path, IAGV _UsePathAGV, out List<IAGV> ConflicAGVList, bool IsAGVBackward, double expandRatio = 1)
         {
             if (_Path.Count() == 0)
             {
@@ -51,7 +52,7 @@ namespace VMSystem.TrafficControl
             var otherAGV = VMSManager.AllAGV.FilterOutAGVFromCollection(_UsePathAGV);
             return CalculatePathInterference(_Path, _UsePathAGV, otherAGV, out ConflicAGVList, IsAGVBackward, expandRatio: expandRatio);
         }
-        public static bool CalculatePathInterferenceByAGVGeometry(IEnumerable<MapPoint> _Path, IAGV _UsePathAGV, out IEnumerable<IAGV> ConflicAGVList, double expandRatio = 1)
+        public static bool CalculatePathInterferenceByAGVGeometry(IEnumerable<MapPoint> _Path, IAGV _UsePathAGV, out List<IAGV> ConflicAGVList, double expandRatio = 1)
         {
             if (_Path.Count() == 0)
             {
@@ -66,7 +67,7 @@ namespace VMSystem.TrafficControl
         // <summary>
         /// 計算干涉
         /// </summary>
-        public static bool CalculatePathInterference(IEnumerable<MapPoint> _Path, IAGV _UsePathAGV, IEnumerable<IAGV> _OthersAGV, out IEnumerable<IAGV> ConflicAGVList, bool IsAGVBackward,
+        public static bool CalculatePathInterference(IEnumerable<MapPoint> _Path, IAGV _UsePathAGV, IEnumerable<IAGV> _OthersAGV, out List<IAGV> ConflicAGVList, bool IsAGVBackward,
             bool NoConsiderOtherAGVRemainPath = false, double expandRatio = 1)
         {
             //if (AGVSConfigulator.SysConfigs.TaskControlConfigs.UnLockEntryPointWhenParkAtEquipment)
@@ -82,9 +83,10 @@ namespace VMSystem.TrafficControl
             int indexOfAGVLoc = _Path.ToList().FindIndex(pt => pt.TagNumber == _UsePathAGV.states.Last_Visited_Node);
             List<MapPoint> pathPoints = _Path.Skip(indexOfAGVLoc).ToList();
 
-            bool TryGetConflicAGVByRotation(MapCircleArea agvRotationRegion, out IEnumerable<IAGV> _ConflicAGVList)
+            bool TryGetConflicAGVByRotation(MapCircleArea agvRotationRegion, out List<IAGV> _ConflicAGVList)
             {
-                _ConflicAGVList = _OthersAGV.Where(agv => agvRotationRegion.IsIntersectionTo(agv.AGVRotaionGeometry) || agvRotationRegion.IsIntersectionTo(agv.AGVRealTimeGeometery));
+                _ConflicAGVList = _OthersAGV.Where(agv => agvRotationRegion.IsIntersectionTo(agv.AGVRotaionGeometry) || agvRotationRegion.IsIntersectionTo(agv.AGVRealTimeGeometery))
+                                            .ToList();
                 return _ConflicAGVList.Count() != 0;
             }
 
@@ -129,7 +131,8 @@ namespace VMSystem.TrafficControl
 
                 if (isAgvWillRotation && !IsAGVBackward)
                 {
-                    ConflicAGVList = _OthersAGV.Where(agv => _RotaionRegion.IsIntersectionTo(agv.AGVRotaionGeometry) || _RotaionRegion.IsIntersectionTo(agv.AGVRealTimeGeometery));
+                    ConflicAGVList = _OthersAGV.Where(agv => _RotaionRegion.IsIntersectionTo(agv.AGVRotaionGeometry) || _RotaionRegion.IsIntersectionTo(agv.AGVRealTimeGeometery))
+                                                .ToList();
                     var _pathConflicOtherAGVsRemainPath = _OthersAGVPathRectangles.Values.Select(rectangles => rectangles.Any(rectangle => _RotaionRegion.IsIntersectionTo(rectangle)));
                     int indexOfLastConflicRegion = _pathConflicOtherAGVsRemainPath.ToList().FindLastIndex(r => r == true);
                     bool conflicSoFar = false;
@@ -147,11 +150,11 @@ namespace VMSystem.TrafficControl
 
                 Dictionary<IAGV, MapRectangle> _OthersAGVRectangles = _OthersAGV.ToDictionary(agv => agv, agv => agv.AGVRealTimeGeometery);
 
-                IEnumerable<MapRectangle> allOthersAGVPathRectangles = _OthersAGVPathRectangles.Values.SelectMany(re => re);
+                IReadOnlyList<MapRectangle> allOthersAGVPathRectangles = _OthersAGVPathRectangles.Values.SelectMany(re => re).ToList();
 
                 var pathConflics = _PathRectangles.ToDictionary(reg => reg, reg => _OthersAGVRectangles.Where(agv => agv.Value.IsIntersectionTo(reg)));
                 pathConflics = pathConflics.Where(kp => kp.Value.Count() != 0).ToDictionary(k => k.Key, k => k.Value);
-                ConflicAGVList = pathConflics.Values.SelectMany(v => v.Select(vv => vv.Key)).ToList().Distinct();
+                ConflicAGVList = pathConflics.Values.SelectMany(v => v.Select(vv => vv.Key)).Distinct().ToList();
 
                 bool isAGVPathConflic = _PathRectangles.Any(rectangle => allOthersAGVPathRectangles.Any(_rectangle => rectangle.IsIntersectionTo(_rectangle)));
 
@@ -443,7 +446,7 @@ namespace VMSystem.TrafficControl
 
                 var workStation = StaMap.GetPointByTagNumber(workstationTag);
                 var indexsOfTarget = workStation.Target.Keys;
-                IEnumerable<MapPoint> secondaryPoints = indexsOfTarget.Select(_index => StaMap.GetPointByIndex(_index));
+                IReadOnlyList<MapPoint> secondaryPoints = indexsOfTarget.Select(_index => StaMap.GetPointByIndex(_index)).ToList();
                 if (secondaryPoints.Count() == 0)
                     return 0;
                 MapPoint _fromPoint = null;

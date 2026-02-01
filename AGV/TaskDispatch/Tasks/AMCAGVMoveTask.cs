@@ -106,7 +106,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 if (IsPathContainElevator && ElevatorStatus == ELEVATOR_ENTRY_STATUS.NO_PASS_ELEVATOR)
                 {
                     _previsousTrajectorySendToAGV.Clear();
-                    IEnumerable<MapPoint> pointsOfElevatorEntryAndLeave = elevatorPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index));
+                    IReadOnlyList<MapPoint> pointsOfElevatorEntryAndLeave = elevatorPoint.Target.Keys.Select(index => StaMap.GetPointByIndex(index)).ToList();
                     EntryPointOfElevator = optimzedPathInfo.stations.First(station => pointsOfElevatorEntryAndLeave.GetTagCollection().Contains(station.TagNumber));
                     var entryPointIndexOfPath = optimzedPathInfo.stations.IndexOf(EntryPointOfElevator);
 

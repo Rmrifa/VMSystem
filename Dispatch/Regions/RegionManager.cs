@@ -34,7 +34,7 @@ namespace VMSystem.Dispatch.Regions
         }
 
 
-        public static IEnumerable<MapRegion> GetRegions()
+        public static IReadOnlyList<MapRegion> GetRegions()
         {
             return StaMap.Map.Regions;
         }
@@ -72,18 +72,18 @@ namespace VMSystem.Dispatch.Regions
             return entryPoints.Any();
         }
 
-        internal static bool TryGetRegionLeavePoints(MapPoint goalPoint, out IEnumerable<MapPoint> leavePoints)
+        internal static bool TryGetRegionLeavePoints(MapPoint goalPoint, out IReadOnlyList<MapPoint> leavePoints)
         {
-            leavePoints = goalPoint.GetRegion().LeavingTags.Select(tag => StaMap.GetPointByTagNumber(tag));
+            leavePoints = goalPoint.GetRegion().LeavingTags.Select(tag => StaMap.GetPointByTagNumber(tag)).ToList();
             return leavePoints.Any();
         }
-        internal static IEnumerable<MapPoint> GetRegionEntryPoints(MapPoint goalPoint)
+        internal static IReadOnlyList<MapPoint> GetRegionEntryPoints(MapPoint goalPoint)
         {
             return GetRegionEntryPoints(goalPoint.GetRegion());
         }
-        internal static IEnumerable<MapPoint> GetRegionEntryPoints(MapRegion nextRegion)
+        internal static IReadOnlyList<MapPoint> GetRegionEntryPoints(MapRegion nextRegion)
         {
-            return nextRegion.EnteryTags.Select(tag => StaMap.GetPointByTagNumber(tag));
+            return nextRegion.EnteryTags.Select(tag => StaMap.GetPointByTagNumber(tag)).ToList();
 
         }
 
@@ -251,7 +251,7 @@ namespace VMSystem.Dispatch.Regions
 
         private bool _IsEnterable { get; set; } = false;
 
-        public IEnumerable<IAGV> BookingRegionVehicles { get; private set; } = new List<IAGV>();
+        public List<IAGV> BookingRegionVehicles { get; private set; } = new List<IAGV>();
 
         public bool IsEnterable
         {
@@ -441,10 +441,11 @@ namespace VMSystem.Dispatch.Regions
 
     public static class Extensions
     {
-        public static IEnumerable<MapRegion> GetRegions(this IEnumerable<MapPoint> path)
+        public static IReadOnlyList<MapRegion> GetRegions(this IReadOnlyList<MapPoint> path)
         {
             return path.Select(pt => pt.GetRegion())
-                .DistinctBy(reg => reg.Name);
+                        .DistinctBy(reg => reg.Name)
+                        .ToList();
         }
     }
 }

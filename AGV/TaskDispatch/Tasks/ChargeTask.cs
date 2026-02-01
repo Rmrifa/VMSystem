@@ -57,12 +57,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             Agv.OnAGVStatusDown += HandleAGVStatusDown;
             try
             {
+                isGoInToWorkStationNow = true;
                 await base.SendTaskToAGV();
                 await WaitAGVRunning();
                 await WaitAGVNotRunningAndActionFinishReported("Charge Task", WAIT_AGV_ACTION_FINISH_SITUATION.MOVE_ACTION_DONE, _TaskCancelTokenSource.Token, waitActionFinishReportTimeout: 3);
             }
             finally
             {
+                isGoInToWorkStationNow = false;
                 if (Agv.currentMapPoint.TagNumber == stationPt.TagNumber)
                     ChangeWorkStationMoveStateForwarding();
             }

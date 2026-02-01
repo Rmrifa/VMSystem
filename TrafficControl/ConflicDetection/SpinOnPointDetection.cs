@@ -14,10 +14,10 @@ namespace VMSystem.TrafficControl.ConflicDetection
         {
 
         }
-        protected override IEnumerable<IAGV> GetOtherVehicles()
+        protected override IReadOnlyList<IAGV> GetOtherVehicles()
         {
             var _otherVehicles = base.GetOtherVehicles();
-            return _otherVehicles.Where(agv => agv.CurrentRunningTask().ActionType == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.None);
+            return _otherVehicles.Where(agv => agv.CurrentRunningTask().ActionType == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.None).ToList();
         }
         public override clsConflicDetectResultWrapper Detect()
         {

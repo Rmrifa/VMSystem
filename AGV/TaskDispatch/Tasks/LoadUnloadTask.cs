@@ -37,7 +37,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         private ManualResetEvent WaitAGVReachWorkStationMRE = new ManualResetEvent(false);
         private string cargoIDMounted = "";
         public static event EventHandler<ReleaseEntryPtRequest> OnReleaseEntryPointRequesting;
-
         public override VehicleMovementStage Stage => throw new NotImplementedException();
 
         public override ACTION_TYPE ActionType => throw new NotImplementedException();
@@ -120,7 +119,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                 UpdateEQActionMessageDisplay();
                 Agv.OnAGVStatusDown += HandleAGVStatusDown;
-
+                isGoInToWorkStationNow = true;
                 await base.SendTaskToAGV();
                 await WaitAGVRunning();
 
@@ -234,9 +233,12 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         private async Task WaitAGVReachWorkStationTag()
         {
+
             WaitAGVReachWorkStationMRE.Reset();
             WaitAGVCurrentTagIsPort();
             WaitAGVReachWorkStationMRE.WaitOne();
+
+            isGoInToWorkStationNow = false;
         }
 
         CancellationTokenSource waitReachPortCancelTokenSource;

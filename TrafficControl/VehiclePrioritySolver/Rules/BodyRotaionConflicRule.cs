@@ -5,7 +5,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
 {
     public class BodyRotaionConflicRule : IPriorityRule
     {
-        public PrioritySolverResult? ResolvePriority(IEnumerable<IAGV> deadlockedVehicles)
+        public PrioritySolverResult? ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
 
             //dealockedV

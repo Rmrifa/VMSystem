@@ -536,7 +536,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             List<IAGV> blockedTagAGVList = new List<IAGV>();
             UpdateRegistedTags(out registedTags);
             UpdateBlockedAGVList(registedTags, out blockedTagAGVList);
-            IEnumerable<IAGV> conflicAgvList = new List<IAGV>();
+            List<IAGV> conflicAgvList = new List<IAGV>();
             bool IsInterference = false;
             while (MoveTaskEvent.AGVRequestState.NextSequenceTaskRemainTagList.Any(tag => IsTagRegistedByOthers(tag)) || (IsInterference = _IsPathIntererce(out conflicAgvList)) == true)
             {
@@ -585,7 +585,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 agvList = registedTags.Select(tag => StaMap.RegistDictionary[tag].RegisterAGVName).Select(name => VMSManager.GetAGVByName(name)).Distinct().ToList();
             }
 
-            bool _IsPathIntererce(out IEnumerable<IAGV> conflicAgvList)
+            bool _IsPathIntererce(out List<IAGV> conflicAgvList)
             {
                 int currentTagIndex = MoveTaskEvent.AGVRequestState.NextSequenceTaskTrajectory.GetTagCollection().ToList().IndexOf(this.Agv.states.Last_Visited_Node);
                 var remainTrajectory = MoveTaskEvent.AGVRequestState.NextSequenceTaskTrajectory.Skip(currentTagIndex);

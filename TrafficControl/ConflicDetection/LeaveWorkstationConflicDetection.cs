@@ -12,9 +12,9 @@ namespace VMSystem.TrafficControl.ConflicDetection
         public LeaveWorkstationConflicDetection(MapPoint DetectPoint, double ThetaOfPridiction, IAGV AGVToDetect) : base(DetectPoint, ThetaOfPridiction, AGVToDetect)
         {
         }
-        protected override IEnumerable<IAGV> GetOtherVehicles()
+        protected override IReadOnlyList<IAGV> GetOtherVehicles()
         {
-            return base.GetOtherVehicles().Where(agv => _IsOnMainPath(agv) || _IsOnWorkStationBackwarding(agv));
+            return base.GetOtherVehicles().Where(agv => _IsOnMainPath(agv) || _IsOnWorkStationBackwarding(agv)).ToList();
             bool _IsOnMainPath(IAGV vehicle)
             {
                 return vehicle.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal;
@@ -58,8 +58,14 @@ namespace VMSystem.TrafficControl.ConflicDetection
 
             bool _IsConflicAGVEntryWorkStationCurrent(clsConflicDetectResultWrapper baseDetectResult)
             {
-                return baseDetectResult.ConflicToAGVList.Any(agv => agv.CurrentRunningTask().ActionType != AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.None
-                                                                    && agv.NavigationState.WorkStationMoveState == VehicleNavigationState.WORKSTATION_MOVE_STATE.FORWARDING);
+                return baseDetectResult.ConflicToAGVList.Any(agv =>
+                {
+                    if (agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
+                        return false;
+
+                    return agv.CurrentRunningTask().ActionType != AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.None
+                                                                        && agv.NavigationState.WorkStationMoveState == VehicleNavigationState.WORKSTATION_MOVE_STATE.FORWARDING;
+                });
             }
         }
 
@@ -78,7 +84,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
             //設備進入點
             if (LdUldActingVehicles.Any())
             {
-                IEnumerable<IAGV> conflicAtEntrys = LdUldActingVehicles.ToDictionary(agv => agv, agv => agv.CurrentRunningTask().TaskDonwloadToAGV.Homing_Trajectory.First().Point_ID)
+                IReadOnlyList<IAGV> conflicAtEntrys = LdUldActingVehicles.ToDictionary(agv => agv, agv => agv.CurrentRunningTask().TaskDonwloadToAGV.Homing_Trajectory.First().Point_ID)
                                     .ToDictionary(kp => kp.Key, kp => _GetEntryPointCircleArea(kp.Key, kp.Value))
                                     .Where(kp => kp.Value.IsIntersectionTo(RectangleOfDetectPoint))
                                     .Select(kp => kp.Key).ToList();
