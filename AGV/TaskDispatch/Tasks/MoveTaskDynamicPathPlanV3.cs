@@ -1332,16 +1332,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 else if (subStage == VehicleMovementStage.Traveling_To_Region_Wait_Point)
                     return refTag == nextWaitingRegionPassablePoint.TagNumber;
                 else if (subStage == VehicleMovementStage.AvoidPath)
-                    return refTag == Agv.NavigationState.AvoidActionState.AvoidPt.TagNumber;
+                    return refTag == Agv.NavigationState.AvoidActionState?.AvoidPt?.TagNumber;
                 else if (subStage == VehicleMovementStage.AvoidPath_Park)
-                    return refTag == Agv.NavigationState.AvoidActionState.AvoidToPtMoveDestine.TagNumber;
+                    return refTag == Agv.NavigationState.AvoidActionState?.AvoidToPtMoveDestine?.TagNumber;
                 else
                     return false;
             }
             catch (Exception ex)
             {
-
-                throw;
+                logger.Error(ex, $"判斷是否抵達目前子終點(Tag {refTag}) 過程中失敗，返回 FALSE");
+                return false;
             }
         }
         private NAVIGATION_STATE GetNextNavigationStateWhenWaitingVehicleArriveDestine(VehicleMovementStage subStage)
