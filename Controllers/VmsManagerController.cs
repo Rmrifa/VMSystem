@@ -1,5 +1,6 @@
 ﻿using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.AGVDispatch;
+using AGVSystemCommonNet6.AGVDispatch.Messages;
 using AGVSystemCommonNet6.Alarm;
 using AGVSystemCommonNet6.DATABASE.Services;
 using AGVSystemCommonNet6.Utilis;
@@ -20,10 +21,10 @@ namespace VMSystem.Controllers
     [ApiController]
     public class VmsManagerController : ControllerBase
     {
-        private VehicleOnlineBySystemService _onlineService;
+        private VehicleOnlineOfflineControlService _onlineService;
         DedicateVehicleService _dedicateVehicleService;
         ILogger<VmsManagerController> logger;
-        public VmsManagerController(VehicleOnlineBySystemService onlineService, ILogger<VmsManagerController> logger, DedicateVehicleService dedicateVehicleService)
+        public VmsManagerController(VehicleOnlineOfflineControlService onlineService, ILogger<VmsManagerController> logger, DedicateVehicleService dedicateVehicleService)
         {
             _onlineService = onlineService;
             this.logger = logger;
@@ -39,26 +40,20 @@ namespace VMSystem.Controllers
         [HttpGet("OnlineRequet")]
         public async Task<IActionResult> OnlineRequet(string agv_name, clsEnums.AGV_TYPE model = clsEnums.AGV_TYPE.FORK)
         {
-            (ALARMS alarmCode, string message) check_result = _onlineService.OnlineRequest(agv_name, out _);
-            return Ok(new { ReturnCode = check_result.alarmCode, Message = check_result.message });
-
             logger.LogInformation($"用戶要求 {agv_name}上線 ");
-            bool online_success = false;
-            string msg = string.Empty;
 
             if (VMSManager.TryGetAGV(agv_name, out IAGV agv))
             {
                 try
                 {
-                    (online_success, int resultCode) = agv.AGVOnlineFromAGVS(out msg);
-
-                    return Ok(new { ReturnCode = resultCode, Message = msg });
+                    (ALARMS alarmCode, string message) check_result = _onlineService.OnlineRequest(agv_name, out _);
+                    return Ok(new { ReturnCode = check_result.alarmCode, Message = check_result.message });
                 }
                 catch (Exception ex)
                 {
-                    return Ok(new { ReturnCode = 404, Message = ex.Message });
-
+                    return Ok(new { ReturnCode = ALARMS.SYSTEM_ERROR, Message = ex.Message });
                 }
+
             }
             else
             {
@@ -70,11 +65,19 @@ namespace VMSystem.Controllers
         public async Task<IActionResult> OfflineRequet(string agv_name, clsEnums.AGV_TYPE model = clsEnums.AGV_TYPE.FORK)
         {
             logger.LogInformation($"用戶要求 {agv_name}下線 ");
+
             string msg = string.Empty;
             if (VMSManager.TryGetAGV(agv_name, out IAGV agv))
             {
-                bool online_success = agv.AGVOfflineFromAGVS(out msg);
-                return Ok(new { ReturnCode = online_success ? 0 : 2, Message = msg });
+                try
+                {
+                    (ALARMS alarmCode, string message) check_result = _onlineService.OfflineRequest(agv_name, out IAGV _vehicle);
+                    return Ok(new { ReturnCode = check_result.alarmCode, Message = check_result.message });
+                }
+                catch (Exception ex)
+                {
+                    return Ok(new { ReturnCode = ALARMS.SYSTEM_ERROR, Message = ex.Message });
+                }
             }
             else
             {

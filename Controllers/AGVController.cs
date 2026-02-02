@@ -149,9 +149,14 @@ namespace VMSystem.Controllers
 
 
 
-        //api/VmsManager/OnlineMode
+        /// <summary>
+        /// 此 API 作為 AGV 查詢目前遠端模式使用，回傳 ONLINE 或 OFFLINE。同時也會將 AGV 標記為已連線狀態。
+        /// </summary>
+        /// <param name="AGVName"></param>
+        /// <param name="Model"></param>
+        /// <returns></returns>
         [HttpGet("OnlineMode")]
-        public async Task<IActionResult> OnlineStatusQuery(string AGVName, AGV_TYPE Model = AGV_TYPE.Any)
+        public async Task<IActionResult> OnlineStatusQuery(string AGVName, AGV_TYPE Model = AGV_TYPE.Any, bool isRestartFlag = false)
         {
             if (VMSManager.GetAGVByName(AGVName, out var agv) && IsRemoteBindingIPMatch(agv))
             {
@@ -160,6 +165,10 @@ namespace VMSystem.Controllers
                     RemoteMode = agv.online_mode_req == ONLINE_STATE.OFFLINE ? REMOTE_MODE.OFFLINE : REMOTE_MODE.ONLINE,
                     TimeStamp = DateTime.Now.ToString()
                 };
+
+                if (isRestartFlag)
+                    agv.online_mode_req = agv.online_state = ONLINE_STATE.OFFLINE;
+
                 agv.connected = true;
 
                 return Ok(response);

@@ -107,9 +107,9 @@ namespace VMSystem.VMS
                 {
                     var remote_req = request_message.Header.Values.First().ModeRequest;
                     if (remote_req == REMOTE_MODE.ONLINE)
-                        agv.AGVOnlineFromAGV(out string msg);
+                        agv.AGVOnlineFromAGVTcpIpBase(out string msg);
                     else
-                        agv.AGVOfflineFromAGV(out string msg);
+                        agv.AGVOfflineFromAGVTcpIpBase(out string msg);
 
                     client.SendJsonReply(AGVSMessageFactory.CreateSimpleReturnMessageData(request_message, "0104", RETURN_CODE.OK));
                 }

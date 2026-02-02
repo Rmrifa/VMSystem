@@ -52,8 +52,8 @@ namespace VMSystem.AGV
         IAGVTaskDispather taskDispatchModule { get; set; }
         Map map { get; set; }
         MapPoint currentMapPoint { get; set; }
-        bool AGVOnlineFromAGV(out string message);
-        bool AGVOfflineFromAGV(out string message);
+        bool AGVOnlineFromAGVTcpIpBase(out string message);
+        bool AGVOfflineFromAGVTcpIpBase(out string message);
 
         (bool succsss, int resultCode) AGVOnlineFromAGVS(out string message);
         bool AGVOfflineFromAGVS(out string message);

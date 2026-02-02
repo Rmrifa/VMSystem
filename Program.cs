@@ -102,7 +102,7 @@ try
 
 
     builder.Services.AddScoped<VehicleOnlineRequestByAGVService>();
-    builder.Services.AddScoped<VehicleOnlineBySystemService>();
+    builder.Services.AddScoped<VehicleOnlineOfflineControlService>();
     builder.Services.AddScoped<VehicleMaintainService>();
     builder.Services.AddHostedService<FetchDBDataAsCachesService>(provider => new FetchDBDataAsCachesService(provider.GetRequiredService<IServiceScopeFactory>()));
     builder.Services.AddHostedService<VehicleStateService>();

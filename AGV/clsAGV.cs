@@ -523,7 +523,7 @@ namespace VMSystem.AGV
 
                 if (!value && (taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING || main_state == MAIN_STATUS.RUN))
                 {
-                    if (_lastDisconnectAlarmDto == null && (DateTime.Now - _lastDisconnectAddedTime).TotalSeconds > 1)
+                    if (_lastDisconnectAlarmDto == null && (DateTime.Now - _lastDisconnectAddedTime).TotalSeconds > 5)
                     {
                         _lastDisconnectAddedTime = DateTime.Now;
                         AlarmManagerCenter.AddAlarmAsync(ALARMS.VMSDisconnectwithVehicle, level: ALARM_LEVEL.WARNING, Equipment_Name: this.Name, location: currentMapPoint.Graph.Display).ContinueWith(t =>
@@ -536,32 +536,7 @@ namespace VMSystem.AGV
 
                 if (_connected != value)
                 {
-                    bool reconnected = !_connected && value;
-
                     _connected = value;
-
-                    if (reconnected)
-                    {
-                        if (online_state_when_disconnected == ONLINE_STATE.ONLINE)
-                        {
-
-                            logger.Info("Re-online request to AGV when reconnected");
-                            (bool succsss, int resultCode) = AGVOnlineFromAGVS(out string msg);
-                            if (!succsss)
-                            {
-                                logger.Error($"AGV Re-Online Request Failed: {msg}");
-                                online_state = ONLINE_STATE.OFFLINE;
-                            }
-                            else
-                                online_state = ONLINE_STATE.ONLINE;
-                        }
-                    }
-
-                    if (!_connected)
-                    {
-                        online_state_when_disconnected = online_state;
-                        online_mode_req = online_state = ONLINE_STATE.OFFLINE;
-                    }
                 }
             }
         }
@@ -570,8 +545,6 @@ namespace VMSystem.AGV
         public ONLINE_STATE online_mode_req { get; set; } = ONLINE_STATE.OFFLINE;
 
         public clsEnums.ONLINE_STATE _online_state;
-
-        public clsEnums.ONLINE_STATE online_state_when_disconnected = ONLINE_STATE.OFFLINE;
 
         public virtual clsEnums.ONLINE_STATE online_state
         {
@@ -1066,6 +1039,9 @@ namespace VMSystem.AGV
                 online_mode_req = ONLINE_STATE.OFFLINE;
                 return (false, 1);
             }
+
+            online_mode_req = ONLINE_STATE.ONLINE;
+
             if (options.Simulation)
             {
                 (bool success, int resultCode) = this.AgvSimulation.VMSOnline(out message);
@@ -1083,7 +1059,10 @@ namespace VMSystem.AGV
             {
                 clsAPIRequestResult resDto = AGVHttp.GetAsync<clsAPIRequestResult>($"/api/AGV/agv_online").Result;
                 if (!resDto.Success)
+                {
+                    online_mode_req = ONLINE_STATE.OFFLINE;
                     AddNewAlarm(ALARMS.GET_ONLINE_REQ_BUT_AGV_STATE_ERROR, ALARM_SOURCE.AGVS);
+                }
                 else
                     online_state = ONLINE_STATE.ONLINE;
                 message = resDto.Message;
@@ -1092,7 +1071,6 @@ namespace VMSystem.AGV
             }
             else
             {
-                online_mode_req = ONLINE_STATE.ONLINE;
                 return (true, 0);
             }
         }
@@ -1123,6 +1101,8 @@ namespace VMSystem.AGV
                 AgvSimulation.CancelTask();
                 online_state = ONLINE_STATE.OFFLINE;
                 states.AGV_Status = MAIN_STATUS.IDLE;
+
+
                 return true;
             }
 
@@ -1144,14 +1124,14 @@ namespace VMSystem.AGV
                 return true;
             }
         }
-        public bool AGVOfflineFromAGV(out string message)
+        public bool AGVOfflineFromAGVTcpIpBase(out string message)
         {
             message = string.Empty;
             online_mode_req = online_state = clsEnums.ONLINE_STATE.OFFLINE;
             return true;
         }
 
-        public bool AGVOnlineFromAGV(out string message)
+        public bool AGVOnlineFromAGVTcpIpBase(out string message)
         {
             message = string.Empty;
             if (!CheckAGVStateToOnline(IsAGVRaiseRequest: true, out message))

@@ -8,14 +8,15 @@ using VMSystem.VMS;
 namespace VMSystem.Services
 {
 
-    public abstract class VehicleOnlineBase
+    public abstract class VehicleOnlineOfflineBase
     {
-        protected ILogger<VehicleOnlineBase> logger;
-        public VehicleOnlineBase(ILogger<VehicleOnlineBase> logger)
+        protected ILogger<VehicleOnlineOfflineBase> logger;
+        public VehicleOnlineOfflineBase(ILogger<VehicleOnlineOfflineBase> logger)
         {
             this.logger = logger;
         }
-        public virtual (ALARMS alarmCode, string message) OnlineRequest(string VehicleName, out IAGV _vehicle)
+
+        public (ALARMS alarmCode, string message) StatusCheckWhenOnlineRequest(string VehicleName, out IAGV _vehicle)
         {
             _vehicle = GetVehicle(VehicleName);
             if (_vehicle == null)
@@ -40,10 +41,16 @@ namespace VMSystem.Services
 
             return (ALARMS.NONE, "");
         }
+
+        public virtual (ALARMS alarmCode, string message) OnlineRequest(string VehicleName, out IAGV _vehicle)
+        {
+            throw new NotImplementedException();
+        }
         public virtual (ALARMS alarmCode, string message) OfflineRequest(string VehicleName, out IAGV _vehicle)
         {
             _vehicle = GetVehicle(VehicleName);
-            return (ALARMS.NONE, "");
+            bool success = _vehicle.AGVOfflineFromAGVS(out string message);
+            return (success ? ALARMS.NONE : ALARMS.SYSTEM_ERROR, message);
 
         }
 
@@ -86,9 +93,9 @@ namespace VMSystem.Services
 
     }
 
-    public class VehicleOnlineBySystemService : VehicleOnlineBase
+    public class VehicleOnlineOfflineControlService : VehicleOnlineOfflineBase
     {
-        public VehicleOnlineBySystemService(ILogger<VehicleOnlineBase> logger) : base(logger)
+        public VehicleOnlineOfflineControlService(ILogger<VehicleOnlineOfflineBase> logger) : base(logger)
         {
         }
 
@@ -96,19 +103,19 @@ namespace VMSystem.Services
         {
             logger.LogWarning($"User 要求 {VehicleName} 上線");
 
-            var results = base.OnlineRequest(VehicleName, out Vehicle);
-            if (results.alarmCode == ALARMS.NONE)
+            (ALARMS alarmCode, string message) checkStatus = base.StatusCheckWhenOnlineRequest(VehicleName, out Vehicle);
+            if (checkStatus.alarmCode == ALARMS.NONE)
             {
                 (bool success, int resultCode) = Vehicle.AGVOnlineFromAGVS(out string msg);
                 return (success ? ALARMS.NONE : ALARMS.AGV_STATUS_DOWN, success ? "" : "AGV狀態錯誤無法上線");
             }
-            return results;
+            return checkStatus;
         }
     }
 
-    public class VehicleOnlineRequestByAGVService : VehicleOnlineBase
+    public class VehicleOnlineRequestByAGVService : VehicleOnlineOfflineBase
     {
-        public VehicleOnlineRequestByAGVService(ILogger<VehicleOnlineBase> logger) : base(logger)
+        public VehicleOnlineRequestByAGVService(ILogger<VehicleOnlineOfflineBase> logger) : base(logger)
         {
         }
 
