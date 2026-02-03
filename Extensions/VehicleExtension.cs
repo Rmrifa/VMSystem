@@ -1,13 +1,15 @@
-﻿using AGVSystemCommonNet6.AGVDispatch.Messages;
+﻿using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.AGVDispatch;
+using AGVSystemCommonNet6.AGVDispatch.Messages;
+using AGVSystemCommonNet6.Equipment.AGV;
 using AGVSystemCommonNet6.MAP;
-using VMSystem.AGV.TaskDispatch.Tasks;
-using AGVSystemCommonNet6;
-using VMSystem.AGV;
-using VMSystem.Extensions;
 using Microsoft.AspNetCore.SignalR;
+using VMSystem.AGV;
+using VMSystem.AGV.TaskDispatch.Tasks;
+using VMSystem.Extensions;
 using VMSystem.Services;
 using VMSystem.ViewModels;
+using static VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace.OrderTransfer;
 
 namespace VMSystem.Extensions
 {
@@ -270,6 +272,30 @@ namespace VMSystem.Extensions
                 VehicleMovementStage.WorkingAtChargeStation
                 };
             return loadUnloadingStages.Contains(conflicVehicleCurrentTask.Stage) && conflicVehicleCurrentTask.isGoInToWorkStationNow;
+        }
+
+        public static bool IsExecutingSuperHighProrityOrderNow(this IAGV agv)
+        {
+            if (agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
+                return false;
+
+            return isFromStationHighPrority() || isToStationHighPrority();
+
+            bool isFromStationHighPrority()
+            {
+                var fromStationPt = agv.CurrentRunningTask().OrderData.From_Station_Tag.GetMapPoint();
+                if (fromStationPt == null)
+                    return false;
+
+                return agv.states.Cargo_Status == 0 && fromStationPt.IsHighestPriorityStation;
+            }
+            bool isToStationHighPrority()
+            {
+                var toStationPt = agv.CurrentRunningTask().OrderData.To_Station_Tag.GetMapPoint();
+                if (toStationPt == null)
+                    return false;
+                return  toStationPt.IsHighestPriorityStation;
+            }
         }
     }
 }

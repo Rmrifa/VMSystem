@@ -67,18 +67,15 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
         void UpdateUsingMapFromGlobalMapObject()
         {
-            lock (StaMap.Map)
-            {
-                string mapNote = $"Clone From StaMap.Map_Use For Normal Navigation of Task-{this.OrderData.TaskName}";
-                mapUse = StaMap.Map.Clone();
-                mapUse.Note = mapNote;
-            }
+            string mapNote = $"Clone From StaMap.Map_Use For Normal Navigation of Task-{this.OrderData.TaskName}";
+            dynamicMapUsing = StaMap.GetMapClone();
         }
 
         protected override async Task StartNavigation(MapPoint _finalMapPoint)
         {
             try
             {
+                dynamicMapUsing = StaMap.GetMapClone();
                 UpdateUsingMapFromGlobalMapObject();
                 Agv.OnMapPointChanged += Agv_OnMapPointChanged;
                 Agv.TaskExecuter.OnNavigatingReported += TaskExecuter_OnNavigatingReported;
@@ -89,7 +86,6 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 bool isNavigationLostTimeout = false;
                 List<MapPoint>? dispatchCenterReturnPath = null;
                 MapPoint tempDestine = _finalMapPoint;
-                bool isHighProrityOrder = OrderData.IsHighestPriorityTask;
                 Stopwatch noPathGetTimer = Stopwatch.StartNew();
                 Stopwatch waitReachAvoidPtTimer = Stopwatch.StartNew();
                 Stopwatch waitRegionEnterableTimer = new Stopwatch();
@@ -151,10 +147,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                                 bool noPathTooLong = !_isWaitingForLoadUnloadingVehicle && noPathGetTimer.Elapsed.TotalSeconds > 10;
 
-                                PathPlaner planner = new PathPlaner(new PathPlaner.PlanerOptions
+                                PathPlaner planner = new PathPlaner(dynamicMapUsing, new PathPlaner.PlanerOptions
                                 {
                                     SecondaryPathConstrainIncloudePathesOccupied = _isWaitingForNotMovableVehicle || noPathTooLong,
-                                    speficMap = mapUse
                                 });
 
                                 (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
@@ -182,7 +177,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         continue;
                                     }
                                     currentPathPlanResultWrapper = shorest;
-                                    dispatchCenterReturnPath = isHighProrityOrder && !shorest.conflicPoints.Any() ? shorest.path : shorest?.movablePath;
+                                    dispatchCenterReturnPath = Agv.IsExecutingSuperHighProrityOrderNow() && !shorest.conflicPoints.Any() ? shorest.path : shorest?.movablePath;
                                 }
                                 else //第二路徑
                                 {
@@ -439,7 +434,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
                             IAGV _agv = Agv;
                             List<int> cannotRotateForwardToTagList = rotatingOnSpinForbidPtExceptionStore == null ? new List<int>() : rotatingOnSpinForbidPtExceptionStore.pathRectangles.Select(p => p.EndPoint.TagNumber).ToList();
-                            List<MapPoint> nextPointCandidates = CurrentMap.Points.Values.Where(pt => pt.StationType == STATION_TYPE.Normal && pt.Enable && !pt.IsVirtualPoint && pt.TagNumber != Agv.currentMapPoint.TagNumber)
+                            List<MapPoint> nextPointCandidates = dynamicMapUsing.Points.Values.Where(pt => pt.StationType == STATION_TYPE.Normal && pt.Enable && !pt.IsVirtualPoint && pt.TagNumber != Agv.currentMapPoint.TagNumber)
                                                                                                          .Where(pt => !cannotRotateForwardToTagList.Contains(pt.TagNumber))
                                                                                                          .Where(pt => !OtherAGV.Any(otherAgv => otherAgv.AGVRealTimeGeometery.IsIntersectionTo(pt.GetCircleArea(ref _agv))))
                                                                                                           .OrderBy(pt => pt.CalculateDistance(Agv.currentMapPoint))
@@ -574,7 +569,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
 
                             //if (isHighProrityOrder || !IsPathPassMuiltRegions(Agv.currentMapPoint, tempDestine, out List<MapRegion> regions, out _))
-                            if (isHighProrityOrder || !IsPathPassMuiltRegions(dispatchCenterReturnPath.ToList(), out List<MapRegion> regions, out MapRegion nexRegion))
+                            if (Agv.IsExecutingSuperHighProrityOrderNow() || !IsPathPassMuiltRegions(dispatchCenterReturnPath.ToList(), out List<MapRegion> regions, out MapRegion nexRegion))
                                 CurrentNavigationState = NAVIGATION_STATE.DispatchTaskToVehicleProcess;
                             else
                             {
@@ -865,11 +860,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             }
                             if (isWaitTimeout)
                             {
-                                PathPlaner planner = new PathPlaner(new PathPlaner.PlanerOptions
-                                {
-                                    speficMap = mapUse
-                                });
+                                PathPlaner planner = new PathPlaner(dynamicMapUsing);
                                 var wrappers = await planner.GetPathPlanResult(Agv, Agv.currentMapPoint.TagNumber, finalMapPoint.TagNumber);
+                                await RestoreClosedPathes("Restore Map Use After ");
+
                                 Agv.NavigationState.IsWaitingConflicSolve = true;
                                 Agv.NavigationState.currentConflicToAGV = wrappers.shortestPathWrapper?.conflicVehicles.FirstOrDefault();
 
@@ -983,7 +977,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                     Agv.AgvSimulation.runningSTatus.AGV_Status = clsEnums.MAIN_STATUS.IDLE;
                 await WaitAGVNotRunning("Task End.");
                 StaMap.OnDefaultMapChanged -= PathFinder_OnDefaultMapChanged;
-                mapUse = null;
+                dynamicMapUsing = null;
                 Agv.NavigationState.StateReset();
                 Agv.OnMapPointChanged -= Agv_OnMapPointChanged;
                 Agv.TaskExecuter.OnNavigatingReported -= TaskExecuter_OnNavigatingReported;
@@ -1227,7 +1221,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             var startPtOfPathClose = pathRect.StartPoint;
             var endPtOfPathClose = pathRect.EndPoint;
             bool isSinglePointDetected = startPtOfPathClose.TagNumber == endPtOfPathClose.TagNumber;
-            (bool removed, MapPath? path) = mapUse.TryRemovePathDynamic(startPtOfPathClose, endPtOfPathClose);
+            (bool removed, MapPath? path) = dynamicMapUsing.TryRemovePathDynamic(startPtOfPathClose, endPtOfPathClose);
             return removed;
         }
 
@@ -1236,7 +1230,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             try
             {
                 logger.Trace($"RestoreClosedPathes:Trigger By [{triggerBy}]");
-                UpdateUsingMapFromGlobalMapObject();
+                dynamicMapUsing = StaMap.GetMapClone();
                 return true;
             }
             catch (Exception ex)

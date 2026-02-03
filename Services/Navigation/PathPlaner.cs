@@ -25,12 +25,10 @@ namespace VMSystem.Services.Navigation
         private Logger logger = LogManager.GetCurrentClassLogger();
         public readonly PlanerOptions options;
 
-
-
-        public PathPlaner(PlanerOptions options = null)
+        public PathPlaner(Map mapUse, PlanerOptions options = null)
         {
             this.options = options ?? new PlanerOptions();
-            mapUse = this.options.speficMap ?? StaMap.Map;
+            this.mapUse = mapUse;
         }
 
         public async Task<(PathPlanResultWrapper? shortestPathWrapper, PathPlanResultWrapper? secondaryPathWrapper)> GetPathPlanResult(IAGV owner, int source, int destine, bool isGetShortPathWithoutConsiderConstrain = false, bool isNoRotationAtDestine = false)

@@ -275,25 +275,19 @@ namespace VMSystem.Dispatch
 
                 ConcurrentDictionary<IAGV, double> agvDistance = new ConcurrentDictionary<IAGV, double>();
 
-                List<Task> calculateDistanceTasks = new List<Task>();
-                foreach (var _agv in agvCandicators)
+                foreach (var agv in agvCandicators)
                 {
-                    calculateDistanceTasks.Add(Task.Run(() =>
+                    try
                     {
-                        double distance = double.MaxValue;
-                        try
-                        {
-                            distance = Tools.ElevateDistanceToGoalStation(goalStation, goalSlotHeight, _agv);
-                        }
-                        catch (Exception e)
-                        {
-                            distance = double.MaxValue;
-                        }
+                        double distance = Tools.ElevateDistanceToGoalStation(goalStation, goalSlotHeight, agv);
                         if (distance != double.MaxValue)
-                            agvDistance.TryAdd(_agv, distance);
-                    }));
+                            agvDistance.TryAdd(agv, distance);
+                    }
+                    catch
+                    {
+                    }
                 }
-                await Task.WhenAll(calculateDistanceTasks.ToArray());
+
                 agvSortedByDistance = agvDistance.OrderByDescending(agv => agv.Key.online_state).OrderBy(agv => agv.Value)
                                                .Select(kp => kp.Key)
                                                .ToList();

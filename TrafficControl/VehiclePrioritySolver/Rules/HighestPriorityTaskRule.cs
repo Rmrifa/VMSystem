@@ -7,7 +7,7 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
     {
         public PrioritySolverResult? ResolvePriority(IReadOnlyList<IAGV> deadlockedVehicles)
         {
-            var superOrderVehicle = deadlockedVehicles.FirstOrDefault(v => v.CurrentRunningTask().OrderData.IsHighestPriorityTask);
+            var superOrderVehicle = deadlockedVehicles.FirstOrDefault(v => v.IsExecutingSuperHighProrityOrderNow());
             if (superOrderVehicle == null)
                 return null;
 

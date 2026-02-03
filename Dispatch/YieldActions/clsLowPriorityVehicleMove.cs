@@ -72,13 +72,11 @@ namespace VMSystem.Dispatch.YieldActions
             IAGV highProrityVehicle = _HightPriorityVehicle;
             //最後不可停留的點位 : 優先車輛的最短路徑, 當前已被註冊的點位 虛擬點 禁制點 禁止避讓點
             List<MapPoint> cannotAvoidPartToPoints = new List<MapPoint>();
-            PathPlaner planer = new PathPlaner(new PathPlaner.PlanerOptions()
-            {
-                speficMap = StaMap.Map.Clone()
-            });
+            PathPlaner planer = new PathPlaner(StaMap.GetMapClone());
             int destineOfHighPVehicle = _HightPriorityVehicle.CurrentRunningTask().DestineTag;
             (var shorestPathInfoOfHighPVehicle, var secondaryPathInfoOfHighPVehicle) = await planer.GetPathPlanResult(_HightPriorityVehicle, _HightPriorityVehicle.currentMapPoint.TagNumber
                                                                                                                         , destineOfHighPVehicle, isGetShortPathWithoutConsiderConstrain: true);
+
 
 
             MapCircleArea lastRotationAreaOfHpv = null;
@@ -91,14 +89,15 @@ namespace VMSystem.Dispatch.YieldActions
 
             if (shorestPathInfoOfHighPVehicle != null)
                 cannotAvoidPartToPoints.AddRange(shorestPathInfoOfHighPVehicle.path);
-            if (secondaryPathInfoOfHighPVehicle != null)
-                cannotAvoidPartToPoints.AddRange(secondaryPathInfoOfHighPVehicle.path);
+            //if (secondaryPathInfoOfHighPVehicle != null)
+            //cannotAvoidPartToPoints.AddRange(secondaryPathInfoOfHighPVehicle.path);
 
             //被設置不可抵達的點位
             cannotAvoidPartToPoints.AddRange(toAvoidVehicle.GetCanNotReachMapPoints());
             //已被註冊
             cannotAvoidPartToPoints.AddRange(StaMap.RegistDictionary.Where(pair => pair.Value.RegisterAGVName != _LowProrityVehicle.Name)
-                                                                    .Select(pair => StaMap.GetPointByTagNumber(pair.Key)));
+                                                                    .Select(pair => StaMap.GetPointByTagNumber(pair.Key))
+                                                                    .ToList());
 
             if (priorityRult != null && priorityRult?.GetType() == typeof(AGVAtMainPathWaitingForkAGVAtWorkstationRule))
             {
@@ -130,7 +129,7 @@ namespace VMSystem.Dispatch.YieldActions
                 }
                 bool _isStopRotationNOTConflicToHighPAGV(MapPoint pt)
                 {
-                    return !pt.GetCircleArea(ref toAvoidVehicle, 1.2).IsIntersectionTo(lastRotationAreaOfHpv);
+                    return !pt.GetCircleArea(ref toAvoidVehicle, toAvoidVehicle.NavigationState.lengthExpandRatio).IsIntersectionTo(lastRotationAreaOfHpv);
                 }
                 Stopwatch sw = Stopwatch.StartNew();
                 List<Task<PathPlanResultWrapper?>> getPathTasks = usablePoints.Select(ptCandidate =>

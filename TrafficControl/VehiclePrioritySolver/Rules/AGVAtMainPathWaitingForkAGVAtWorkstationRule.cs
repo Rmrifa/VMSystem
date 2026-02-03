@@ -17,17 +17,17 @@ namespace VMSystem.TrafficControl.VehiclePrioritySolver.Rules
             if (isAllVehicleAtWorkStation)
                 return null;
 
-            var lowProrityVehicle = deadlockedVehicles.First(v => v.currentMapPoint.StationType == AGVSystemCommonNet6.MAP.MapPoint.STATION_TYPE.Normal);
-            var highPriorityVehicle = deadlockedVehicles.FilterOutAGVFromCollection(lowProrityVehicle).First();
+            var atMainPathVehicle = deadlockedVehicles.First(v => v.currentMapPoint.StationType == AGVSystemCommonNet6.MAP.MapPoint.STATION_TYPE.Normal);
+            var atWorkstationVehicle = deadlockedVehicles.FilterOutAGVFromCollection(atMainPathVehicle).First();
 
 
-            if (lowProrityVehicle.NavigationState.AvoidActionState.AvoidFailFlag)
+            if (atMainPathVehicle.NavigationState.AvoidActionState.AvoidFailFlag)
                 return null;
 
             return new PrioritySolverResult(this)
             {
-                lowPriorityVehicle = lowProrityVehicle,
-                highPriorityVehicle = highPriorityVehicle,
+                lowPriorityVehicle = atMainPathVehicle,
+                highPriorityVehicle = atWorkstationVehicle,
                 IsAvoidUseParkablePort = false
             };
         }

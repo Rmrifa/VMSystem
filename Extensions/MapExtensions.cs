@@ -95,8 +95,8 @@ namespace VMSystem.Extensions
 
         public static MapCircleArea GetCircleArea(this MapPoint point, ref IAGV refAGv, double sizeRatio = 1)
         {
-            float length = (float)(refAGv.NavigationState.lengthWithExpand * sizeRatio);
-            float width = (float)(refAGv.NavigationState.widthWithExpand * sizeRatio);
+            float length = (float)(refAGv.NavigationState.vehicleLength * sizeRatio);
+            float width = (float)(refAGv.NavigationState.vehicleWidth * sizeRatio);
             return new MapCircleArea(length, width, new System.Drawing.PointF((float)point.X, (float)point.Y));
         }
 

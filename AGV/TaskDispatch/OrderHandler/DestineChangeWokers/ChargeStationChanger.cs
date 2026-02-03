@@ -52,8 +52,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.DestineChangeWokers
         private bool IsAnyVehicleNextWorkStationIsDestine()
         {
 
-            return othersVehicles.Where(v => v.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
-                                 .Where(v => v.GetNextWorkStationTag() == destineTag)
+            return othersVehicles.Where(v => v.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING
+                                        && v.GetNextWorkStationTag() == destineTag)
                                  .Any();
         }
 

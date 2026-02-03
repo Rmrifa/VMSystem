@@ -505,7 +505,7 @@ namespace VMSystem.TrafficControl
             //    return;
             //}
             //if (releasePtRequest.Agv.CurrentRunningTask().OrderData.IsHighestPriorityTask) //當超級訂單且沒有任何車子的終點是鄰近點時
-            if (releasePtRequest.Agv.CurrentRunningTask().OrderData.IsHighestPriorityTask && !releaseForbidden) //當超級訂單且沒有任何車子的終點是鄰近點時
+            if (releasePtRequest.Agv.IsWorkingAtSourceEQWhenExecutingTransferOrder() && releasePtRequest.Agv.IsExecutingSuperHighProrityOrderNow() && !releaseForbidden) //當超級訂單且沒有任何車子的終點是鄰近點時
             {
                 releasePtRequest.Accept = false;
                 releasePtRequest.Message = "超級訂單[取放貨]時不允許解除進入點註冊!";

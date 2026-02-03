@@ -812,8 +812,9 @@ namespace VMSystem.AGV
                 if (!isExecutingOrder || isNotOnlineOrDown)
                     return 0;
 
+
                 ACTION_TYPE orderAction = this.taskDispatchModule.OrderHandler.OrderAction;
-                bool isHighProrityOrder = this.taskDispatchModule.OrderHandler.OrderData.IsHighestPriorityTask;
+                bool isHighProrityOrder = this.IsExecutingSuperHighProrityOrderNow();
 
                 VehicleMovementStage currentTaskStage = this.CurrentRunningTask().Stage;
                 bool isWaitingForEnterPassRegion = NavigationState.RegionControlState.IsWaitingForEntryRegion;

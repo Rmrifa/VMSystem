@@ -106,6 +106,18 @@ namespace VMSystem
             return cloneMap.Points.Values.ToList();
         }
 
+
+        public static Map GetMapClone()
+        {
+            Map mapClone = new Map();
+            mapClone.Points = Map.Points.ToDictionary(v => v.Key, v => v.Value);
+            mapClone.Segments = Map.Segments.ToList();
+            mapClone.Regions = Map.Regions.ToList();
+            mapClone.TagNoStopOfForkAGV = Map.TagNoStopOfForkAGV.ToList();
+            mapClone.TagNoStopOfSubmarineAGV = Map.TagNoStopOfSubmarineAGV.ToList();
+            return mapClone;
+        }
+
         internal static List<MapPoint> GetParkableStations()
         {
             if (Map == null)

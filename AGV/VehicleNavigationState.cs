@@ -116,6 +116,8 @@ namespace VMSystem.AGV
         public double lengthWithExpand => vehicleLength + laserRange.front / 100.0 * 2;
         public double widthWithExpand => vehicleWidth + laserRange.right / 100.0 + laserRange.left / 100.0;
         public double rotationSquareSideLen => vehicleLength + laserRange.rotation / 100.0 * 2;
+
+        public double lengthExpandRatio => lengthWithExpand / vehicleLength;
         public static Map CurrentMap => StaMap.Map;
         public NAV_STATE State { get; set; } = NAV_STATE.IDLE;
         public IAGV _Vehicle;
@@ -141,10 +143,17 @@ namespace VMSystem.AGV
 
                 if (NextEstimatedPathPoints.Any(pt => pt.TagNumber == value.TagNumber) && Vehicle.CurrentRunningTask().Stage == VehicleMovementStage.Traveling_To_Destine)
                 {
-                    var agvCurrentTagIndex = NextEstimatedPathPoints.FindIndex(pt => pt.TagNumber == value.TagNumber);
-                    NextEstimatedPathPoints = NextEstimatedPathPoints.Skip(agvCurrentTagIndex).ToList();
-                    NextPathOccupyOfEstimatedPath = GeneratePathConverGeometry(NextEstimatedPathPoints.ToList(), lengthWithExpand, widthWithExpand
-                                                                                  , rotateLen: lengthWithExpand, firstRotateSquareLen: lengthWithExpand, isUseForCalculateConflic: true);
+                    try
+                    {
+                        var agvCurrentTagIndex = NextEstimatedPathPoints.FindIndex(pt => pt.TagNumber == value.TagNumber);
+                        NextEstimatedPathPoints = NextEstimatedPathPoints.Skip(agvCurrentTagIndex).ToList();
+                        NextPathOccupyOfEstimatedPath = GeneratePathConverGeometry(NextEstimatedPathPoints.ToList(), lengthWithExpand, widthWithExpand
+                                                                                      , rotateLen: lengthWithExpand, firstRotateSquareLen: lengthWithExpand, isUseForCalculateConflic: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.Error(ex, $"CurrentMapPoint 變更時更新預估路徑但發生錯誤");
+                    }
                 }
 
                 bool isReachWorkStation = value.StationType != MapPoint.STATION_TYPE.Auto_Door && value.StationType != MapPoint.STATION_TYPE.Normal;
@@ -497,8 +506,16 @@ namespace VMSystem.AGV
                 List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
                 output.AddRange(_pathPoints);
                 NextNavigtionPointsForPathCalculation = output.Where(pt => pt.TagNumber != 0).Distinct().ToList();
-                NextPathOccupyRegionsForPathCalculation = GeneratePathConverGeometry(NextNavigtionPointsForPathCalculation.ToList(), lengthWithExpand, widthWithExpand
-                                                                                    , rotateLen: lengthWithExpand, firstRotateSquareLen: lengthWithExpand, isUseForCalculateConflic: true);
+                try
+                {
+                    NextPathOccupyRegionsForPathCalculation = GeneratePathConverGeometry(NextNavigtionPointsForPathCalculation.ToList(), lengthWithExpand, widthWithExpand
+                                                                                 , rotateLen: lengthWithExpand, firstRotateSquareLen: lengthWithExpand, isUseForCalculateConflic: true);
+                }
+                catch (Exception ex)
+                {
+                    logger.Error(ex, "更新預估路徑涵蓋區塊時發生錯誤");
+                }
+
             }
             catch (Exception ex)
             {
@@ -509,31 +526,29 @@ namespace VMSystem.AGV
 
         public void UpdateNavigationPoints(IEnumerable<MapPoint> pathPoints, bool useHalfLenOfEndPoint = false)
         {
-            List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
+            var newNavPoints = pathPoints.ToList();
 
-            lock (NextNavigtionPoints)
-                NextNavigtionPoints = pathPoints.ToList();
+            var newRegions = GeneratePathConverGeometry(
+                newNavPoints,
+                lengthWithExpand,
+                widthWithExpand,
+                rotationSquareSideLen,
+                firstRotateSquareLen: rotationSquareSideLen,
+                isUseForCalculateConflic: false,
+                useHalfLenOfEndPoint: useHalfLenOfEndPoint);
 
-            lock (NextPathOccupyRegions)
-                NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(),
-                                                                   lengthWithExpand,
-                                                                   widthWithExpand,
-                                                                   rotationSquareSideLen,
-                                                                   firstRotateSquareLen: rotationSquareSideLen,
-                                                                   isUseForCalculateConflic: false,
-                                                                   useHalfLenOfEndPoint: useHalfLenOfEndPoint);
+            // 原子替換（無鎖，絕對一致）
+            NextNavigtionPoints = newNavPoints;
+            NextPathOccupyRegions = newRegions;
 
             Vehicle.TryUnRegistNoNeedToRegistPointsOfVehicle(out _);
         }
 
         public void ResetNavigationPoints(bool useOriginalVehicleSize = false)
         {
-            lock (NextNavigtionPoints)
-                NextNavigtionPoints = new List<MapPoint> { Vehicle.currentMapPoint };
-            bool isAgvAtMainPath = Vehicle.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal;
-
-            lock (NextPathOccupyRegions)
-                NextPathOccupyRegions = _CreateInitOcuupyRegions(useOriginalVehicleSize: true);
+            NextNavigtionPoints.Clear();
+            NextNavigtionPoints.Add(Vehicle.currentMapPoint);
+            NextPathOccupyRegions = _CreateInitOcuupyRegions(useOriginalVehicleSize: true);
         }
         public void ResetNavigationPointsOfPathCalculation()
         {

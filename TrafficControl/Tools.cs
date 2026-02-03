@@ -545,10 +545,19 @@ namespace VMSystem.TrafficControl
                 return double.MaxValue;
 
             PathFinder pathFinder = new PathFinder();
-            var result = pathFinder.FindShortestPath(StaMap.Map, agv.currentMapPoint, _workStationPoint, new PathFinder.PathFinderOption
+
+            MapPoint agvFinalPt = agv.currentMapPoint;
+
+            //應考慮 agv 未來完成任務的所在地點
+            var taskSnapshot = agv.taskDispatchModule.TasksByPriority.ToList();
+
+            if (taskSnapshot.Any())
+                agvFinalPt = taskSnapshot.Last().To_Station_Tag.GetMapPoint();
+
+            var result = pathFinder.FindShortestPath(StaMap.Map, agvFinalPt, _workStationPoint, new PathFinder.PathFinderOption
             {
                 OnlyNormalPoint = false,
-                Algorithm = PathFinder.PathFinderOption.ALGORITHM.Dijsktra
+                Algorithm = TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm
             });
             if (result == null)
                 return double.MaxValue;

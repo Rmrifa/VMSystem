@@ -21,7 +21,7 @@ namespace VMSystem.TrafficControl.ConflicDetection
         protected override IReadOnlyList<IAGV> GetOtherVehicles()
         {
             IEnumerable<IAGV> baseFiltered = base.GetOtherVehicles();
-            var chargeDetetionAGVList = baseFiltered.Where(agv => agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Charge).ToList();
+            var chargeDetetionAGVList = baseFiltered.Where(agv => agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Charge && agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Charge_Buffer).ToList();
             Console.WriteLine($"chargeDetetionAGVList count:{chargeDetetionAGVList.Count}");
             return chargeDetetionAGVList;
             //return baseFiltered.SkipWhile(agv => agv.currentMapPoint.IsCharge && agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING);

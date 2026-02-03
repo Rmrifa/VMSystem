@@ -416,24 +416,9 @@ namespace VMSystem.Dispatch
 
             if (_IsWaitForVehicleAtWorkStationNear(out List<IAGV> vehiclesAtWorkStation))
             {
-                await DynamicPathClose(waitingVehicle, vehiclesAtWorkStation);
+                //await DynamicPathClose(waitingVehicle, vehiclesAtWorkStation);
             }
-            if (_IsWaitForVehicleAtWaitingPointOfAnyRegion(out IAGV vehicleWaitingEntry, out MapRegion _region))
-            {
-                //MapPoint parkStation = GetParkableStationOfCurrentRegion(waitingVehicle);
-                //if (parkStation != null)
-                //{
-                //    waitingVehicle.NavigationState.AvoidActionState.AvoidPt = parkStation;
-                //    waitingVehicle.NavigationState.AvoidActionState.AvoidToVehicle = vehicleWaitingEntry;
-                //    waitingVehicle.NavigationState.AvoidActionState.AvoidAction = ACTION_TYPE.Park;
-                //    waitingVehicle.NavigationState.AvoidActionState.IsAvoidRaising = true;
-                //}
-                //else
-                //{
-                //    clsLowPriorityVehicleMove lowPriorityWork = new clsLowPriorityVehicleMove(waitingVehicle, vehicleWaitingEntry);
-                //    var toAvoidVehicle = await lowPriorityWork.StartSolve();
-                //}
-            }
+
             //是否與停在設備中的車輛互相停等
             bool _IsWaitForVehicleAtWorkStationNear(out List<IAGV> vehiclesAtWorkStation)
             {
@@ -480,7 +465,7 @@ namespace VMSystem.Dispatch
         private async Task DynamicPathClose(IAGV waitingVehicle, IEnumerable<IAGV> vehiclesAtWorkStation)
         {
 
-            Map mapOfVehicle = waitingVehicle.CurrentRunningTask().mapUse;
+            Map mapOfVehicle = waitingVehicle.CurrentRunningTask().dynamicMapUsing;
 
             MapRectangle CurrentConflicRegion = waitingVehicle.NavigationState.CurrentConflicRegion;
 

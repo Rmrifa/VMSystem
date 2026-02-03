@@ -19,6 +19,7 @@ namespace VMSystem.AGV.TaskDispatch
         }
         Task Run();
         List<clsTaskDto> taskList { get; }
+        IReadOnlyList<clsTaskDto> TasksByPriority { get; }
         Task<int> TaskFeedback(FeedbackData feedbackData);
         Task<SimpleRequestResponse> PostTaskRequestToAGVAsync(clsTaskDownloadData request);
         void DispatchTrafficTask(clsTaskDownloadData task_download_data);

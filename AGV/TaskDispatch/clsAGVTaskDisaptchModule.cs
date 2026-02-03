@@ -361,6 +361,18 @@ namespace VMSystem.AGV
             }
         }
         public OrderHandlerBase OrderHandler { get; set; } = new MoveToOrderHandler();
+
+        public IReadOnlyList<clsTaskDto> TasksByPriority
+        {
+            get
+            {
+                return taskList.Where(tk => tk.State == TASK_RUN_STATUS.WAIT)
+                                                                    .OrderByDescending(task => task.Priority)
+                                                                    .ThenBy(task => task.RecieveTime)
+                                                                    .Where(tk => tk.DesignatedAGVName == agv.Name)
+                                                                    .ToList();
+            }
+        }
         protected virtual async Task TaskAssignWorker()
         {
             _ = Task.Run(async () =>
@@ -375,18 +387,12 @@ namespace VMSystem.AGV
                             case AGV_ORDERABLE_STATUS.EXECUTABLE:
                                 OrderHandler.RunningTask.UpdateStateDisplayMessage("任務指派中...");
                                 await Task.Delay(200);
-                                var taskOrderedByPriority = taskList.Where(tk => tk.State == TASK_RUN_STATUS.WAIT)
-                                                                    .OrderByDescending(task => task.Priority)
-                                                                    .ThenBy(task => task.RecieveTime)
-                                                                    .ToList();
-
-                                taskOrderedByPriority = taskOrderedByPriority.Where(tk => tk.DesignatedAGVName == agv.Name).ToList();
-                                if (!taskOrderedByPriority.Any())
+                                if (!TasksByPriority.Any())
                                 {
                                     taskList.Clear();
                                     continue;
                                 }
-                                clsTaskDto _ExecutingTask = taskOrderedByPriority.First();
+                                clsTaskDto _ExecutingTask = TasksByPriority.First();
 
                                 if (_ExecutingTask.Action == ACTION_TYPE.Carry && _ExecutingTask.From_Station != agv.Name && agv.IsAGVHasCargoOrHasCargoID(out string cstID))
                                 {

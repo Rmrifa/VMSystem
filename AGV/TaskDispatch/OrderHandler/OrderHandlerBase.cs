@@ -167,7 +167,14 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                             nextActionType = task.NextAction
                         });
 
-                        Agv.NavigationState.UpdateNextEstimationPath(OrderData, task.NextAction);
+                        try
+                        {
+                            Agv.NavigationState.UpdateNextEstimationPath(OrderData, task.NextAction);
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.Error(ex, $"更新預估路徑發生錯誤");
+                        }
                         _CurrnetTaskFinishResetEvent.Reset();
 
                         task.OnTaskDownloadToAGVButAGVRejected += (_alarm) =>

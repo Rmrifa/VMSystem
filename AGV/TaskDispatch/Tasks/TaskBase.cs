@@ -54,9 +54,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         public static event EventHandler<WaitActionFinishTimeoutEventargs> OnWaitVehicleActionFinishReportedTimeout;
         public event EventHandler OnTaskDone;
 
-        protected Map CurrentMap => StaMap.Map;
-
-        internal Map? mapUse;
+        internal Map? dynamicMapUsing;
 
         public ACTION_TYPE NextAction { get; set; } = ACTION_TYPE.NoAction;
 

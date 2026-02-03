@@ -375,13 +375,13 @@ namespace VMSystem.Dispatch
                         try
                         {
                             isTooCloseWithVehicleEntryPointOFWorkStation = atWorkStationVehicles.Select(_vehicle => StaMap.GetPointByTagNumber(vehicle.CurrentRunningTask().TaskDonwloadToAGV.Homing_Trajectory.First().Point_ID))
-                                                 .Any(point => point.GetCircleArea(ref vehicle, 1.8).IsIntersectionTo(vehicle.AGVRotaionGeometry));
+                                                 .Any(point => point.GetCircleArea(ref vehicle, vehicle.NavigationState.lengthWithExpand/vehicle.NavigationState.vehicleLength).IsIntersectionTo(vehicle.AGVRotaionGeometry));
                         }
                         catch (Exception)
                         {
 
                         }
-                        var conflicVehicles = otherAGV.Where(_vehicle => !_vehicle.currentMapPoint.IsCharge && _vehicle.AGVRotaionGeometry.IsIntersectionTo(_path.Last().GetCircleArea(ref vehicle, 1.1)));
+                        var conflicVehicles = otherAGV.Where(_vehicle => !_vehicle.currentMapPoint.IsCharge && _vehicle.AGVRotaionGeometry.IsIntersectionTo(_path.Last().GetCircleArea(ref vehicle, vehicle.NavigationState.lengthExpandRatio)));
                         return isTooCloseWithVehicleEntryPointOFWorkStation || conflicVehicles.Any();
                     }
 
