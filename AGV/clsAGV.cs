@@ -600,32 +600,68 @@ namespace VMSystem.AGV
             get => _main_state;
             set
             {
-                if (value != _main_state)
+                if (value == _main_state)
+                    return;
+
+                var old = _main_state;   // ⭐ 關鍵：保留舊狀態
+                _main_state = value;
+
+                if (old == MAIN_STATUS.Charging && value != MAIN_STATUS.Charging)
+                    _StopDeepChargeDebouncer.Debounce(() => StopDeepCharge(true), 1000);
+
+                if (old == MAIN_STATUS.DOWN && value == MAIN_STATUS.IDLE)
+                    NavigationState.ResetNavigationPoints();
+
+                if (value == MAIN_STATUS.DOWN)
                 {
-                    if (value != MAIN_STATUS.Charging && _main_state == MAIN_STATUS.Charging)
-                        _StopDeepChargeDebouncer.Debounce(() => StopDeepCharge(true), 1000);
-
-                    if (value == MAIN_STATUS.IDLE && _main_state == MAIN_STATUS.DOWN)
-                        NavigationState.ResetNavigationPoints();
-
-                    if (value == MAIN_STATUS.DOWN)
+                    _ = Task.Run(async () =>
                     {
-                        //TryDisableOccupiedRackColumn();
-                        Task.Factory.StartNew(async () =>
-                        {
-                            agvDownNotificationKey = await this.SendNotification("Down!", "狀態異常");
-                        });
+                        agvDownNotificationKey = await this.SendNotification("Down!", "狀態異常");
+                    });
+                    _ = Task.Run(() =>
+                    {
                         OnAGVStatusDown?.Invoke(this, EventArgs.Empty);
-                    }
-                    else
-                    {
-                        this.CloseNotification(agvDownNotificationKey);
-                    }
-                    availabilityHelper?.UpdateAGVMainState(value);
-                    StopRegionHelper?.UpdateStopRegionData(value, states.Last_Visited_Node.ToString());
-                    _main_state = value;
+                    });
                 }
+                else if (old == MAIN_STATUS.DOWN)
+                {
+                    this.CloseNotification(agvDownNotificationKey);
+                }
+
+                availabilityHelper?.UpdateAGVMainState(value);
+                StopRegionHelper?.UpdateStopRegionData(value, states.Last_Visited_Node.ToString());
             }
+
+
+            //set
+            //{
+            //    if (value != _main_state)
+            //    {
+            //        _main_state = value;
+
+            //        if (value != MAIN_STATUS.Charging && _main_state == MAIN_STATUS.Charging)
+            //            _StopDeepChargeDebouncer.Debounce(() => StopDeepCharge(true), 1000);
+
+            //        if (value == MAIN_STATUS.IDLE && _main_state == MAIN_STATUS.DOWN)
+            //            NavigationState.ResetNavigationPoints();
+
+            //        if (value == MAIN_STATUS.DOWN)
+            //        {
+            //            //TryDisableOccupiedRackColumn();
+            //            Task.Factory.StartNew(async () =>
+            //            {
+            //                agvDownNotificationKey = await this.SendNotification("Down!", "狀態異常");
+            //            });
+            //            OnAGVStatusDown?.Invoke(this, EventArgs.Empty);
+            //        }
+            //        else
+            //        {
+            //            this.CloseNotification(agvDownNotificationKey);
+            //        }
+            //        availabilityHelper?.UpdateAGVMainState(value);
+            //        StopRegionHelper?.UpdateStopRegionData(value, states.Last_Visited_Node.ToString());
+            //    }
+            //}
         }
 
         private List<MapPoint> noUnregistTempertoryPtList = new List<MapPoint>();

@@ -645,14 +645,14 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             {
                 if (this.Stage == VehicleMovementStage.WorkingAtSource) //取貨
                 {
-                    string carrierIDReportByAgv = Agv.states.CSTID[0];
-                    bool isAgvReportCarrierIDMathchCarrierIDAssignOfOrder = OrderData.Carrier_ID == carrierIDReportByAgv;
+                    bool agvhasCargo = Agv.IsAGVHasCargoOrHasCargoID(out string carrierIDReportByAgv);
+                    bool isAgvReportCarrierIDMisMatchCarrierIDAssignOfOrder = agvhasCargo && carrierIDReportByAgv != OrderData.Carrier_ID;
 
-                    logger.Trace($"Carrier ID Report By {Agv.Name}:{carrierIDReportByAgv},Match? {isAgvReportCarrierIDMathchCarrierIDAssignOfOrder}(Expect:{OrderData.Carrier_ID})");
+                    logger.Trace($"Carrier ID Report By {Agv.Name}:{carrierIDReportByAgv},Match? {!isAgvReportCarrierIDMisMatchCarrierIDAssignOfOrder}(Expect:{OrderData.Carrier_ID})");
 
-                    MaterialInstallStatus cargoinstall = (Agv.states.Cargo_Status == 0) ? MaterialInstallStatus.NG : MaterialInstallStatus.OK;
+                    MaterialInstallStatus cargoinstall = agvhasCargo ? MaterialInstallStatus.OK : MaterialInstallStatus.NG;
                     MaterialType cargotype = (Agv.states.CargoType == 1) ? MaterialType.Frame : MaterialType.Tray;
-                    MaterialIDStatus idmatch = (OrderData.Carrier_ID == "" || OrderData.Carrier_ID == null || isAgvReportCarrierIDMathchCarrierIDAssignOfOrder || OrderData.Carrier_ID.Contains("IL")) ? MaterialIDStatus.OK : MaterialIDStatus.NG;
+                    MaterialIDStatus idmatch = (OrderData.Carrier_ID == "" || OrderData.Carrier_ID == null || !isAgvReportCarrierIDMisMatchCarrierIDAssignOfOrder || OrderData.Carrier_ID.Contains("IL")) ? MaterialIDStatus.OK : MaterialIDStatus.NG;
                     MaterialManager.CreateMaterialInfo(OrderData.Carrier_ID, ActualID: Agv.states.CSTID[0], SourceStation: OrderData.From_Station, TargetStation: Agv.Name,
                         TaskSource: OrderData.From_Station, TaskTarget: OrderData.To_Station, installStatus: cargoinstall, IDStatus: idmatch, materialType: cargotype, materialCondition: MaterialCondition.Transfering);
                     if (cargoinstall != MaterialInstallStatus.OK)
@@ -707,14 +707,13 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         }
                         else
                         {
-                            string agvCstIDReadVal = Agv.states.CSTID == null || !Agv.states.CSTID.Any() ? "" : Agv.states.CSTID[0];
                             List<string> readFailKeywords = new List<string> { "error", "trayunknow", "un" };
-                            bool isIDReadFail = readFailKeywords.Any(keyword => agvCstIDReadVal.ToLower().Contains(keyword));
+                            bool isIDReadFail = readFailKeywords.Any(keyword => carrierIDReportByAgv.ToLower().Contains(keyword));
                             result.continuetask = this.OrderData.isFromMCS ? false : true;
                             result.alarmCode = isIDReadFail ? ALARMS.UNLOAD_BUT_CARGO_ID_READ_FAIL : ALARMS.UNLOAD_BUT_CARGO_ID_NOT_MATCHED;
                         }
                     }
-                    MaterialManager.CreateMaterialInfo(OrderData.Carrier_ID, ActualID: Agv.states.CSTID[0], SourceStation: OrderData.From_Station, TargetStation: Agv.Name,
+                    MaterialManager.CreateMaterialInfo(OrderData.Carrier_ID, ActualID: carrierIDReportByAgv, SourceStation: OrderData.From_Station, TargetStation: Agv.Name,
                         TaskSource: OrderData.From_Station, TaskTarget: OrderData.To_Station, installStatus: cargoinstall, IDStatus: idmatch, materialType: cargotype, materialCondition: MaterialCondition.Transfering);
                 }
                 else if (this.Stage == VehicleMovementStage.WorkingAtDestination)
