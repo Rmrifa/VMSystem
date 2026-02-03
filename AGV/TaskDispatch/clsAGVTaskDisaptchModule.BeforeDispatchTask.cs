@@ -167,7 +167,7 @@ namespace VMSystem.AGV
 
                             //若目標位於某區域內且有其他車輛搬運任務可能會到該區 距離加成
 
-                            double weightingByRegionCheck = station.IsAnyVehicleWillGoToRegionOfSpeficTag() ? 4000000 : 1.0;
+                            double weightingByRegionCheck = station.IsAnyVehicleWillGoThisPoint() || station.IsAnyVehicleWillGoToRegionOfSpeficTag() ? 4000000 : 1.0;
 
                             distance *= weightingByRegionCheck;
 

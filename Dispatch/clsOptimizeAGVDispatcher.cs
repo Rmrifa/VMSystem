@@ -275,22 +275,29 @@ namespace VMSystem.Dispatch
 
                 ConcurrentDictionary<IAGV, double> agvDistance = new ConcurrentDictionary<IAGV, double>();
 
-                foreach (var agv in agvCandicators)
-                {
-                    try
-                    {
-                        double distance = Tools.ElevateDistanceToGoalStation(goalStation, goalSlotHeight, agv);
-                        if (distance != double.MaxValue)
-                            agvDistance.TryAdd(agv, distance);
-                    }
-                    catch
-                    {
-                    }
-                }
+                VehicleExecuteOrderCostCalculator costCalculator = new();
 
-                agvSortedByDistance = agvDistance.OrderByDescending(agv => agv.Key.online_state).OrderBy(agv => agv.Value)
-                                               .Select(kp => kp.Key)
-                                               .ToList();
+                Dictionary<IAGV, double> costMap = agvCandicators.ToDictionary(agv => agv, agv => costCalculator.GetCostWhenOrderAdd(agv, taskDto))
+                                                                 .OrderBy(p => p.Value)
+                                                                 .ToDictionary(p => p.Key, p => p.Value);
+                agvSortedByDistance = costMap.Keys.ToList();
+                //foreach (IAGV agv in agvCandicators)
+                //{
+                //    try
+                //    {
+                //        double distance = Tools.ElevateDistanceToGoalStation(goalStation, goalSlotHeight, agv);
+                //        if (distance != double.MaxValue)
+                //            agvDistance.TryAdd(agv, distance);
+                //    }
+                //    catch
+                //    {
+                //    }
+                //}
+
+                //agvSortedByDistance = agvDistance.OrderByDescending(agv => agv.Key.online_state)
+                //                                 .ThenBy(agv => agv.Value)
+                //                                 .Select(kp => kp.Key)
+                //                                 .ToList();
             }
             catch (Exception ex)
             {

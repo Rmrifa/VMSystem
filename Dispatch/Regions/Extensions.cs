@@ -19,5 +19,11 @@ namespace VMSystem.Dispatch.Regions
         {
             return stationPt.TagNumber.IsAnyVehicleWillGoToRegionOfSpeficTag();
         }
+
+        public static bool IsAnyVehicleWillGoThisPoint(this MapPoint stationPt)
+        {
+            List<int> tagsOfAllVehicleWillGo = DatabaseCaches.TaskCaches.GetWorkStationTagsVehicleGoToInFeature();
+            return tagsOfAllVehicleWillGo.Contains(stationPt.TagNumber);
+        }
     }
 }

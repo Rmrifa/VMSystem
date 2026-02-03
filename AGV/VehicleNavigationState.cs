@@ -526,29 +526,31 @@ namespace VMSystem.AGV
 
         public void UpdateNavigationPoints(IEnumerable<MapPoint> pathPoints, bool useHalfLenOfEndPoint = false)
         {
-            var newNavPoints = pathPoints.ToList();
+            List<MapPoint> output = new List<MapPoint>() { Vehicle.currentMapPoint };
 
-            var newRegions = GeneratePathConverGeometry(
-                newNavPoints,
-                lengthWithExpand,
-                widthWithExpand,
-                rotationSquareSideLen,
-                firstRotateSquareLen: rotationSquareSideLen,
-                isUseForCalculateConflic: false,
-                useHalfLenOfEndPoint: useHalfLenOfEndPoint);
+            lock (NextNavigtionPoints)
+                NextNavigtionPoints = pathPoints.ToList();
 
-            // 原子替換（無鎖，絕對一致）
-            NextNavigtionPoints = newNavPoints;
-            NextPathOccupyRegions = newRegions;
+            lock (NextPathOccupyRegions)
+                NextPathOccupyRegions = GeneratePathConverGeometry(NextNavigtionPoints.ToList(),
+                                                                   lengthWithExpand,
+                                                                   widthWithExpand,
+                                                                   rotationSquareSideLen,
+                                                                   firstRotateSquareLen: rotationSquareSideLen,
+                                                                   isUseForCalculateConflic: false,
+                                                                   useHalfLenOfEndPoint: useHalfLenOfEndPoint);
 
             Vehicle.TryUnRegistNoNeedToRegistPointsOfVehicle(out _);
         }
 
         public void ResetNavigationPoints(bool useOriginalVehicleSize = false)
         {
-            NextNavigtionPoints.Clear();
-            NextNavigtionPoints.Add(Vehicle.currentMapPoint);
-            NextPathOccupyRegions = _CreateInitOcuupyRegions(useOriginalVehicleSize: true);
+            lock (NextNavigtionPoints)
+                NextNavigtionPoints = new List<MapPoint> { Vehicle.currentMapPoint };
+            bool isAgvAtMainPath = Vehicle.currentMapPoint.StationType == MapPoint.STATION_TYPE.Normal;
+
+            lock (NextPathOccupyRegions)
+                NextPathOccupyRegions = _CreateInitOcuupyRegions(useOriginalVehicleSize: true);
         }
         public void ResetNavigationPointsOfPathCalculation()
         {
