@@ -54,8 +54,8 @@ namespace VMSystem.Dispatch
                     PathFinder pathFinder = new PathFinder();
                     clsPathInfo pathInfo = pathFinder.FindShortestPath(from.TagNumber, to.TagNumber, new PathFinder.PathFinderOption
                     {
-                        Algorithm = TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm,
-                        Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
+                        Algorithm = PathFinderOption.ALGORITHM.Dijsktra,
+                        Strategy = PathFinder.PathFinderOption.STRATEGY.SHORST_DISTANCE,
                         OnlyNormalPoint = false,
                     });
                     double _distance = pathInfo.total_travel_distance;
