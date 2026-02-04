@@ -1102,13 +1102,17 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
 
             var inNextRegionVehicleNames = RegionManager.GetInRegionVehiclesNames(NextRegion).Where(name => name != Agv.Name).ToList();
 
-            bool isNoConflicPredicted = inNextRegionVehicleNames.Select(name => VMSManager.GetAGVByName(name))
-                                                                .Where(agv => agv.main_state == clsEnums.MAIN_STATUS.RUN)
-                                                                .All(agv => agv.NavigationState.NextPathOccupyOfEstimatedPath.All(re => !this.Agv.NavigationState.NextPathOccupyOfEstimatedPath.All(r2 => r2.IsIntersectionTo(re))));
+            bool isGoNextRegionDirectlyWhenPathNoConflic = TrafficControlCenter.TrafficControlParameters.Experimental.isGoNextRegionDirectlyWhenPathNoConflic;
 
-            if (isNoConflicPredicted)
+            if (isGoNextRegionDirectlyWhenPathNoConflic)
             {
-                return (false, null, null, true);
+                bool isNoConflicPredicted = inNextRegionVehicleNames.Select(name => VMSManager.GetAGVByName(name))
+                                                                    .Where(agv => agv.main_state == clsEnums.MAIN_STATUS.RUN)
+                                                                    .All(agv => agv.NavigationState.NextPathOccupyOfEstimatedPath.All(re => !this.Agv.NavigationState.NextPathOccupyOfEstimatedPath.All(r2 => r2.IsIntersectionTo(re))));
+                if (isNoConflicPredicted)
+                {
+                    return (false, null, null, true);
+                }
             }
 
             TryGetWaitingPointSelectStregy(NextRegion, inNextRegionVehicleNames, out SELECT_WAIT_POINT_OF_CONTROL_REGION_STRATEGY WaitPointSelectStrategy);

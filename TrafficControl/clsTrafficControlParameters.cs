@@ -110,6 +110,11 @@ namespace VMSystem.TrafficControl
             public bool CycleStopWithoutSendCmdToAGV { get; set; } = false;
 
             public double GoToChargeStationTimeAfterAvoidAtRackSec { get; set; } = 180.0;
+
+            /// <summary>
+            /// 使用分區管制導航時，若進入下一個區域並不會與其他車輛衝突時是否可直接進入該區
+            /// </summary>
+            public bool isGoNextRegionDirectlyWhenPathNoConflic { get; set; } = false;
         }
     }
 
