@@ -33,6 +33,17 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         public override async Task StartOrder(IAGV Agv)
         {
             this.Agv = Agv;
+
+            //必須得先上報 TransferInitiatedReport 後續若有失敗時會上報 TransferCompletedReport，才不會被 SECS 判定為 SECS 報告錯誤
+            if (!OrderData.isOrderReStartAtTransferStation)
+            {
+                SECS_TranferInitiatedReport().ContinueWith(async t =>
+                {
+                    await MCSCIMService.VehicleAssignedReport(Agv.AgvIDStr, OrderData.TaskName);
+                });
+            }
+
+
             if (!OrderData.isOrderReStartAtTransferStation && Agv.IsAGVHasCargoOrHasCargoID(out string cstID) && this.OrderData.From_Station != Agv.Name)
             {
                 _SetOrderAsFaiiureState("AGV車上有貨物或有帳籍資料,且來源非AGV時不可執行搬運任務", ALARMS.CANNOT_DISPATCH_CARRY_TASK_WHEN_AGV_HAS_CARGO);
@@ -72,11 +83,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
                 if (!OrderData.isOrderReStartAtTransferStation)
                 {
 
-                    SECS_TranferInitiatedReport().ContinueWith(async t =>
-                    {
-                        await MCSCIMService.VehicleAssignedReport(Agv.AgvIDStr, OrderData.TaskName);
-                    });
-
                     if (this.OrderData.IsFromAGV)
                     {
                         if (!Agv.IsCargoExistAndCarrierIDExist())
@@ -99,7 +105,10 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             }
             else
             {
+                await Task.Delay(300);
                 this.Agv = Agv;
+                //在這地方任務中止，表示 AGVS 檢查到設備有狀況所以不可執行
+                MCSCIMService.VehicleUnassignedReport(Agv.AgvIDStr, OrderData.TaskName);
                 await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.To_Station_Tag, ACTION_TYPE.Load, false, Agv.Name);
                 await AGVSSerivces.TRANSFER_TASK.LoadUnloadActionFinishReport(OrderData.TaskName, OrderData.From_Station_Tag, ACTION_TYPE.Unload, false, Agv.Name);
                 _SetOrderAsFaiiureState(result.message, result.AlarmCode, bypassOrderTransferedCheck: true);
