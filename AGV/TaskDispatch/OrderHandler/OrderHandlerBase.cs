@@ -83,7 +83,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
 
         internal static event EventHandler<OrderStartEvnetArgs> OnOrderStart;
 
-        private SECSConfigsService secsConfigsService = new SECSConfigsService();
+        public static SECSConfigsService secsConfigsService = new SECSConfigsService();
 
         protected Logger logger;
 
@@ -107,9 +107,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
             TagsTracking = new List<int>() { Agv.currentMapPoint.TagNumber };
             Agv.OnMapPointChanged += HandleAGVMapPointChanged;
             OrderStartEvnetArgs _OrderStartEventArgs = new OrderStartEvnetArgs(this);
-            OnOrderStart?.Invoke(this, _OrderStartEventArgs);
-            secsConfigsService = _OrderStartEventArgs.secsConfigsService;
-
+            //OnOrderStart?.Invoke(this, _OrderStartEventArgs);
+            //secsConfigsService = _OrderStartEventArgs.secsConfigsService;
             log($"OrderHandlerBase.StartOrder Invoke. Transfer Completed Result Codes=\r\n {secsConfigsService.transferReportConfiguration.ResultCodes.ToJson()}");
 
             Agv.NavigationState.ClearEstimatePathInfo();

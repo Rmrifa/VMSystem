@@ -18,6 +18,7 @@ using Microsoft.EntityFrameworkCore;
 using NLog;
 using NLog.Web;
 using VMSystem;
+using VMSystem.AGV.TaskDispatch.OrderHandler;
 using VMSystem.BackgroundServices;
 using VMSystem.Dispatch;
 using VMSystem.Services;
@@ -61,6 +62,8 @@ try
 {
     SECSConfigsService _secsConfigsService = new SECSConfigsService(Path.Combine(AGVSConfigulator.SysConfigs.CONFIGS_ROOT_FOLDER, "SECSConfigs"));
     _secsConfigsService.InitializeAsync();
+    
+    OrderHandlerBase.secsConfigsService = _secsConfigsService;
     var builder = WebApplication.CreateBuilder(args);
 
     ConfigurationInject.InjectChargeConfigs(builder);
@@ -115,7 +118,7 @@ try
     builder.Services.AddHostedService<AGVStatsuCollectBackgroundService>();
     builder.Services.AddHostedService<TrafficScopeService>();
     builder.Services.AddHostedService<VMSManageHostService>();
-    builder.Services.AddScoped<SECSConfigsService>(service => _secsConfigsService);
+    builder.Services.AddSingleton<SECSConfigsService>(service => _secsConfigsService);
     builder.Services.AddScoped<DedicateVehicleService>();
 
     var optimizedVehicleDispatcher = new clsOptimizeAGVDispatcher(AGVSConfigulator.ConfigsFilesFolder);

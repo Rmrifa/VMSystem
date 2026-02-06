@@ -14,6 +14,11 @@ namespace VMSystem.Controllers
     [ApiController]
     public class SystemController : ControllerBase
     {
+        SECSConfigsService sECSConfigsService;
+        public SystemController(SECSConfigsService sECSConfigsService)
+        {
+            this.sECSConfigsService = sECSConfigsService;
+        }
 
         [HttpGet("VMSAliveCheck")]
         public async Task<IActionResult> AliveCheckHttp()
@@ -106,6 +111,12 @@ namespace VMSystem.Controllers
         {
             VMSConfigsCompareHelper helper = new VMSConfigsCompareHelper();
             return helper.Compare(compareToDate);
+        }
+
+        [HttpPost("SECSConfigReloadInvoke")]
+        public async Task SECSConfigReloadInvoke()
+        {
+            _ = sECSConfigsService.InitializeAsync(readOnly: true);
         }
     }
 }
