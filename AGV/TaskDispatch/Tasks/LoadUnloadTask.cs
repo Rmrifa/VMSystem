@@ -216,7 +216,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             WaitAGVReachWorkStationMRE.Set();
             HandleAgvStatusDownWhenLoadUnload();
             base.HandleAGVStatusDown(sender, e);
-            waitReachPortCancelTokenSource.Cancel();
+            waitReachPortCancelTokenSource?.Cancel();
         }
 
         protected virtual async Task HandleAgvStatusDownWhenLoadUnload()
