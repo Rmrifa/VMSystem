@@ -9,6 +9,7 @@ using VMSystem.AGV.TaskDispatch.Tasks;
 using VMSystem.Extensions;
 using VMSystem.Services;
 using VMSystem.ViewModels;
+using VMSystem.VMS;
 using static VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace.OrderTransfer;
 
 namespace VMSystem.Extensions
@@ -294,8 +295,50 @@ namespace VMSystem.Extensions
                 var toStationPt = agv.CurrentRunningTask().OrderData.To_Station_Tag.GetMapPoint();
                 if (toStationPt == null)
                     return false;
-                return  toStationPt.IsHighestPriorityStation;
+                return toStationPt.IsHighestPriorityStation;
             }
+        }
+
+        public static int GetWaitingForMeAGVNum(this IAGV me)
+        {
+            var others = VMSManager.AllAGV.FilterOutAGVFromCollection(me);
+            return others.Count(v => v.NavigationState.currentConflicToAGV != null
+                                        && v.NavigationState.currentConflicToAGV.Name == me.Name);
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="me"></param>
+        /// <returns></returns>
+        public static int GetAGVNumAtAnotherSideOfCorridorPath(this IAGV me, MapPath myCorridorPath)
+        {
+            var _map = StaMap.Map;
+            var others = VMSManager.AllAGV.FilterOutAGVFromCollection(me);
+            //
+            return others.Count(v => v.NavigationState.IsWaitingConflicSolve && v.NavigationState.NextPathOccupyOfEstimatedPath.Any(p => p.EndPoint.GetIndexOfPoint(ref _map) == myCorridorPath.EndPtIndex));
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="vehicle"></param>
+        /// <returns></returns>
+        public static bool IsNeedGoThisPath(this IAGV vehicle, MapPath segment)
+        {
+
+            if (vehicle.main_state == clsEnums.MAIN_STATUS.DOWN || vehicle.online_state == clsEnums.ONLINE_STATE.OFFLINE ||
+                vehicle.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
+                return false;
+
+            PathFinder pf = new PathFinder();
+
+            var reuslt = pf.FindShortestPath(vehicle.currentMapPoint.TagNumber, vehicle.CurrentRunningTask().DestineTag);
+            if (reuslt == null || !reuslt.stations.Any())
+                return false;
+            Map refMap = StaMap.Map;
+            return reuslt.stations.ContainsPath(ref refMap, segment);
+            //
         }
     }
 }
