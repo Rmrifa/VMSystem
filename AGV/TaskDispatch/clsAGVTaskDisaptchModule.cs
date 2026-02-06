@@ -48,6 +48,7 @@ namespace VMSystem.AGV
             Disconnection,
             Initializing
         }
+        public CancellationTokenSource autoChargeDelayCts { get; set; } = new CancellationTokenSource();
 
         internal int previousNoUsableChargerTag = -1;
         public IAGV agv;
@@ -92,6 +93,7 @@ namespace VMSystem.AGV
         }
         private static SemaphoreSlim semaphore = new SemaphoreSlim(1, 1);
 
+
         /// <summary>
         /// 自動派AGV去充電
         /// 條件 : 運轉模式
@@ -105,7 +107,7 @@ namespace VMSystem.AGV
 
                 _waitAutoSearchStationFailDelaySignal.WaitOne();
 
-                if (SystemModes.RunMode == RUN_MODE.MAINTAIN)
+                if (agv.online_state == ONLINE_STATE.OFFLINE || SystemModes.RunMode == RUN_MODE.MAINTAIN)
                     continue;
 
                 if (_IsChargeStatesChecking)
@@ -122,7 +124,18 @@ namespace VMSystem.AGV
 
                 double speedUpRatio = SystemModes.IsProcessEmulationMode ? AGVSConfigulator.SysConfigs.ProcessFlowSimulationConfig.speedUpFactor : 1;
 
-                await Task.Delay(TimeSpan.FromSeconds(AGVSConfigulator.SysConfigs.AutoModeConfigs.AGVIdleTimeUplimitToExecuteChargeTask / speedUpRatio));
+                try
+                {
+                    autoChargeDelayCts = new CancellationTokenSource();
+                    await Task.Delay(TimeSpan.FromSeconds(AGVSConfigulator.SysConfigs.AutoModeConfigs.AGVIdleTimeUplimitToExecuteChargeTask / speedUpRatio), autoChargeDelayCts.Token);
+                }
+                catch (TaskCanceledException ex)
+                {
+                    logger.Warn($"等待自動充電 delay 期間被要求停止等待");
+                    if (SystemModes.RunMode == RUN_MODE.MAINTAIN || agv.online_state == ONLINE_STATE.OFFLINE || agv.main_state == MAIN_STATUS.DOWN)
+                        continue;
+                }
+
                 if (agv.IsAGVHasCargoOrHasCargoID(out string cstID) && !agv.currentMapPoint.IsCharge)
                 {
                     bool alarmAddedButNotChecked = DatabaseCaches.Alarms.UnCheckedAlarms.Any(al => al.Equipment_Name == agv.Name && al.AlarmCode == (int)ALARMS.Cannot_Auto_Parking_When_AGV_Has_Cargo);
@@ -645,6 +658,7 @@ namespace VMSystem.AGV
         }
 
         public string ExecutingTaskName { get; set; } = "";
+
         private bool GenerateChargeOrderAfterAvoidParking;
         private CancellationTokenSource genChargeOrderAfterAvoidParkCancelTokenSource = new CancellationTokenSource();
 

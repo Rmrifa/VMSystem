@@ -563,6 +563,7 @@ namespace VMSystem.AGV
                     }
                     else
                     {
+                        taskDispatchModule.AbortAutoChargeDelayWait();
                         StaMap.UnRegistPointsOfAGVRegisted(this, true);
                         //TryDisableOccupiedRackColumn();
                     }
@@ -616,6 +617,7 @@ namespace VMSystem.AGV
                 {
                     _ = Task.Run(async () =>
                     {
+                        taskDispatchModule.AbortAutoChargeDelayWait();
                         agvDownNotificationKey = await this.SendNotification("Down!", "狀態異常");
                     });
                     _ = Task.Run(() =>

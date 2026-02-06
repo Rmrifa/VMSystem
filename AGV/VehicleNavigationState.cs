@@ -253,17 +253,18 @@ namespace VMSystem.AGV
         private List<MapRectangle> GeneratePathConverGeometry(List<MapPoint> navingPathToCalculate, double length, double width, double rotateLen, double firstRotateSquareLen
                                                                 , bool isUseForCalculateConflic, bool useHalfLenOfEndPoint = false)
         {
+            var _navingPathToCalculateClone = navingPathToCalculate.ToList();
 
-            if (useHalfLenOfEndPoint && navingPathToCalculate.Count() >= 2)
+            if (useHalfLenOfEndPoint && _navingPathToCalculateClone.Count() >= 2)
             {
                 //將最後一個點的座標往前
-                PointF lastPtF = new PointF((float)navingPathToCalculate.Last().X, (float)navingPathToCalculate.Last().Y);
-                PointF lastSecondaryPtF = new PointF((float)navingPathToCalculate[navingPathToCalculate.Count() - 2].X, (float)navingPathToCalculate[navingPathToCalculate.Count() - 2].Y);
+                PointF lastPtF = new PointF((float)_navingPathToCalculateClone.Last().X, (float)_navingPathToCalculateClone.Last().Y);
+                PointF lastSecondaryPtF = new PointF((float)_navingPathToCalculateClone[_navingPathToCalculateClone.Count() - 2].X, (float)_navingPathToCalculateClone[_navingPathToCalculateClone.Count() - 2].Y);
 
                 PointF newLastPtF = MoveTowards(lastSecondaryPtF, lastPtF, (float)(length / 2.0));
 
-                navingPathToCalculate.Last().X = newLastPtF.X;
-                navingPathToCalculate.Last().Y = newLastPtF.Y;
+                _navingPathToCalculateClone.Last().X = newLastPtF.X;
+                _navingPathToCalculateClone.Last().Y = newLastPtF.Y;
 
                 PointF MoveTowards(PointF A, PointF B, float distance)
                 {
@@ -290,21 +291,21 @@ namespace VMSystem.AGV
                 }
             }
 
-            navingPathToCalculate = navingPathToCalculate.DistinctBy(pt => pt.TagNumber).ToList();
+            _navingPathToCalculateClone = _navingPathToCalculateClone.DistinctBy(pt => pt.TagNumber).ToList();
             List<MapRectangle> outputs = new List<MapRectangle>();
-            var lastPt = navingPathToCalculate.Last();
+            var lastPt = _navingPathToCalculateClone.Last();
             double finalTheta = lastPt.Direction;
             double agvCurrentAngle = Vehicle.states.Coordination.Theta;
 
-            if (willRotation(agvCurrentAngle, getFirstForwardTheta(navingPathToCalculate)))
-                outputs.Add(Tools.CreateSquare(navingPathToCalculate.First(), firstRotateSquareLen)); //判斷開始導航時是否先旋轉面向下一個點
+            if (willRotation(agvCurrentAngle, getFirstForwardTheta(_navingPathToCalculateClone)))
+                outputs.Add(Tools.CreateSquare(_navingPathToCalculateClone.First(), firstRotateSquareLen)); //判斷開始導航時是否先旋轉面向下一個點
 
-            outputs.AddRange(Tools.GetPathRegionsWithRectangle(navingPathToCalculate, width, length).Where(p => !double.IsNaN(p.Theta)).ToList()); //所有路徑連線的涵蓋矩形
+            outputs.AddRange(Tools.GetPathRegionsWithRectangle(_navingPathToCalculateClone, width, length).Where(p => !double.IsNaN(p.Theta)).ToList()); //所有路徑連線的涵蓋矩形
 
             //所有會旋轉的轉角
-            for (int i = 0; i < navingPathToCalculate.Count; i++)
+            for (int i = 0; i < _navingPathToCalculateClone.Count; i++)
             {
-                var line = navingPathToCalculate.Skip(i).Take(3).ToList();
+                var line = _navingPathToCalculateClone.Skip(i).Take(3).ToList();
                 if (line.Count() == 3)
                 {
                     double forwardTheta_1 = Tools.CalculationForwardAngle(line[0], line[1]);
@@ -318,12 +319,12 @@ namespace VMSystem.AGV
                 }
             }
 
-            var rect = Tools.CreateRectangle(lastPt.X, lastPt.Y, getLastForwardTheta(navingPathToCalculate), width, length, lastPt.TagNumber, lastPt.TagNumber);
+            var rect = Tools.CreateRectangle(lastPt.X, lastPt.Y, getLastForwardTheta(_navingPathToCalculateClone), width, length, lastPt.TagNumber, lastPt.TagNumber);
             outputs.Add(rect);
 
             //判斷最後是否旋轉或一律視作會旋轉 (保守VS奔放)
             //if (willRotation(finalTheta, getLastForwardTheta(navingPathToCalculate)))
-            outputs.Add(Tools.CreateSquare(navingPathToCalculate.Last(), rotateLen));
+            outputs.Add(Tools.CreateSquare(_navingPathToCalculateClone.Last(), rotateLen));
 
 
             return outputs;
@@ -412,7 +413,22 @@ namespace VMSystem.AGV
         internal bool IsWaitingForLeaveWorkStationTimeout = false;
 
         private Stopwatch _LeaveWorkStationWaitTimer = new Stopwatch();
-        internal IAGV? currentConflicToAGV;
+        private IAGV? _currentConflicToAGV;
+        internal IAGV? currentConflicToAGV
+        {
+            get => _currentConflicToAGV;
+            set
+            {
+                if (_currentConflicToAGV?.Name != value?.Name)
+                {
+                    _currentConflicToAGV = value;
+                    if (_currentConflicToAGV != null)
+                    {
+                        _currentConflicToAGV.taskDispatchModule.AbortAutoChargeDelayWait();
+                    }
+                }
+            }
+        }
 
         public bool IsWaitingForLeaveWorkStation
         {

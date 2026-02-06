@@ -35,6 +35,12 @@ namespace VMSystem.AGV.TaskDispatch
         public Task<int> TryAppendTasksToQueue(List<clsTaskDto> tasksCollection);
         Task<(bool confrim, ALARMS alarm_code)> CheckTaskOrderContentAndTryFindBestWorkStation(clsTaskDto _ExecutingTask);
         void HandleDestineStartChangeEvent(object? sender, int e);
+        CancellationTokenSource autoChargeDelayCts { get; protected set; }
+
+        internal void AbortAutoChargeDelayWait()
+        {
+            autoChargeDelayCts?.Cancel();
+        }
     }
 
     public class clsWaitingInfo
@@ -104,5 +110,6 @@ namespace VMSystem.AGV.TaskDispatch
         {
             SetStatusWaitingConflictPointRelease(new List<int>(), message);
         }
+
     }
 }

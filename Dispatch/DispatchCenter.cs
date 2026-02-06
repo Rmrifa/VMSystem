@@ -54,20 +54,21 @@ namespace VMSystem.Dispatch
             VehicleNavigationState.OnAGVStartWaitConflicSolve += TrafficDeadLockMonitor.HandleVehicleStartWaitConflicSolve;
             VehicleNavigationState.OnAGVNoWaitConflicSolve += TrafficDeadLockMonitor.HandleVehicleNoWaitConflicSolve;
 
-            SystemModes.OnRunModeON += () => StartVehiclesQueueingOrderMonitor();
-            SystemModes.OnRunModeOFF += () => StopVehiclesQueueingOrderMonitor();
+            SystemModes.OnRunModeON += () => HandleStartRunMode();
+            SystemModes.OnRunModeOFF += () => HandleStartMaintainMode();
 
         }
 
-        public static void StartVehiclesQueueingOrderMonitor()
+        public static void HandleStartRunMode()
         {
             if (!TrafficControlCenter.TrafficControlParameters.Experimental.OrderTransfer.TransferQueueingOrderOfAGV)
                 return;
             queueingOrderMonitor.StartMonitoring();
         }
-        public static void StopVehiclesQueueingOrderMonitor()
+        public static void HandleStartMaintainMode()
         {
             queueingOrderMonitor.StopMonitor();
+            VMSManager.AllAGV.ToList().ForEach(agv => agv.taskDispatchModule.AbortAutoChargeDelayWait());
         }
 
         public static async Task<IReadOnlyList<MapPoint>> MoveToDestineDispatchRequest(IAGV vehicle, MapPoint startPoint, MapPoint goalPoint, clsTaskDto taskDto, VehicleMovementStage stage, GOAL_SELECT_METHOD goalSelectMethod = GOAL_SELECT_METHOD.TO_POINT_INFRONT_OF_GOAL, bool isNavigationLostTimeout = false)
@@ -375,7 +376,7 @@ namespace VMSystem.Dispatch
                         try
                         {
                             isTooCloseWithVehicleEntryPointOFWorkStation = atWorkStationVehicles.Select(_vehicle => StaMap.GetPointByTagNumber(vehicle.CurrentRunningTask().TaskDonwloadToAGV.Homing_Trajectory.First().Point_ID))
-                                                 .Any(point => point.GetCircleArea(ref vehicle, vehicle.NavigationState.lengthWithExpand/vehicle.NavigationState.vehicleLength).IsIntersectionTo(vehicle.AGVRotaionGeometry));
+                                                 .Any(point => point.GetCircleArea(ref vehicle, vehicle.NavigationState.lengthWithExpand / vehicle.NavigationState.vehicleLength).IsIntersectionTo(vehicle.AGVRotaionGeometry));
                         }
                         catch (Exception)
                         {
