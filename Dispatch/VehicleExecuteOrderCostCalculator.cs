@@ -1,4 +1,5 @@
 ﻿using AGVSystemCommonNet6.AGVDispatch;
+using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.MAP;
 using VMSystem.AGV;
 using VMSystem.Extensions;
@@ -11,8 +12,51 @@ namespace VMSystem.Dispatch
 {
     public class VehicleExecuteOrderCostCalculator
     {
+        //double taskRatio = Math.Min(pendingTasksCount / 50.0, 1.0); // 任務越多，分流重要性越高
+        //double vehicleRatio = Math.Min(activeVehicleCount / 20.0, 1.0); // 車越多，熱點擁塞越重要
+        //weights.completionTimeCostWeight = baseCompletionTimeWeight * (1 - taskRatio * 0.5);
+        //weights.congestionConstWeight = baseCongestionWeight + taskRatio * 0.5 + vehicleRatio * 0.3;
         CostCalculateWeights weights => TrafficControlCenter.TrafficControlParameters.vehicleAssignmentPolicy.costWeights;
+        DynamicWeightAdjustRatio dynamicWeightAdjustRatio => TrafficControlCenter.TrafficControlParameters.vehicleAssignmentPolicy.dynamicWeightAdjustRatio;
 
+        /// <summary>
+        /// 任務越多，分流重要性越高 
+        /// </summary>
+        double currentTaskRatio
+        {
+            get
+            {
+                int pendingTaskCount = DatabaseCaches.TaskCaches.InCompletedTasks.Count;
+                return Math.Min((double)pendingTaskCount / (double)dynamicWeightAdjustRatio.TASK_COUNT_FOR_FULL_PRESSURE, 1.0);
+            }
+        }
+        /// <summary>
+        ///  車越多，熱點擁塞越重要
+        /// </summary>
+        double vehicleRatio
+        {
+            get
+            {
+                int currentActiveVehicleCount = VMSManager.AllAGV.Count(vehicle => vehicle.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING);
+                return Math.Min((double)currentActiveVehicleCount / (double)dynamicWeightAdjustRatio.VEHICLE_COUNT_FOR_FULL_TRAFFIC, 1.0); // 車越多，熱點擁塞越重要
+            }
+        }
+        double completionTimeConstWeight
+        {
+            get
+            {
+                return weights.completionTimeCostWeight * (1 - currentTaskRatio * dynamicWeightAdjustRatio.MAX_COMPLETION_REDUCE); ;
+            }
+        }
+        double congestionConstWeight
+        {
+            //weights.congestionConstWeight = baseCongestionWeight + taskRatio * 0.5 + vehicleRatio * 0.3;
+
+            get
+            {
+                return weights.congestionConstWeight + currentTaskRatio * dynamicWeightAdjustRatio.MAX_COMPLETION_REDUCE + vehicleRatio * dynamicWeightAdjustRatio.MAX_CONGESTION_INCREASE;
+            }
+        }
         /// <summary>
         /// 越前面成本越低
         /// </summary>
@@ -42,8 +86,8 @@ namespace VMSystem.Dispatch
                 double normDist = avgDist == 0 ? 0 : s.distance / avgDist;
                 double normCong = avgCong == 0 ? 0 : s.congestion / avgCong;
 
-                double cost = weights.completionTimeCostWeight * normDist +
-                              weights.congestionConstWeight * normCong;
+                double cost = completionTimeConstWeight * normDist +
+                              congestionConstWeight * normCong;
 
                 return cost;
             }).ToList();
