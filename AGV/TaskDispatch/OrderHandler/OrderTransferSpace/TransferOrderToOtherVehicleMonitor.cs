@@ -62,13 +62,9 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                 var pathToDest = pathFinder.FindShortestPath(order.From_Station_Tag, order.To_Station_Tag, options);
                 double totalDistance = pathToSource.total_travel_distance + pathToDest.total_travel_distance;
 
-                List<IAGV> candicatesVehicles = OtherVehicles.Where(vehicle => filter(vehicle)).ToList();
-                Dictionary<IAGV, double> costMap = candicatesVehicles.ToDictionary(agv => agv, agv => costCalculator.GetCostWhenOrderAdd(agv, this.order));
-                costMap.Add(orderOwner, totalDistance);
-                costMap = costMap.OrderBy(p => p.Value).ToDictionary(p => p.Key, p => p.Value);
+                List<IAGV> candicatesVehicles = VMSManager.AllAGV.Where(vehicle => filter(vehicle)).ToList();
 
-
-                candicatesVehicles = costMap.Keys.ToList();
+                candicatesVehicles = costCalculator.GetAGVSortByCost(this.order, candicatesVehicles).ToList();
                 //評估是否有其他車輛當前位置
                 double distanceToWorkStationOfOwner = GetTravelDistanceToTargetWorkStation(orderOwner);
 
@@ -101,14 +97,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                 if (candicatesVehicles.Any())
                     betterVehicle = candicatesVehicles.First();
 
-                betterVehicle = betterVehicle == orderOwner ? null : betterVehicle;
-
-                if (betterVehicle != null)
-                {
-                    string _distanceEvealuation = string.Join(",", costMap.OrderBy(kp => kp.Key.Name).Select(kp => $"{kp.Key.Name}-{kp.Value}m").ToList());
-                    Log($"Better Vehicle Found=>{betterVehicle.Name}.Distances to target workstation of origin order owner:{distanceToWorkStationOfOwner}m|| Distances to target workstation of candicators: {_distanceEvealuation}");
-                }
-
+                betterVehicle = betterVehicle.Name == orderOwner.Name ? null : betterVehicle;
                 return (betterVehicle != null, betterVehicle);
             }
             finally

@@ -265,7 +265,7 @@ namespace VMSystem.Dispatch
             {
                 return (speficVehicle, true);
             }
-            List<IAGV> agvSortedByDistance = new List<IAGV>();
+            List<IAGV> agvSortedByCostCalculate = new List<IAGV>();
             try
             {
                 List<object> temp = new List<object>();
@@ -277,34 +277,15 @@ namespace VMSystem.Dispatch
 
                 VehicleExecuteOrderCostCalculator costCalculator = new();
 
-                Dictionary<IAGV, double> costMap = agvCandicators.ToDictionary(agv => agv, agv => costCalculator.GetCostWhenOrderAdd(agv, taskDto))
-                                                                 .OrderBy(p => p.Value)
-                                                                 .ToDictionary(p => p.Key, p => p.Value);
-                agvSortedByDistance = costMap.Keys.ToList();
-                //foreach (IAGV agv in agvCandicators)
-                //{
-                //    try
-                //    {
-                //        double distance = Tools.ElevateDistanceToGoalStation(goalStation, goalSlotHeight, agv);
-                //        if (distance != double.MaxValue)
-                //            agvDistance.TryAdd(agv, distance);
-                //    }
-                //    catch
-                //    {
-                //    }
-                //}
+                agvSortedByCostCalculate = costCalculator.GetAGVSortByCost(taskDto, agvCandicators).ToList();
 
-                //agvSortedByDistance = agvDistance.OrderByDescending(agv => agv.Key.online_state)
-                //                                 .ThenBy(agv => agv.Value)
-                //                                 .Select(kp => kp.Key)
-                //                                 .ToList();
             }
             catch (Exception ex)
             {
                 throw;
             }
 
-            var AGVListRemoveTaskAGV = agvSortedByDistance.Where(item => !List_ExceptAGV.Contains(item.Name));
+            var AGVListRemoveTaskAGV = agvSortedByCostCalculate.Where(item => !List_ExceptAGV.Contains(item.Name));
             AGVListRemoveTaskAGV = AGVListRemoveTaskAGV.Where(item => item.states.AGV_Status != MAIN_STATUS.Charging || item.states.AGV_Status == MAIN_STATUS.Charging);
 
             if ((taskDto.Action == ACTION_TYPE.Unload || taskDto.Action == ACTION_TYPE.Load || taskDto.Action == ACTION_TYPE.Carry) && taskDto.To_Station_AGV_Type != AGV_TYPE.Any)

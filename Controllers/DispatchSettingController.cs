@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using VMSystem.Dispatch;
 using VMSystem.Dispatch.Configurations;
 using VMSystem.Dispatch.VehicleAssignmentRules;
+using VMSystem.TrafficControl;
+using VMSystem.TrafficControl.Parameters;
+using static VMSystem.TrafficControl.Parameters.clsTrafficControlParameters;
 
 namespace VMSystem.Controllers
 {
@@ -16,6 +19,33 @@ namespace VMSystem.Controllers
         {
             _optimizeAGVDispatcher = optimizeAGVDispatcher;
         }
+
+        [HttpGet("TrafficControlParameters")]
+        public async Task<clsTrafficControlParameters> GetTrafficControlParameters()
+        {
+            return TrafficControlCenter.TrafficControlParameters;
+        }
+
+        [HttpPost("TrafficControlParameters")]
+        public async Task<clsTrafficControlParameters> UpdateTrafficControlParameters([FromBody] clsTrafficControlParameters parameters)
+        {
+            TrafficControlCenter.UpdateTrafficControlParameters(parameters);
+            return TrafficControlCenter.TrafficControlParameters;
+        }
+
+        [HttpGet("VehicleAssignmentPolicy")]
+        public async Task<VehicleAssignmentPolicy> GetVehicleAssignmentPolicy()
+        {
+            return TrafficControlCenter.TrafficControlParameters.vehicleAssignmentPolicy;
+        }
+
+        [HttpPost("VehicleAssignmentPolicy")]
+        public async Task<VehicleAssignmentPolicy> UpdateVehicleAssignmentPolicy([FromBody] VehicleAssignmentPolicy policy)
+        {
+            TrafficControlCenter.UpdateVehicleAssignmentPolicy(policy);
+            return TrafficControlCenter.TrafficControlParameters.vehicleAssignmentPolicy;
+        }
+
         [HttpGet("GetEQStationDedicatedSetting")]
         public async Task<List<EQStationDedicatedSetting>> GetEQStationDedicatedSetting()
         {
@@ -41,5 +71,6 @@ namespace VMSystem.Controllers
             _optimizeAGVDispatcher.UpdateVehicleAssignmentRules(rules);
             return _optimizeAGVDispatcher.vehicleAssignmentRules;
         }
+
     }
 }

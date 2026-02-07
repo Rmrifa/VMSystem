@@ -3,6 +3,7 @@ using AGVSystemCommonNet6.Utilis.Snap;
 using System;
 using System.Collections.Generic;
 using VMSystem.TrafficControl;
+using VMSystem.TrafficControl.Parameters;
 
 namespace VMSystem
 {

@@ -24,6 +24,7 @@ using VMSystem.Dispatch;
 using VMSystem.Dispatch.Regions;
 using VMSystem.Extensions;
 using VMSystem.TrafficControl.ConflicDetection;
+using VMSystem.TrafficControl.Parameters;
 using VMSystem.TrafficControl.Solvers;
 using VMSystem.VMS;
 using static AGVSystemCommonNet6.clsEnums;
@@ -31,6 +32,7 @@ using static AGVSystemCommonNet6.MAP.MapPoint;
 using static AGVSystemCommonNet6.MAP.PathFinder;
 using static VMSystem.AGV.TaskDispatch.Tasks.clsLeaveFromWorkStationConfirmEventArg;
 using static VMSystem.AGV.VehicleNavigationState;
+using static VMSystem.TrafficControl.Parameters.clsTrafficControlParameters;
 
 namespace VMSystem.TrafficControl
 {
@@ -42,6 +44,7 @@ namespace VMSystem.TrafficControl
 
         static Logger logger = LogManager.GetCurrentClassLogger();
         static string vehicleLaserRangeConfigFilePath => Path.Combine(AGVSConfigulator.ConfigsFilesFolder, "VehicleLaserRange.json");
+        static string TrafficControlParamsJsonFilefullFileName => Path.Combine(AGVSConfigulator.ConfigsFilesFolder, "TrafficControlParams.json");
 
         internal static void Initialize()
         {
@@ -91,19 +94,36 @@ namespace VMSystem.TrafficControl
 
         private static void LoadTrafficControlParameters()
         {
-            string _fullFileName = Path.Combine(AGVSConfigulator.ConfigsFilesFolder, "TrafficControlParams.json");
+            string _fullFileName = TrafficControlParamsJsonFilefullFileName;
             if (File.Exists(_fullFileName))
             {
                 TrafficControlParameters = JsonConvert.DeserializeObject<clsTrafficControlParameters>(File.ReadAllText(_fullFileName));
             }
 
-            File.WriteAllText(_fullFileName, JsonConvert.SerializeObject(TrafficControlParameters, Formatting.Indented));
+            SaveTrafficControlParams();
             TrafficControlParametersChangedWatcher = new FileSystemWatcher(AGVSConfigulator.ConfigsFilesFolder, "TrafficControlParams.json");
             TrafficControlParametersChangedWatcher.Changed += TrafficControlParametersChangedWatcher_Changed;
             TrafficControlParametersChangedWatcher.EnableRaisingEvents = true;
             logger.Debug("TrafficControlCenter Load TrafficControl Parameters done");
         }
 
+        internal static void UpdateTrafficControlParameters(clsTrafficControlParameters parameters)
+        {
+            TrafficControlParameters = parameters;
+            SaveTrafficControlParams();
+        }
+        public static void UpdateVehicleAssignmentPolicy(VehicleAssignmentPolicy policy)
+        {
+            TrafficControlParameters.vehicleAssignmentPolicy = policy;
+            SaveTrafficControlParams();
+        }
+
+        static void SaveTrafficControlParams()
+        {
+            string _fullFileName = TrafficControlParamsJsonFilefullFileName;
+            File.WriteAllText(_fullFileName, JsonConvert.SerializeObject(TrafficControlParameters, Formatting.Indented));
+
+        }
         private static void LoadVehicleLaserRangeParameters()
         {
             LaserRangeSet configs = new LaserRangeSet();
@@ -622,5 +642,6 @@ namespace VMSystem.TrafficControl
                 return alarmReturn;
             }
         }
+
     }
 }

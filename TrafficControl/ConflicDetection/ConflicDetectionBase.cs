@@ -3,9 +3,10 @@ using AGVSystemCommonNet6.MAP;
 using AGVSystemCommonNet6.MAP.Geometry;
 using VMSystem.AGV;
 using VMSystem.VMS;
-using static VMSystem.TrafficControl.clsTrafficControlParameters;
+using static VMSystem.TrafficControl.Parameters.clsTrafficControlParameters;
 using NLog;
 using VMSystem.Extensions;
+using VMSystem.TrafficControl.Parameters;
 
 namespace VMSystem.TrafficControl.ConflicDetection
 {
