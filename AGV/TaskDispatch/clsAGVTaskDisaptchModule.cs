@@ -79,6 +79,7 @@ namespace VMSystem.AGV
                 }
             }
         }
+        DateTime lastStatusErrorTime = DateTime.MaxValue;
         public AGV_ORDERABLE_STATUS OrderExecuteState
         {
             get => previous_OrderExecuteState;
@@ -88,6 +89,7 @@ namespace VMSystem.AGV
                 {
                     previous_OrderExecuteState = value;
                     logger.Info($"{agv.Name} Order Execute State Changed to {value}(System Run Mode={SystemModes.RunMode}");
+                    lastStatusErrorTime = value == AGV_ORDERABLE_STATUS.AGV_STATUS_ERROR ? DateTime.Now : DateTime.MaxValue;
                 }
             }
         }
@@ -380,10 +382,10 @@ namespace VMSystem.AGV
             get
             {
                 return taskList.Where(tk => tk.State == TASK_RUN_STATUS.WAIT)
-                                                                    .OrderByDescending(task => task.Priority)
-                                                                    .ThenBy(task => task.RecieveTime)
-                                                                    .Where(tk => tk.DesignatedAGVName == agv.Name)
-                                                                    .ToList();
+                                                                .OrderByDescending(task => task.Priority)
+                                                                .ThenBy(task => task.RecieveTime)
+                                                                .Where(tk => tk.DesignatedAGVName == agv.Name)
+                                                                .ToList();
             }
         }
         protected virtual async Task TaskAssignWorker()
@@ -539,6 +541,8 @@ namespace VMSystem.AGV
                                 OrderHandler.OnTaskCanceled += OrderHandler_OnTaskCanceled;
                                 OrderHandler.OnOrderFinish += OrderHandler_OnOrderFinish;
                                 OrderExecuteState = AGV_ORDERABLE_STATUS.EXECUTING;
+
+                                _ = CheckAndTryReleaseLastOrderIfVeryBusy();
                                 // _taskListFromAGVS.RemoveAt(_taskListFromAGVS.FindIndex(tk => tk.TaskName == _ExecutingTask.TaskName));
                                 await Task.Delay(1000);
                                 break;
@@ -557,6 +561,14 @@ namespace VMSystem.AGV
                                 break;
                             case AGV_ORDERABLE_STATUS.AGV_STATUS_ERROR:
                                 OrderHandler.RunningTask.UpdateStateDisplayMessage("STATUS_ERROR");
+
+                                if ((DateTime.Now - lastStatusErrorTime).TotalSeconds > 10 && TasksByPriority.Any())
+                                {
+                                    bool isagvHasCargo = agv.IsAGVHasCargoOrHasCargoID(out _);
+                                    await CheckAndTryReleaseLastOrderIfVeryBusy(forceAllRelease: isagvHasCargo, 1, reason: $"因 {agv.Name} 狀態異常({agv.main_state})");
+                                    lastStatusErrorTime = DateTime.Now;
+                                }
+
                                 break;
                             case AGV_ORDERABLE_STATUS.NO_ORDER:
                                 bool isCharging = agv.main_state == clsEnums.MAIN_STATUS.Charging;
@@ -602,6 +614,75 @@ namespace VMSystem.AGV
                 }
             });
         }
+
+        private async Task CheckAndTryReleaseLastOrderIfVeryBusy(bool forceAllRelease = false, int queueOrderThres = 2, string reason = "因柱列任務數過多")
+        {
+            try
+            {
+                if (SystemModes.RunMode != RUN_MODE.RUN || !TasksByPriority.Any())
+                    return;
+
+                var notExecuteCarryOrders = TasksByPriority.Where(order => order.Action == ACTION_TYPE.Carry).ToList();
+
+                if (forceAllRelease)
+                {
+                    for (int i = 0; i < notExecuteCarryOrders.Count; i++)
+                    {
+
+                        await _ProcessRelease(notExecuteCarryOrders[i]);
+                    }
+                }
+                else
+                {
+                    if (notExecuteCarryOrders.Count >= queueOrderThres)
+                    {
+                        var lastOrder = notExecuteCarryOrders.FirstOrDefault();
+                        if (lastOrder == null)
+                            return;
+
+                        await _ProcessRelease(lastOrder);
+                    }
+
+                }
+
+                async Task _ProcessRelease(clsTaskDto _order)
+                {
+                    if (_order == null)
+                        return;
+
+                    var lastOrderToRemove = taskList.FirstOrDefault(order => order.TaskName == _order.TaskName);
+                    if (lastOrderToRemove == null)
+                        return;
+
+                    logger.Warn($"{reason}，將任務-{lastOrderToRemove.TaskName} 釋出給調度中心重新指派車輛(Maybe rollback to...)");
+                    taskList.Remove(lastOrderToRemove);
+                    lastOrderToRemove.DesignatedAGVName = string.Empty;
+                    await ReleaseOrder(lastOrderToRemove);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex);
+            }
+            finally
+            {
+            }
+
+        }
+
+        private async Task ReleaseOrder(clsTaskDto order)
+        {
+            DBDataService.OperationResult result = await AGVSSerivces.DATABASE.ModifyTaskDto(order);
+
+            if (!result.IsSuccess)
+            {
+                order.DesignatedAGVName = agv.Name;
+                taskList.Add(order);//加回來
+
+                logger.Warn($"任務 {order.TaskName} 釋出失敗(呼叫 AGVS API 修改資料庫失敗)，重新返回柱列");
+            }
+        }
+
         private async void OrderHandler_OnOrderFinish(object? sender, OrderHandlerBase e)
         {
             var order = OrderHandler.OrderData.Clone();

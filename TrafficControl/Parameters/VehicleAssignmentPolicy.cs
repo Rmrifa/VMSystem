@@ -26,14 +26,10 @@ namespace VMSystem.TrafficControl.Parameters
             public double completionTimeCostWeight { get; set; } = 1;
 
             /// <summary>
-            /// 控制系統對「路徑同時間重疊」的敏感度。(精準減少互相等待)
-            /// </summary>
-            public double trafficOverlapTimeConstWeight { get; set; } = 1;
-
-            /// <summary>
             /// 控制系統對「熱門路段 / 被多台車經過的 tag」的敏感度 (平衡路徑流量、避免擁擠)
             /// </summary>
-            public double congestionConstWeight { get; set; } = 1;
+            public double congestionConstWeight { get; set; } = 0;
+            public double lodingConstWeight { get; set; } = 0;
 
         }
 
@@ -70,6 +66,11 @@ namespace VMSystem.TrafficControl.Parameters
             /// 例如：0.3 表示在高壓情況下，壅塞避讓的重要性最多可提高 30%，
             /// 使車輛優先選擇較分散、較不擁擠的路線。
             public double MAX_CONGESTION_INCREASE { get; set; } = 0.3;
+
+            /// <summary>
+            /// 一台車身上累積到幾筆「等待中的 Carry 任務」時，視為「已經滿載」
+            /// </summary>
+            public int TASK_PER_AGV_FULL_LOAD { get; set; } = 3;
         }
     }
 

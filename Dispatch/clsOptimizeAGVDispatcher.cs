@@ -123,9 +123,17 @@ namespace VMSystem.Dispatch
                         List<clsTaskDto> taskOrderedByPriority = _taskList_waiting_and_no_DesignatedAGV.OrderByDescending(task => task.Priority)
                                                                                                        .ThenBy(t => t.RecieveTime.Ticks)
                                                                                                        .ToList();
+
+
+                        List<string> CannotAssignOrderAGVNames = new List<string>();
+                        List<string> downOrofflineAgvNames = VMSManager.AllAGV.Where(agv => agv.main_state == MAIN_STATUS.DOWN || agv.online_state == ONLINE_STATE.OFFLINE)
+                                                                              .Select(agv => agv.Name)
+                                                                              .ToList();
+
+                        CannotAssignOrderAGVNames.AddRange(downOrofflineAgvNames);
+
                         for (int i = 0; i < taskOrderedByPriority.Count(); i++)
                         {
-                            List<string> CannotAssignOrderAGVNames = new List<string>();
 
                             var _taskDto = taskOrderedByPriority[i];
                             if (_taskDto.DesignatedAGVName != "")
@@ -272,6 +280,9 @@ namespace VMSystem.Dispatch
 
                 IReadOnlyList<IAGV> agvCandicators = VMSManager.AllAGV.Where(agv => (EQAcceptEQTypes.Contains(AGV_TYPE.Any) || EQAcceptEQTypes.Contains(agv.model)) && agv.online_state == ONLINE_STATE.ONLINE && !agv.IsSolvingTrafficInterLock)
                                                                       .ToList();
+
+                if (!agvCandicators.Any())
+                    return (null, false);
 
                 ConcurrentDictionary<IAGV, double> agvDistance = new ConcurrentDictionary<IAGV, double>();
 

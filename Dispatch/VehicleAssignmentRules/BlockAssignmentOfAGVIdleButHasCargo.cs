@@ -12,7 +12,7 @@ namespace VMSystem.Dispatch.VehicleAssignmentRules
     {
         protected override HashSet<IAGV> _GetNotAssignedVehiclesImp()
         {
-            return VMSManager.AllAGV.Where(agv => agv.states.AGV_Status == MAIN_STATUS.IDLE && (agv.states.Cargo_Status == 1 || agv.states.CSTID.Any(id => id != string.Empty)))
+            return VMSManager.AllAGV.Where(agv => agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING && (agv.states.Cargo_Status == 1 || agv.states.CSTID.Any(id => id != string.Empty)))
                                     .ToHashSet();
         }
     }
