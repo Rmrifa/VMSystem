@@ -60,6 +60,7 @@ namespace VMSystem.AGV
 
         private AGV_ORDERABLE_STATUS previous_OrderExecuteState = AGV_ORDERABLE_STATUS.AGV_STATUS_ERROR;
         private bool _IsChargeTaskNotExcutableCauseCargoExist = false;
+        static int TASK_PER_AGV_FULL_LOAD => TrafficControlCenter.TrafficControlParameters.vehicleAssignmentPolicy.dynamicWeightAdjustRatio.TASK_PER_AGV_FULL_LOAD;
         private bool IsChargeTaskNotExcutableCauseCargoExist
         {
             get => _IsChargeTaskNotExcutableCauseCargoExist;
@@ -565,7 +566,7 @@ namespace VMSystem.AGV
                                 if ((DateTime.Now - lastStatusErrorTime).TotalSeconds > 10 && TasksByPriority.Any())
                                 {
                                     bool isagvHasCargo = agv.IsAGVHasCargoOrHasCargoID(out _);
-                                    await CheckAndTryReleaseLastOrderIfVeryBusy(forceAllRelease: isagvHasCargo, 1, reason: $"因 {agv.Name} 狀態異常({agv.main_state})");
+                                    await CheckAndTryReleaseLastOrderIfVeryBusy(forceAllRelease: isagvHasCargo,  reason: $"因 {agv.Name} 狀態異常({agv.main_state})");
                                     lastStatusErrorTime = DateTime.Now;
                                 }
 
@@ -615,7 +616,7 @@ namespace VMSystem.AGV
             });
         }
 
-        private async Task CheckAndTryReleaseLastOrderIfVeryBusy(bool forceAllRelease = false, int queueOrderThres = 2, string reason = "因柱列任務數過多")
+        private async Task CheckAndTryReleaseLastOrderIfVeryBusy(bool forceAllRelease = false, string reason = "因柱列任務數過多")
         {
             try
             {
@@ -634,7 +635,7 @@ namespace VMSystem.AGV
                 }
                 else
                 {
-                    if (notExecuteCarryOrders.Count >= queueOrderThres)
+                    if (notExecuteCarryOrders.Count >= TASK_PER_AGV_FULL_LOAD)
                     {
                         var lastOrder = notExecuteCarryOrders.FirstOrDefault();
                         if (lastOrder == null)
