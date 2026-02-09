@@ -64,10 +64,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
 
                 List<IAGV> candicatesVehicles = VMSManager.AllAGV.Where(vehicle => filter(vehicle)).ToList();
 
-                candicatesVehicles = costCalculator.GetAGVSortByCost(this.order, candicatesVehicles).ToList();
-                //評估是否有其他車輛當前位置
-                double distanceToWorkStationOfOwner = GetTravelDistanceToTargetWorkStation(orderOwner);
-
+                IReadOnlyList<(IAGV agv, double cost)> costCalculateResult = costCalculator.GetCostCalculateReulst(this.order, candicatesVehicles);
                 //若當前已註冊到終點(取放貨站點的進入點)) 也結束轉移追蹤
 
                 MapPoint? lastPtRegisted = orderOwner.NavigationState.NextNavigtionPoints.LastOrDefault();
@@ -94,10 +91,26 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                 //                                                                                .Where(kp => IsVehicleNoOrder(kp.Key) || IsVehicleExecutingChargeTask(kp.Key) || IsVehicleLoading(kp.Key)) //執行充電任務中 or 空閒中車輛 or 在執行放貨任務的車
                 //                                                                                .Where(kp => !kp.Key.options.IsDedicateVehicle || (kp.Key.options.IsDedicateVehicle && (kp.Key.options.DedicateServiceStations.Contains(order.From_Station_Tag) || kp.Key.options.DedicateServiceStations.Contains(order.To_Station_Tag)))) //是專用車且服務範圍包含此任務起終點 或 不是專用車
                 //                                                                                .ToList();
-                if (candicatesVehicles.Any())
-                    betterVehicle = candicatesVehicles.First();
 
-                betterVehicle = betterVehicle.Name == orderOwner.Name ? null : betterVehicle;
+                if (costCalculateResult.Any())
+                {
+                    var current = costCalculateResult.First(x => x.agv.Name == orderOwner.Name);
+
+                    double currentCost = current.cost;
+
+                    var betterCandidates = costCalculateResult
+                        .Where(x =>
+                            x.cost < currentCost &&
+                            (currentCost - x.cost) / currentCost >= 0.2)
+                        .ToList();
+                    if (betterCandidates.Any())
+                        betterVehicle = betterCandidates.First().agv;
+                }
+                else
+                {
+                    return (false, null);
+                }
+                
                 return (betterVehicle != null, betterVehicle);
             }
             finally

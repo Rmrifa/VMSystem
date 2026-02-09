@@ -297,7 +297,6 @@ namespace VMSystem.Dispatch
             }
 
             var AGVListRemoveTaskAGV = agvSortedByCostCalculate.Where(item => !List_ExceptAGV.Contains(item.Name));
-            AGVListRemoveTaskAGV = AGVListRemoveTaskAGV.Where(item => item.states.AGV_Status != MAIN_STATUS.Charging || item.states.AGV_Status == MAIN_STATUS.Charging);
 
             if ((taskDto.Action == ACTION_TYPE.Unload || taskDto.Action == ACTION_TYPE.Load || taskDto.Action == ACTION_TYPE.Carry) && taskDto.To_Station_AGV_Type != AGV_TYPE.Any)
             {
@@ -307,11 +306,6 @@ namespace VMSystem.Dispatch
 
             if (AGVListRemoveTaskAGV.Count() == 0)
                 return (null, false);
-            if (AGVListRemoveTaskAGV.Count() > 1)
-            {
-                if (AGVListRemoveTaskAGV.All(agv => agv.main_state == MAIN_STATUS.RUN))
-                    return (AGVListRemoveTaskAGV.FirstOrDefault(), false);
-            }
             return (AGVListRemoveTaskAGV.First(), false);
         }
 
