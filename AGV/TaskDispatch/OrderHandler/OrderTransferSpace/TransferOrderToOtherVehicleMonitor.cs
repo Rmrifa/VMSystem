@@ -35,89 +35,219 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
             {
                 await betterVehicleFindSemaphose.WaitAsync();
 
+                Log($"開始查找更好的車輛，任務：{order.TaskName}，原車輛：{orderOwner.Name}");
 
                 VehicleExecuteOrderCostCalculator costCalculator = new VehicleExecuteOrderCostCalculator();
 
                 bool filter(IAGV _agv)
                 {
-                    return _agv.main_state != clsEnums.MAIN_STATUS.DOWN &&
+                    bool result = _agv.main_state != clsEnums.MAIN_STATUS.DOWN &&
                           _agv.online_state == clsEnums.ONLINE_STATE.ONLINE &&
                           _agv.batteryStatus > IAGV.BATTERY_STATUS.LOW &&
                           !_agv.NavigationState.IsWaitingConflicSolve &&
                           (!_agv.options.IsDedicateVehicle || (_agv.options.IsDedicateVehicle && (_agv.options.DedicateServiceStations.Contains(order.From_Station_Tag) || _agv.options.DedicateServiceStations.Contains(order.To_Station_Tag))));
+
+                    // ⭐ 調試日誌：記錄過濾結果
+                    if (!result)
+                    {
+                        Log($"車輛 {_agv.Name} 被過濾：main_state={_agv.main_state}, online_state={_agv.online_state}, batteryStatus={_agv.batteryStatus}, IsWaitingConflicSolve={_agv.NavigationState.IsWaitingConflicSolve}, IsDedicateVehicle={_agv.options.IsDedicateVehicle}");
+                    }
+
+                    return result;
                 }
-                ;
 
-                //自己的成本:當前位置到來源->終點
+                // ⭐ 確保原車輛也在候選列表中，使用統一的成本計算
+                List<IAGV> candidateVehicles = VMSManager.AllAGV
+                    .Where(vehicle => filter(vehicle) || vehicle.Name == orderOwner.Name) // 確保包含原車輛
+                    .Distinct()
+                    .ToList();
 
-                PathFinder pathFinder = new PathFinder();
-                var options = new PathFinder.PathFinderOption
+                Log($"候選車輛列表：{string.Join(", ", candidateVehicles.Select(v => v.Name))}");
+
+                // ⭐ 使用統一的成本計算方法
+                // ⭐ 關鍵修復：排除當前正在轉移的任務，因為：
+                // 1. 評估B車成本時，不應該包含A車正在執行的這個任務（因為任務會轉移給B車）
+                // 2. 評估A車成本時，也不應該包含這個任務（因為任務會轉移出去）
+                // 這樣可以準確評估轉移後的系統狀態，避免高估B車的擁堵成本
+                IReadOnlyList<(IAGV agv, double cost)> costCalculateResult =
+                    costCalculator.GetCostCalculateReulst(this.order, candidateVehicles, excludeTaskName: this.order.TaskName);
+
+                // ⭐ 調試日誌：記錄所有車輛的成本
+                Log($"成本計算結果：");
+                foreach (var result in costCalculateResult)
                 {
-                    Algorithm = TrafficControl.TrafficControlCenter.TrafficControlParameters.Navigation.PathPlanAlgorithm,
-                    Strategy = PathFinder.PathFinderOption.STRATEGY.MINIMAL_ROTATION_ANGLE,
-                    OnlyNormalPoint = false,
-                    VehicleCurrentAngle = orderOwner.states.Coordination.Theta
-                };
-                var pathToSource = pathFinder.FindShortestPath(orderOwner.currentMapPoint.TagNumber, order.From_Station_Tag, options);
-                var pathToDest = pathFinder.FindShortestPath(order.From_Station_Tag, order.To_Station_Tag, options);
-                double totalDistance = pathToSource.total_travel_distance + pathToDest.total_travel_distance;
+                    Log($"  {result.agv.Name}: {result.cost:F2}");
+                }
 
-                List<IAGV> candicatesVehicles = VMSManager.AllAGV.Where(vehicle => filter(vehicle)).ToList();
-
-                IReadOnlyList<(IAGV agv, double cost)> costCalculateResult = costCalculator.GetCostCalculateReulst(this.order, candicatesVehicles);
-                //若當前已註冊到終點(取放貨站點的進入點)) 也結束轉移追蹤
-
+                // 检查是否已注册到终点
                 MapPoint? lastPtRegisted = orderOwner.NavigationState.NextNavigtionPoints.LastOrDefault();
                 TaskBase? currentTask = orderOwner.CurrentRunningTask();
                 if (lastPtRegisted != null && currentTask != null && lastPtRegisted.TagNumber == currentTask.DestineTag)
                     throw new TaskCanceledException($"因已經註冊到設備進入點(Tag-{currentTask.DestineTag}),拋出TaskCanceledException例外結束訂單轉移追蹤.");
 
-                //if (distanceToWorkStationOfOwner < 3)
-                //    throw new TaskCanceledException("因距離目的地剩餘走行距離小於3m,拋出TaskCanceledException例外結束訂單轉移追蹤.");
-
-                //var moreNearToGoalVehicles = OtherVehicles.Where(agv => agv.model == orderOwner.model)
-                //                                          .ToDictionary(vehicle => vehicle, vehicle => GetTravelDistanceToTargetWorkStation(vehicle))
-                //                                          .OrderBy(kp => kp.Value)
-                //                                          .Where(kp => kp.Value < distanceToWorkStationOfOwner) //前往目的地的走行距離比原車輛短
-                //                                                                                                //.Where(kp => Math.Abs(kp.Value - distanceToWorkStationOfOwner) >= 5 || Math.Abs(kp.Key.currentMapPoint.CalculateDistance(orderOwner.currentMapPoint)) <= 5) //可節省走行距離超過5公尺 或是兩車距離很近(For 前往充電的車跟前往取貨的車互等時可以透過換任務解掉 dead lock..)
-                //                                          .ToDictionary(kp => kp.Key, kp => kp.Value);
-                ////過濾出車上無貨且正在IDLE 或 正在執行充電任務訂單的車輛
-                //List<KeyValuePair<IAGV, double>> idleOrChargingVehicles = moreNearToGoalVehicles.Where(kp => kp.Key.main_state != clsEnums.MAIN_STATUS.DOWN) //不是當機的車輛
-                //                                                                                .Where(kp => !kp.Key.IsAGVHasCargoOrHasCargoID(out string cstID)) //車上無貨的車輛
-                //                                                                                .Where(kp => kp.Key.online_state == clsEnums.ONLINE_STATE.ONLINE) //上線中車輛
-                //                                                                                .Where(kp => kp.Key.batteryStatus > IAGV.BATTERY_STATUS.LOW) //確認電池狀態
-                //                                                                                .Where(kp => !kp.Key.NavigationState.IsWaitingConflicSolve) //剔除等待交管中的車輛
-                //                                                                                .Where(kp => IsVehicleNoOtherOrderQueuing(kp.Key)) //除了充電任務以外，是不是有其他非充電任務在執行中
-                //                                                                                .Where(kp => IsVehicleNoOrder(kp.Key) || IsVehicleExecutingChargeTask(kp.Key) || IsVehicleLoading(kp.Key)) //執行充電任務中 or 空閒中車輛 or 在執行放貨任務的車
-                //                                                                                .Where(kp => !kp.Key.options.IsDedicateVehicle || (kp.Key.options.IsDedicateVehicle && (kp.Key.options.DedicateServiceStations.Contains(order.From_Station_Tag) || kp.Key.options.DedicateServiceStations.Contains(order.To_Station_Tag)))) //是專用車且服務範圍包含此任務起終點 或 不是專用車
-                //                                                                                .ToList();
-
-                if (costCalculateResult.Any())
+                // ⭐ 安全地查找原車輛的成本
+                var currentVehicleCost = costCalculateResult.FirstOrDefault(x => x.agv.Name == orderOwner.Name);
+                if (currentVehicleCost.agv == null)
                 {
-                    var current = costCalculateResult.First(x => x.agv.Name == orderOwner.Name);
-
-                    double currentCost = current.cost;
-
-                    var betterCandidates = costCalculateResult
-                        .Where(x =>
-                            x.cost < currentCost &&
-                            (currentCost - x.cost) / currentCost >= 0.2)
-                        .ToList();
-                    if (betterCandidates.Any())
-                        betterVehicle = betterCandidates.First().agv;
-                }
-                else
-                {
+                    // 原車輛不在結果中，可能是狀態異常，不進行轉移
                     return (false, null);
                 }
-                
+
+                double currentCost = currentVehicleCost.cost;
+
+                // ⭐ 動態調整轉移閾值
+                // 基礎閾值：避免頻繁且低效的轉移
+                double transferThreshold = 0.25;
+
+                // 1. 如果系統任務數很少（1-2筆），降低閾值（因為轉移不會影響其他任務）
+                int totalPendingTasks = DatabaseCaches.TaskCaches.InCompletedTasks.Count;
+                if (totalPendingTasks <= 2)
+                {
+                    transferThreshold = 0.15; // 降低到15%，更積極地轉移
+                    Log($"系統任務數較少({totalPendingTasks}筆)，降低轉移閾值至 {transferThreshold:P0}");
+                }
+
+                // 2. 如果原車輛已經執行了部分任務，進一步提高閾值
+                bool isTaskPartiallyExecuted = currentTask != null &&
+                    currentTask.TaskName == order.TaskName &&
+                    currentTask.Stage != VehicleMovementStage.Not_Start_Yet &&
+                    currentTask.Stage != VehicleMovementStage.Traveling_To_Source;
+
+                if (isTaskPartiallyExecuted)
+                {
+                    // 如果任務已經開始執行，需要更大的收益才轉移（避免浪費已執行的部分）
+                    // 但如果系統任務很少，仍然保持較低的閾值
+                    if (totalPendingTasks > 2)
+                    {
+                        transferThreshold = 0.50; // 提高到50%
+                    }
+                    else
+                    {
+                        transferThreshold = 0.25; // 任務少時，即使已部分執行，也保持25%
+                    }
+                    Log($"任務已部分執行，轉移閾值設為 {transferThreshold:P0}");
+                }
+
+                // ⭐ 關鍵修復：先不篩選閾值，把所有成本更低的候選都列出來
+                // 這樣可以在後續邏輯中根據是否空閒來決定是否轉移
+                var betterCandidates = costCalculateResult
+                    .Where(x =>
+                        x.agv.Name != orderOwner.Name && // 排除原車輛
+                        x.cost < currentCost) // 只要成本更低就列入候選
+                    .OrderBy(x => x.cost) // 按成本排序
+                    .ToList();
+
+                Log($"原車輛 {orderOwner.Name} 成本：{currentCost:F2}");
+                Log($"找到 {betterCandidates.Count} 個成本更低的候選車輛：");
+                foreach (var candidate in betterCandidates)
+                {
+                    double costReduction = (currentCost - candidate.cost) / currentCost;
+                    Log($"  {candidate.agv.Name}: {candidate.cost:F2} (降低 {costReduction:P1})");
+                }
+
+                if (!betterCandidates.Any())
+                {
+                    Log($"❌ 沒有找到成本更低的候選車輛");
+                    return (false, null);
+                }
+
+                // ⭐ 評估每個候選車輛，考慮整體系統收益和衝突檢測
+                foreach (var candidate in betterCandidates)
+                {
+                    var candidateVehicle = candidate.agv;
+
+                    // 1️⃣ 檢查並發轉移衝突
+                    if (IsTransferConflict(candidateVehicle))
+                    {
+                        Log($"跳過車輛 {candidateVehicle.Name}：檢測到轉移衝突");
+                        continue;
+                    }
+
+                    // 2️⃣ 檢查佇列負載
+                    int originalVehicleQueueCount = orderOwner.taskDispatchModule.TasksByPriority.Count;
+                    int newVehicleQueueCount = candidateVehicle.taskDispatchModule.TasksByPriority.Count;
+
+                    if (newVehicleQueueCount > originalVehicleQueueCount + 2)
+                    {
+                        Log($"跳過車輛 {candidateVehicle.Name}：佇列過長({newVehicleQueueCount} vs {originalVehicleQueueCount})");
+                        continue;
+                    }
+
+                    // 3️⃣ 計算整體系統收益
+                    double systemWelfareImprovement = CalculateSystemWelfareImprovement(
+                        orderOwner, candidateVehicle, order, currentCost, candidate.cost, costCalculator);
+
+                    // 4️⃣ 決策：單車收益或整體系統收益
+                    double costReduction = (currentCost - candidate.cost) / currentCost;
+                    bool shouldTransfer = false;
+                    string transferReason = "";
+
+                    // ⭐ 特殊場景：如果目標車輛空閒（沒有任務），應該更積極地轉移
+                    bool isTargetVehicleIdle = candidateVehicle.taskDispatchModule.TasksByPriority.Count == 0 &&
+                                               candidateVehicle.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.NO_ORDER;
+
+                    // ⭐ 如果系統任務很少（1-2筆），且目標車輛空閒，只要成本更低就轉移
+                    if (totalPendingTasks <= 2 && isTargetVehicleIdle && costReduction > 0)
+                    {
+                        shouldTransfer = true;
+                        transferReason = $"系統任務少且目標車輛空閒，成本降低 {costReduction:P1}";
+                        Log($"✅ 符合轉移條件：系統任務數={totalPendingTasks}, 目標車輛空閒={isTargetVehicleIdle}, 成本降低={costReduction:P1}");
+                    }
+                    else if (totalPendingTasks <= 2 && isTargetVehicleIdle)
+                    {
+                        Log($"⚠️ 系統任務少且目標車輛空閒，但成本降低={costReduction:P1} <= 0，不轉移");
+                    }
+                    else if (totalPendingTasks > 2)
+                    {
+                        Log($"⚠️ 系統任務數={totalPendingTasks} > 2，需要滿足閾值={transferThreshold:P0}");
+                    }
+                    else if (!isTargetVehicleIdle)
+                    {
+                        Log($"⚠️ 目標車輛 {candidateVehicle.Name} 不是空閒狀態：佇列數={candidateVehicle.taskDispatchModule.TasksByPriority.Count}, 狀態={candidateVehicle.taskDispatchModule.OrderExecuteState}");
+                    }
+                    else if (costReduction >= transferThreshold)
+                    {
+                        // 單車收益足夠
+                        shouldTransfer = true;
+                        transferReason = $"單車成本降低 {costReduction:P1}";
+                    }
+                    else if (isTargetVehicleIdle && costReduction > 0.05)
+                    {
+                        // ⭐ 如果目標車輛空閒，即使收益不夠閾值，只要有任何收益就轉移
+                        // 因為空閒車輛執行任務不會影響其他任務，應該優先使用
+                        shouldTransfer = true;
+                        transferReason = $"目標車輛空閒，成本降低 {costReduction:P1}";
+                    }
+                    else if (systemWelfareImprovement > 0.20)
+                    {
+                        // 整體系統收益明顯（降低閾值到20%，更積極地考慮系統收益）
+                        shouldTransfer = true;
+                        transferReason = $"整體系統收益 {systemWelfareImprovement:P1}";
+                    }
+                    else if (isTargetVehicleIdle && systemWelfareImprovement > 0.10)
+                    {
+                        // ⭐ 如果目標車輛空閒，系統收益閾值進一步降低
+                        shouldTransfer = true;
+                        transferReason = $"目標車輛空閒，整體系統收益 {systemWelfareImprovement:P1}";
+                    }
+
+                    if (shouldTransfer)
+                    {
+                        betterVehicle = candidateVehicle;
+                        Log($"找到更好的車輛 {betterVehicle.Name}，成本從 {currentCost:F2} 降低到 {candidate.cost:F2} ({transferReason})");
+                        break; // 選擇第一個符合條件的車輛
+                    }
+                }
+
                 return (betterVehicle != null, betterVehicle);
             }
             finally
             {
                 betterVehicleFindSemaphose.Release();
             }
+
         }
+
 
         private bool IsVehicleNoOtherOrderQueuing(IAGV vehicle)
         {
@@ -155,6 +285,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
         {
             return vehicle.IsExecutingOrder(out TaskBase currentTask) && currentTask.OrderData.Action == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.Park;
         }
+
         private double GetTravelDistanceToTargetWorkStation(IAGV vehicle)
         {
             PathFinder _pathFinder = new PathFinder();
@@ -169,5 +300,114 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
             return _pathInfo.total_travel_distance;
         }
 
+        /// <summary>
+        /// 檢查是否存在轉移衝突（避免互相轉移導致衝突）
+        /// </summary>
+        private bool IsTransferConflict(IAGV targetVehicle)
+        {
+            // 1. 檢查目標車輛是否正在接收轉移的任務
+            var targetVehicleCurrentTask = targetVehicle.CurrentRunningTask();
+            if (targetVehicleCurrentTask != null &&
+                targetVehicleCurrentTask.OrderData.isVehicleAssignedChanged)
+            {
+                Log($"目標車輛 {targetVehicle.Name} 正在接收轉移的任務");
+                return true;
+            }
+
+            // 2. 檢查目標車輛是否也在嘗試轉移任務給原車輛（避免互相轉移）
+            bool isTargetVehicleReceivingTransfer = targetVehicle.taskDispatchModule.TasksByPriority
+                .Any(t => t.TransferFromVehicleName == orderOwner.Name);
+
+            if (isTargetVehicleReceivingTransfer)
+            {
+                Log($"目標車輛 {targetVehicle.Name} 正在接收來自 {orderOwner.Name} 的轉移任務");
+                return true;
+            }
+
+            // 3. 檢查目標車輛是否正在執行來自原車輛的轉移任務
+            if (targetVehicleCurrentTask != null &&
+                targetVehicleCurrentTask.OrderData.TransferFromVehicleName == orderOwner.Name)
+            {
+                Log($"目標車輛 {targetVehicle.Name} 正在執行來自 {orderOwner.Name} 的轉移任務");
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 計算整體系統收益（轉移後的系統總成本 vs 轉移前的系統總成本）
+        /// </summary>
+        private double CalculateSystemWelfareImprovement(
+            IAGV originalVehicle,
+            IAGV newVehicle,
+            clsTaskDto order,
+            double originalVehicleCost,
+            double newVehicleCost,
+            VehicleExecuteOrderCostCalculator costCalculator)
+        {
+            try
+            {
+                // 計算轉移前的系統總成本
+                // 原車輛執行任務A的成本 + 新車輛當前的成本（不包含這個任務）
+                double beforeTransferTotalCost = originalVehicleCost;
+
+                // 獲取新車輛當前的成本（不包含這個任務）
+                int newVehicleQueueCount = newVehicle.taskDispatchModule.TasksByPriority.Count;
+                bool isNewVehicleIdle = newVehicle.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.NO_ORDER;
+
+                double newVehicleBaseCost;
+                if (isNewVehicleIdle || newVehicleQueueCount == 0)
+                {
+                    // ⭐ 如果新車輛空閒，基礎成本為0（或很小的值）
+                    newVehicleBaseCost = 0;
+                }
+                else
+                {
+                    // 估算：新車輛的基礎成本與佇列長度相關
+                    // 使用負載因子來估算
+                    newVehicleBaseCost = newVehicleCost / (1.0 + newVehicleQueueCount * 0.1); // 簡化估算
+                }
+                beforeTransferTotalCost += newVehicleBaseCost;
+
+                // 計算轉移後的系統總成本
+                // 原車輛失去任務後的成本 + 新車輛獲得任務後的成本
+                double afterTransferTotalCost = 0;
+
+                // 原車輛失去任務後的成本
+                // 估算：原車輛失去任務後，佇列減少，成本降低
+                int originalVehicleQueueCount = originalVehicle.taskDispatchModule.TasksByPriority.Count;
+                if (originalVehicleQueueCount > 1)
+                {
+                    // 如果原車輛有多個任務，失去一個任務後成本會降低
+                    // 估算：成本降低比例 = 1 / 佇列長度
+                    double costReductionRatio = 1.0 / originalVehicleQueueCount;
+                    double originalVehicleCostAfterTransfer = originalVehicleCost * (1.0 - costReductionRatio * 0.5); // 保守估算
+                    afterTransferTotalCost += originalVehicleCostAfterTransfer;
+                }
+                else
+                {
+                    // 如果原車輛只有這一個任務，失去後成本接近0（但不會是0，因為還有基礎成本）
+                    afterTransferTotalCost += originalVehicleCost * 0.3; // 保留30%的基礎成本
+                }
+
+                // 新車輛獲得任務後的成本
+                afterTransferTotalCost += newVehicleCost;
+
+                // 計算整體系統收益（成本降低的比例）
+                if (beforeTransferTotalCost <= 0)
+                    return 0;
+
+                double systemWelfareImprovement = (beforeTransferTotalCost - afterTransferTotalCost) / beforeTransferTotalCost;
+
+                // 限制在合理範圍內
+                return Math.Max(0, Math.Min(1.0, systemWelfareImprovement));
+            }
+            catch (Exception ex)
+            {
+                Log($"計算整體系統收益時發生錯誤: {ex.Message}");
+                return 0;
+            }
+        }
     }
 }

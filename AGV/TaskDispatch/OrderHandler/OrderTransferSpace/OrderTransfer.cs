@@ -95,8 +95,6 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                     while (!cancellationTokenSource.Token.IsCancellationRequested)
                     {
                         State = STATES.BETTER_VEHICLE_SEARCHING;
-                        if ((DateTime.Now - order.StartTime).TotalSeconds > 30)
-                            break;
 
                         (bool found, IAGV betterVehicle) = await TryFindBetterVehicle();
 

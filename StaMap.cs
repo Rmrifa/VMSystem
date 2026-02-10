@@ -14,6 +14,7 @@ using VMSystem.Extensions;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using VMSystem.Dispatch;
 
 namespace VMSystem
 {
@@ -40,6 +41,7 @@ namespace VMSystem
                 }
                 _Map = value;
                 OnDefaultMapChanged?.Invoke("StaMap", value);
+                VehicleExecuteOrderCostCalculator.ClearPathCache();
             }
         }
         public static void Download()
