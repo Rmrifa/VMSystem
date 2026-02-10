@@ -138,21 +138,21 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                             {
                                 #region 路徑取得
 
-                                bool _isWaitingForLoadUnloadingVehicle = Agv.NavigationState.currentConflicToAGV != null && Agv.NavigationState.currentConflicToAGV.IsLoadUnloadActing();
-                                if (_isWaitingForLoadUnloadingVehicle && isWaitingForLoadUnloadingVehicleFlag == false)
+                                bool _isWaitingForVehicleGoFowardToWorkStationDoLDULDNow = Agv.NavigationState.currentConflicToAGV != null && Agv.NavigationState.currentConflicToAGV.IsGoFowardToWorkStationDoLDULDNow();
+                                if (_isWaitingForVehicleGoFowardToWorkStationDoLDULDNow && isWaitingForLoadUnloadingVehicleFlag == false)
                                     isWaitingForLoadUnloadingVehicleFlag = true;
 
                                 bool _isWaitingForNotMovableVehicle = Agv.NavigationState.currentConflicToAGV?.online_state == clsEnums.ONLINE_STATE.OFFLINE ||
                                                                    Agv.NavigationState.currentConflicToAGV?.main_state == clsEnums.MAIN_STATUS.DOWN;
 
-                                bool noPathTooLong = !_isWaitingForLoadUnloadingVehicle && noPathGetTimer.Elapsed.TotalSeconds > 10;
+                                bool noPathTooLong = !_isWaitingForVehicleGoFowardToWorkStationDoLDULDNow && noPathGetTimer.Elapsed.TotalSeconds > 10;
 
                                 PathPlaner planner = new PathPlaner(dynamicMapUsing, new PathPlaner.PlanerOptions
                                 {
                                     SecondaryPathConstrainIncloudePathesOccupied = _isWaitingForNotMovableVehicle || noPathTooLong,
                                 });
 
-                                (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber);
+                                (PathPlanResultWrapper? shorest, PathPlanResultWrapper? secondary) = await planner.GetPathPlanResult(Agv, searchStartPt.TagNumber, tempDestine.TagNumber, isGetShortPathWithoutConsiderConstrain: _isWaitingForVehicleGoFowardToWorkStationDoLDULDNow);
                                 await RestoreClosedPathes("Restore Map Use After ");
 
                                 var pathChise = isWaitingForLoadUnloadingVehicleFlag || isWorkStationVehicleNeedLeaveAwayRequestRaised ? PATH_CHIOSE.SHOREST_PATH : GetPathChoise(lastPtRgistFail, noPathTooLong, _isWaitingForNotMovableVehicle);
@@ -270,7 +270,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                         break;
                                     }
 
-                                    noPathGetTimer.Start();
+                                    if (_isWaitingForVehicleGoFowardToWorkStationDoLDULDNow)
+                                        noPathGetTimer.Restart();
+                                    else
+                                        noPathGetTimer.Start();
                                     if (Agv.main_state != AGVSystemCommonNet6.clsEnums.MAIN_STATUS.RUN)
                                     {
                                         bool forwardToNextPt = rotationForwardToNextPtWhenPathConflc &&
@@ -304,8 +307,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                                 string _conflicPathMsg = GetConflicMsg(currentPathPlanResultWrapper?.conflicPoints);
 
                                                 UpdateMoveStateMessage($"與 [{Agv.NavigationState.currentConflicToAGV?.Name}] {_conflicPathMsg}");
-
-                                                if (Agv.NavigationState.currentConflicToAGV?.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal && currentPathPlanResultWrapper.conflicPoints.Count >= 2)
+                                                //若不是在等待 "正在進入工作站的 agv"，動態關閉衝突路徑
+                                                if (!_isWaitingForVehicleGoFowardToWorkStationDoLDULDNow && currentPathPlanResultWrapper.conflicPoints.Count >= 2)
                                                 {
                                                     await DynamicClosePath(Tools.GetPathRegionsWithRectangle(currentPathPlanResultWrapper.conflicPoints, 1, 1).First());
                                                 }
@@ -1454,7 +1457,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         {
                             var rotationArea = pathSegments[1].GetCircleArea(ref refAGV, 1);
 
-                            bool conflicToOtherAgv = OtherAGV.Where(agv => agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal).ToList().Any(agv => agv.AGVRealTimeGeometery.IsIntersectionTo(rotationArea));
+                            bool conflicToOtherAgv = OtherAGV.Where(agv => agv.currentMapPoint.StationType != MapPoint.STATION_TYPE.Normal).ToList()
+                                                             .Any(agv => agv.AGVRealTimeGeometery.IsIntersectionTo(rotationArea));
                             if (conflicToOtherAgv)
                                 conflicPathes.Add(Tools.GetPathRegionsWithRectangle(new List<MapPoint> { pathSegments[1], pathSegments[2] }, Agv.NavigationState.vehicleWidth, Agv.NavigationState.vehicleLength).First());
                         }

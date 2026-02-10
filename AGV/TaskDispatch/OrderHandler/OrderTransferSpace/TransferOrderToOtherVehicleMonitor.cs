@@ -1,4 +1,4 @@
-﻿using AGVSystemCommonNet6;
+using AGVSystemCommonNet6;
 using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.GPMRosMessageNet.Messages;
@@ -36,6 +36,13 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                 await betterVehicleFindSemaphose.WaitAsync();
 
                 Log($"開始查找更好的車輛，任務：{order.TaskName}，原車輛：{orderOwner.Name}");
+
+                // ⭐ 禁止二次轉移：若任務已經被轉移過一次，不再允許換車，避免 A→B→C 且最後由最遠的車執行
+                if (order.isVehicleAssignedChanged || !string.IsNullOrEmpty(order.TransferFromVehicleName))
+                {
+                    Log($"任務已曾轉移過(isVehicleAssignedChanged={order.isVehicleAssignedChanged}, TransferFrom={order.TransferFromVehicleName})，不再考慮二次轉移");
+                    return (false, null);
+                }
 
                 VehicleExecuteOrderCostCalculator costCalculator = new VehicleExecuteOrderCostCalculator();
 
@@ -115,11 +122,11 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
 
                 if (isTaskPartiallyExecuted)
                 {
-                    // 如果任務已經開始執行，需要更大的收益才轉移（避免浪費已執行的部分）
-                    // 但如果系統任務很少，仍然保持較低的閾值
+                    // 如果任務已經開始執行，需要更大的收益才轉移（避免浪費已執行的部分 + 指派穩定性）
+                    // 同時加入滯後邊際，避免因成本浮動在閾值邊界反覆換車
                     if (totalPendingTasks > 2)
                     {
-                        transferThreshold = 0.50; // 提高到50%
+                        transferThreshold = 0.55; // 55%，略高於 50% 以增加穩定性
                     }
                     else
                     {
@@ -173,11 +180,21 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
                         continue;
                     }
 
-                    // 3️⃣ 計算整體系統收益
+                    // 3️⃣ 距離門檻：不轉移給「離任務取貨點明顯更遠」的車，避免最後由最遠的車執行
+                    double currentDistToTask = GetTravelDistanceToTargetWorkStation(orderOwner);
+                    double candidateDistToTask = GetTravelDistanceToTargetWorkStation(candidateVehicle);
+                    const double MaxDistanceRatio = 1.25; // 候選車到取貨點距離不得超過原車的 125%
+                    if (currentDistToTask < double.MaxValue && candidateDistToTask > currentDistToTask * MaxDistanceRatio)
+                    {
+                        Log($"跳過車輛 {candidateVehicle.Name}：離任務取貨點過遠({candidateDistToTask:F0} > {currentDistToTask:F0} * {MaxDistanceRatio})");
+                        continue;
+                    }
+
+                    // 4️⃣ 計算整體系統收益
                     double systemWelfareImprovement = CalculateSystemWelfareImprovement(
                         orderOwner, candidateVehicle, order, currentCost, candidate.cost, costCalculator);
 
-                    // 4️⃣ 決策：單車收益或整體系統收益
+                    // 5️⃣ 決策：單車收益或整體系統收益
                     double costReduction = (currentCost - candidate.cost) / currentCost;
                     bool shouldTransfer = false;
                     string transferReason = "";

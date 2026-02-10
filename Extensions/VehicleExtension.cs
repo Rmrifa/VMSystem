@@ -247,7 +247,7 @@ namespace VMSystem.Extensions
             }
         }
 
-        public static bool IsLoadUnloadActing(this IAGV? currentConflicToAGV)
+        public static bool IsGoFowardToWorkStationDoLDULDNow(this IAGV? currentConflicToAGV)
         {
             if (currentConflicToAGV == null)
                 return false;

@@ -160,12 +160,13 @@ namespace VMSystem.Services.Navigation
         {
             var neverUnReachablePointTags = owner.GetForbidPassTagByAGVModel().ToList();
 
-            var hasPtConstrainRegions = mapUse.Regions.Where(reg => reg.PathOnlyUseForTagsWhenVehicleFromOutsideRegion.Any());
+            var hasPtConstrainRegions = mapUse.Regions.Where(reg => reg.PathOnlyUseForTagsWhenVehicleFromOutsideRegion.Any()).ToList();
             int destineTag = owner.CurrentRunningTask().DestineTag;
             var agvCurrnetRegion = owner.currentMapPoint.GetRegion();
-            var canNotPassToRegions = hasPtConstrainRegions.Where(reg => reg.Name != agvCurrnetRegion.Name && !reg.PathOnlyUseForTagsWhenVehicleFromOutsideRegion.Contains(destineTag));
+            List<MapRegion> canNotPassToRegions = hasPtConstrainRegions.Where(reg => reg.RegionType != MapRegion.MAP_REGION_TYPE.UNKNOWN && reg.Name != agvCurrnetRegion.Name && !reg.PathOnlyUseForTagsWhenVehicleFromOutsideRegion.Contains(destineTag))
+                                                                          .ToList();
 
-            neverUnReachablePointTags.AddRange(canNotPassToRegions.SelectMany(reg => reg.GetPointsInRegion().Select(pt => pt.TagNumber)));
+            neverUnReachablePointTags.AddRange(canNotPassToRegions.SelectMany(reg => reg.GetPointsInRegion().Select(pt => pt.TagNumber)).ToList());
 
             return neverUnReachablePointTags;
         }
@@ -274,7 +275,7 @@ namespace VMSystem.Services.Navigation
 
         private List<MapPath> GetPathesOcuupiedByOtherVehicles(IAGV owner)
         {
-            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).Where(agv => !agv.IsLoadUnloadActing()).ToList();
+            var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(owner).Where(agv => !agv.IsGoFowardToWorkStationDoLDULDNow()).ToList();
             List<MapPath> allPathes = mapUse.Segments;
             List<MapPath> ocuupiedPathes = otherVehicles.SelectMany(vehicle =>
             {

@@ -1,4 +1,4 @@
-﻿using AGVSystemCommonNet6.AGVDispatch;
+using AGVSystemCommonNet6.AGVDispatch;
 using AGVSystemCommonNet6.DATABASE;
 using AGVSystemCommonNet6.MAP;
 using System.Collections.Concurrent;
@@ -78,7 +78,6 @@ namespace VMSystem.Dispatch
             //可選：在高壓時提高負載權重的重要性
             double pressureMultiplier = 1.0 + (currentTaskRatio * 0.2); // 最多增加20%
             return weights.lodingConstWeight * load * pressureMultiplier;
-            return weights.lodingConstWeight * load;
         }
 
         double GetAgvLoadFactor(IAGV agv)
@@ -165,57 +164,31 @@ namespace VMSystem.Dispatch
 
             double totalTravelingDistance = 0;
             MapPoint prev = agv.currentMapPoint; // 從 AGV 當前位置開始
+            var currentRunningTask = agv.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING
+                ? agv.CurrentRunningTask() : null;
+            string? currentRunningTaskName = currentRunningTask?.OrderData?.TaskName ?? currentRunningTask?.TaskName;
 
+            if (currentRunningTask != null)
+            {
+                prev = currentRunningTask.OrderData.To_Station_Tag.GetMapPoint();
+                //目前剩餘的
+                totalTravelingDistance += _GetDistanceOfFromTo(agv.currentMapPoint, prev);
+            }
             foreach (var task in taskSnapshot)
             {
-                var from = task.From_Station_Tag.GetMapPoint();
                 var to = task.To_Station_Tag.GetMapPoint();
-
+                // ⭐ 若此任務為「當前正在執行的任務」，使用剩餘距離，避免高估原車成本導致被誤判為應換車
+                if (!string.IsNullOrEmpty(currentRunningTaskName) && task.TaskName == currentRunningTaskName)
+                {
+                    totalTravelingDistance += GetRemainDistanceOfCurrnetOrder(agv);
+                    prev = to;
+                    continue;
+                }
+                var from = task.From_Station_Tag.GetMapPoint();
                 totalTravelingDistance += _GetDistanceOfFromTo(prev, from); // 前一點到任務起點
                 totalTravelingDistance += _GetDistanceOfFromTo(from, to);   // 任務本身距離
-
                 prev = to; // 更新前一點
             }
-            #region legacy code
-            //bool isAgvExecutingOrderNow = agv.taskDispatchModule.OrderExecuteState == AGV.clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING;
-
-            //double remainDistanceOfCurrentOrder = isAgvExecutingOrderNow ? GetRemainDistanceOfCurrnetOrder(agv) : 0;
-
-            ////開始計算距離
-            //MapPoint agvNextStopPt = agv.taskDispatchModule.OrderExecuteState == AGV.clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING ?
-            //                         agv.CurrentRunningTask().OrderData.To_Station_Tag.GetMapPoint() : agv.currentMapPoint;
-
-            //double totalTravelingDistance = remainDistanceOfCurrentOrder;
-            //for (int i = 0; i < taskSnapshot.Count; i++)
-            //{
-            //    clsTaskDto order = taskSnapshot[i];
-            //    MapPoint sourcePt = order.From_Station_Tag.GetMapPoint();
-            //    MapPoint destPt = order.To_Station_Tag.GetMapPoint();
-
-            //    if (agv.CurrentRunningTask().OrderData.TaskName == taskDto.TaskName)
-            //    {
-            //        continue;
-            //    }
-            //    if (i == 0)
-            //    {
-            //        totalTravelingDistance += _GetDistanceOfFromTo(agvNextStopPt, sourcePt); //AGV當前位置到第一個柱列任務的移動距離
-            //    }
-
-
-            //    totalTravelingDistance += _GetDistanceOfFromTo(sourcePt, destPt);
-
-            //    if (i != 0 && i < taskSnapshot.Count - 2)
-            //    {
-            //        //這筆訂單結束後，走到下一筆訂單的距離
-
-            //        clsTaskDto nextOrder = taskSnapshot[i];
-            //        MapPoint nextOrderSourcePt = nextOrder.From_Station_Tag.GetMapPoint();
-            //        totalTravelingDistance += _GetDistanceOfFromTo(destPt, nextOrderSourcePt);
-
-            //    }
-            //}
-            #endregion
-
             #endregion
 
             #region Congestion Cost 
@@ -237,7 +210,10 @@ namespace VMSystem.Dispatch
             #endregion
 
             #region Loading Cost Calculate
-            double loadingCost = (double)agv.taskDispatchModule.TasksByPriority.Count();
+            double loadingCost = (double)agv.taskDispatchModule.TasksByPriority.Count() +
+                                        (agv.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING &&
+                                         agv.CurrentRunningTask().OrderData.Action == AGVSystemCommonNet6.AGVDispatch.Messages.ACTION_TYPE.Carry ?
+                                         1 : 0);
             #endregion
 
 
@@ -273,20 +249,70 @@ namespace VMSystem.Dispatch
         }
 
         /// <summary>
-        /// 給定任務集合(已排序)，返回所有軌跡
+        /// 取得當前執行中任務的「剩餘路徑」經過的 MapPoint（用於擁堵成本計算）。
+        /// 若該任務正在執行，用當前位置到目的地的路徑；否則回傳空集合。
         /// </summary>
-        /// <param name="orders"></param>
-        /// <returns></returns>
+        private List<MapPoint> GetRemainingPathPointsOfCurrentOrder(IAGV agv)
+        {
+            if (agv.taskDispatchModule.OrderExecuteState != clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
+                return new List<MapPoint>();
+            var currentTask = agv.CurrentRunningTask();
+            if (currentTask == null || string.IsNullOrEmpty(currentTask.TaskName))
+                return new List<MapPoint>();
+
+            var order = currentTask.OrderData;
+            var sourcePt = order.From_Station_Tag.GetMapPoint();
+            var destinPt = order.To_Station_Tag.GetMapPoint();
+            bool isGoToDestinNow = agv.IsAGVHasCargoOrHasCargoID(out _);
+            var path = new List<MapPoint>();
+
+            if (isGoToDestinNow)
+            {
+                if (destinPt.TagNumber != -1)
+                {
+                    _GetDistanceOfFromTo(agv.currentMapPoint, destinPt, out List<MapPoint> pts);
+                    path.AddRange(pts);
+                }
+            }
+            else
+            {
+                if (sourcePt.TagNumber != -1)
+                {
+                    _GetDistanceOfFromTo(agv.currentMapPoint, sourcePt, out List<MapPoint> toSource);
+                    path.AddRange(toSource);
+                }
+                if (sourcePt.TagNumber != -1 && destinPt.TagNumber != -1)
+                {
+                    _GetDistanceOfFromTo(sourcePt, destinPt, out List<MapPoint> toDest);
+                    path.AddRange(toDest);
+                }
+            }
+            return path;
+        }
+
+        /// <summary>
+        /// 給定任務集合(已排序)，返回所有軌跡。
+        /// 若某任務為該車「當前正在執行的任務」，使用剩餘路徑點，使擁堵成本與實際一致。
+        /// </summary>
         List<MapPoint> GetFullTrajectoryPointOfOrdersSorted(IAGV agv, IEnumerable<clsTaskDto> orders)
         {
-            //var path = agv.NavigationState.NextNavigtionPoints.ToList();
             var path = new List<MapPoint>();
-            List<MapPoint> result = orders.SelectMany(order =>
-             {
-                 _GetDistanceOfFromTo(order, out List<MapPoint> points);
-                 return points;
-             }).ToList();
-            path.AddRange(result);
+            string? currentRunningTaskName = null;
+            if (agv.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
+            {
+                var crt = agv.CurrentRunningTask();
+                currentRunningTaskName = crt?.OrderData?.TaskName ?? crt?.TaskName;
+            }
+            foreach (var order in orders)
+            {
+                if (!string.IsNullOrEmpty(currentRunningTaskName) && order.TaskName == currentRunningTaskName)
+                    path.AddRange(GetRemainingPathPointsOfCurrentOrder(agv));
+                else
+                {
+                    _GetDistanceOfFromTo(order, out List<MapPoint> points);
+                    path.AddRange(points);
+                }
+            }
             return path;
         }
         /// <summary>
