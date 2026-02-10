@@ -630,7 +630,9 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                 _previsousTrajectorySendToAGV.AddRange(newTraj);
                                 _previsousTrajectorySendToAGV = _previsousTrajectorySendToAGV.DistinctBy(pt => pt.Point_ID).ToList();
 
-                                if (!StaMap.RegistPoint(Agv.Name, dispatchCenterReturnPath, out string msg, out List<MapPoint> registFailPtList))
+                                if (!StaMap.RegistPoint(Agv.Name, dispatchCenterReturnPath.Where(pt => pt.TagNumber != Agv.currentMapPoint.TagNumber).ToList(),
+                                                        out string msg,
+                                                        out List<MapPoint> registFailPtList))
                                 {
                                     int autoUnregistCnt = 0;
                                     MapPoint firstCannotUnregistPt = null;

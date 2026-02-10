@@ -156,6 +156,27 @@ namespace VMSystem.Dispatch.YieldActions
                                                                .Where(path => path != null);
                 var _pathesCandidates = wrappersOrdered.Where(path => path != null).ToList()
                                                                .Where(path => path.Last().TagNumber != toAvoidVehicle.currentMapPoint.TagNumber && path.Count > 0)
+                                                               .Where(path =>
+                                                               {
+                                                                   if (highProrityVehicle.NavigationState.IsWaitingForLeaveWorkStation)
+                                                                   {
+                                                                       var _cadidateTag = path.Last().TagNumber;
+                                                                       var allEntryPointsOfHighProrityVehicle = highProrityVehicle.currentMapPoint.TargetNormalPoints();
+                                                                       //要避開在工作站那台車的入口
+                                                                       bool _entryNoGo = allEntryPointsOfHighProrityVehicle.All(pt => pt.TagNumber != _cadidateTag);
+                                                                       if (!_entryNoGo)
+                                                                           return false;
+                                                                       var _circleAreaOfAgvAvoidToPrdiction = _cadidateTag.GetMapPoint().GetCircleArea(ref toAvoidVehicle, 1);
+                                                                       //避開閃過去停後會跟工作站那台退出時干涉
+                                                                       return allEntryPointsOfHighProrityVehicle.All(pt =>
+                                                                       {
+                                                                           var _cicleAreaOfAgvBackToPrediction = pt.GetCircleArea(ref highProrityVehicle, 1);
+                                                                           return !_cicleAreaOfAgvBackToPrediction.IsIntersectionTo(_circleAreaOfAgvAvoidToPrdiction);
+                                                                       });
+                                                                   }
+                                                                   else
+                                                                       return true;
+                                                               })
                                                                //.Where(path =>predicPathRegionOfHPV.All(reg => !reg.IsIntersectionTo(path.Last().GetCircleArea(ref toAvoidVehicle))))
                                                                .ToList();
                 sw.Stop();
