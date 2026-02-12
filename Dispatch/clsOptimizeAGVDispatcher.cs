@@ -109,7 +109,7 @@ namespace VMSystem.Dispatch
                 {
                     await Task.Delay(500);
 
-                    List<clsTaskDto> _taskList_waiting_and_no_DesignatedAGV = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(f => f.DesignatedAGVName == "")
+                    List<clsTaskDto> _taskList_waiting_and_no_DesignatedAGV = DatabaseCaches.TaskCaches.WaitExecuteTasks.Where(f => f.DesignatedAGVName == "" && !f.IsFromAGV)
                                                                                                                         .OrderByDescending(t => t.Priority)
                                                                                                                         .ThenBy(t => t.RecieveTime)
                                                                                                                         .ToList();
@@ -159,13 +159,23 @@ namespace VMSystem.Dispatch
                                     CannotAssignOrderAGVNames.AddRange(NoAcceptRandomCarryHotRunAGVNameList);
                                 }
 
-                                (IAGV AGV, bool isSpeficVehicleAssigned) = await GetOptimizeAGVToExecuteTaskAsync(_taskDto, CannotAssignOrderAGVNames);
-                                if (AGV == null)
-                                    continue;
+                                try
+                                {
+                                    (IAGV AGV, bool isSpeficVehicleAssigned) = await GetOptimizeAGVToExecuteTaskAsync(_taskDto, CannotAssignOrderAGVNames);
+                                    if (AGV == null)
+                                        continue;
 
-                                agv = AGV;
-                                _taskDto.DesignatedAGVName = AGV.Name;
-                                _taskDto.isSpeficVehicleAssigned = isSpeficVehicleAssigned;
+                                    agv = AGV;
+                                    _taskDto.DesignatedAGVName = AGV.Name;
+                                    _taskDto.isSpeficVehicleAssigned = isSpeficVehicleAssigned;
+                                }
+                                catch (Exception ex)
+                                {
+                                    logger.Error(ex, "GetOptimizeAGVToExecuteTaskAsync 執行階段錯誤");
+                                    await Task.Delay(500);
+                                    continue;
+                                }
+                                
 
                             }
 
@@ -245,6 +255,12 @@ namespace VMSystem.Dispatch
             }
             else if (taskDto.Action == ACTION_TYPE.Carry)
             {
+
+                if (taskDto.IsFromAGV)
+                {
+                    IAGV agv = VMSManager.GetAGVByName(taskDto.DesignatedAGVName);
+                    return (agv, true);
+                }
 
                 int fromSlotHeight = int.Parse(taskDto.From_Slot);
                 int toSlotHeight = int.Parse(taskDto.To_Slot);

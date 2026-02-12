@@ -563,10 +563,10 @@ namespace VMSystem.AGV
                             case AGV_ORDERABLE_STATUS.AGV_STATUS_ERROR:
                                 OrderHandler.RunningTask.UpdateStateDisplayMessage("STATUS_ERROR");
 
-                                if ((DateTime.Now - lastStatusErrorTime).TotalSeconds > 10 && TasksByPriority.Any())
+                                bool isagvHasCargo = agv.IsAGVHasCargoOrHasCargoID(out _);
+                                if ((isagvHasCargo || (DateTime.Now - lastStatusErrorTime).TotalSeconds > 10) && TasksByPriority.Any())
                                 {
-                                    bool isagvHasCargo = agv.IsAGVHasCargoOrHasCargoID(out _);
-                                    await CheckAndTryReleaseLastOrderIfVeryBusy(forceAllRelease: isagvHasCargo,  reason: $"因 {agv.Name} 狀態異常({agv.main_state})");
+                                    await CheckAndTryReleaseLastOrderIfVeryBusy(forceAllRelease: isagvHasCargo, reason: $"因 {agv.Name} 狀態異常({agv.main_state})");
                                     lastStatusErrorTime = DateTime.Now;
                                 }
 
@@ -623,7 +623,7 @@ namespace VMSystem.AGV
                 if (SystemModes.RunMode != RUN_MODE.RUN || !TasksByPriority.Any())
                     return;
 
-                var notExecuteCarryOrders = TasksByPriority.Where(order => order.Action == ACTION_TYPE.Carry).ToList();
+                var notExecuteCarryOrders = TasksByPriority.Where(order => !order.IsFromAGV && order.Action == ACTION_TYPE.Carry).ToList();
 
                 if (forceAllRelease)
                 {
@@ -648,7 +648,7 @@ namespace VMSystem.AGV
 
                 async Task _ProcessRelease(clsTaskDto _order)
                 {
-                    if (_order == null)
+                    if (_order == null || _order.IsFromAGV)
                         return;
 
                     var lastOrderToRemove = taskList.FirstOrDefault(order => order.TaskName == _order.TaskName);
