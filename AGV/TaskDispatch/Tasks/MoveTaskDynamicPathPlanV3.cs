@@ -70,7 +70,25 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
             string mapNote = $"Clone From StaMap.Map_Use For Normal Navigation of Task-{this.OrderData.TaskName}";
             dynamicMapUsing = StaMap.GetMapClone();
         }
+        public class DynamicClosePathState
+        {
+            public IAGV conflicAGV;
+            public MapRectangle pathRectangle;
 
+            public void Reset()
+            {
+                conflicAGV = null;
+                pathRectangle = null;
+            }
+
+            public bool isConflicAgvRunning()
+            {
+                if (conflicAGV == null)
+                    return true;
+
+                return conflicAGV.main_state == clsEnums.MAIN_STATUS.RUN;
+            }
+        }
         protected override async Task StartNavigation(MapPoint _finalMapPoint)
         {
             try
@@ -115,6 +133,10 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 }
                 List<MapPoint> _moveToDestWithoutRotationPath = new List<MapPoint>();
                 bool isWaitingForLoadUnloadingVehicleFlag = false;
+                bool isDynamicClosePathAfterNoPathGetToLong = false;
+
+                DynamicClosePathState dynamicPathCloseStateAfterNoPathGetTooLong = new DynamicClosePathState();
+
                 while (true)
                 {
 
@@ -310,12 +332,16 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                                 //若不是在等待 "正在進入工作站的 agv"，動態關閉衝突路徑
                                                 if (!_isWaitingForVehicleGoFowardToWorkStationDoLDULDNow && currentPathPlanResultWrapper.conflicPoints.Count >= 2)
                                                 {
-                                                    await DynamicClosePath(Tools.GetPathRegionsWithRectangle(currentPathPlanResultWrapper.conflicPoints, 1, 1).First());
+                                                    dynamicPathCloseStateAfterNoPathGetTooLong.conflicAGV = Agv.NavigationState.currentConflicToAGV;
+                                                    dynamicPathCloseStateAfterNoPathGetTooLong.pathRectangle = Tools.GetPathRegionsWithRectangle(currentPathPlanResultWrapper.conflicPoints, 1, 1).First();
+
+                                                    await DynamicClosePath(dynamicPathCloseStateAfterNoPathGetTooLong.pathRectangle);
                                                 }
 
                                             }
                                             else
                                             {
+                                                dynamicPathCloseStateAfterNoPathGetTooLong.Reset();
                                                 Agv.NavigationState.currentConflicToAGV = isPtRegistFaillAndConflicToAgvDetermied ? Agv.NavigationState.currentConflicToAGV :
                                                                                                                                     shorest?.conflicVehicles.FirstOrDefault();
                                                 Agv.NavigationState.currentConflicToAGV = Agv.NavigationState.currentConflicToAGV ?? OtherAGV.FirstOrDefault(v => v.NavigationState.currentConflicToAGV?.Name == Agv.Name);
@@ -337,6 +363,8 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                                             Agv.NavigationState.IsWaitingConflicSolve = true;
 
                                         }
+                                        else
+                                            dynamicPathCloseStateAfterNoPathGetTooLong.Reset();
 
                                         await Task.Delay(500);
                                     }
@@ -596,6 +624,19 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                         case NAVIGATION_STATE.DispatchTaskToVehicleProcess:
                             try
                             {
+                                bool isNewPathGenByAfterNoPathGetToolLongWithClosePath = dynamicPathCloseStateAfterNoPathGetTooLong.pathRectangle != null;
+
+                                if (isNewPathGenByAfterNoPathGetToolLongWithClosePath && dynamicPathCloseStateAfterNoPathGetTooLong.isConflicAgvRunning())
+                                {
+                                    //
+                                    dynamicPathCloseStateAfterNoPathGetTooLong.Reset();
+                                    //本來因為某AGV擋路所以動態關閉衝突路徑並取得新路線準備執行，但判斷該 GY AGV 居然開始動了=> 表示原本的路可能有機會可走，所以再返回找路線的狀態
+                                    await ReplanWork("動態關閉衝突路線後，於準備使用新路徑導航前判斷到原路線可能可走行了=>返回找路線的狀態(NAVIGATION_STATE.GetPath)");
+                                    CurrentNavigationState = NAVIGATION_STATE.GetPath;
+                                    break;
+                                }
+
+
                                 if (IsPathContainPartsReplacingPt(dispatchCenterReturnPath.ToList(), out blockedPoint))
                                 {
                                     searchStartPt = await ReplanWork("路徑上有因為零件更換而封閉的點位-取消派送命令");
