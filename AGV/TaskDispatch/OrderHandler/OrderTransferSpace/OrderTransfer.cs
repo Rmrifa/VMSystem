@@ -203,10 +203,8 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler.OrderTransferSpace
             // Transfer order to other vehicle
             if (betterVehicle == null)
                 return false;
-            await Task.Delay(1000);
-            //Second, Transfer the order to the target vehicle
+            await Task.Delay(200);
             bool orderModifiedSuccess = await ModifyOrder(betterVehicle);
-
             return orderModifiedSuccess;
         }
         private async Task<bool> SetOrderIsChangeVehicleState()

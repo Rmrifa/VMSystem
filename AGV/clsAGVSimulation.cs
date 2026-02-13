@@ -172,16 +172,22 @@ namespace VMSystem.AGV
                         return;
                     }
 
-                    bool hasAction = _currentBarcodeMoveArgs.action == ACTION_TYPE.Load || _currentBarcodeMoveArgs.action == ACTION_TYPE.Unload || _currentBarcodeMoveArgs.action == ACTION_TYPE.Measure;
+                    bool hasAction = _currentBarcodeMoveArgs.action == ACTION_TYPE.Load || _currentBarcodeMoveArgs.action == ACTION_TYPE.Unload || _currentBarcodeMoveArgs.action == ACTION_TYPE.Measure|| _currentBarcodeMoveArgs.action == ACTION_TYPE.LoadAndPark;
                     if (hasAction)
                     {
                         await Task.Delay(TimeSpan.FromSeconds(parameters.WorkingTimeAwait));
                         int GoalTag = _currentBarcodeMoveArgs.orderTrajectory.First().Point_ID;
 
                         await Task.Delay(1000);
-                        while (!await _confirmLeaveWorkStationConfirm())
+
+                        bool _isParkFinal = _currentBarcodeMoveArgs.action == ACTION_TYPE.LoadAndPark;
+
+                        if (!_isParkFinal)
                         {
-                            await Task.Delay(500);
+                            while (!await _confirmLeaveWorkStationConfirm())
+                            {
+                                await Task.Delay(500);
+                            }
                         }
 
                         var emuPortExistReq = new AGVSystemCommonNet6.Equipment.Emulation.EmuPortExistStatusChangeRequest
@@ -196,16 +202,21 @@ namespace VMSystem.AGV
                             emuPortExistReq.CargoExist = false;
                             _CargoStateSimulate(ACTION_TYPE.Unload, "TrayUnknow", false, false);
                         }
-                        else if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Load)
+                        else if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Load || _isParkFinal)
                         {
                             emuPortExistReq.CargoExist = true;
                             _CargoStateSimulate(ACTION_TYPE.Load, "", false, false);
                         }
                         AGVSSerivces.Emulation.WIPEmu.ChangePortExistStatus(emuPortExistReq);
-                        await _BackToHome(_currentBarcodeMoveArgs, token);
 
-                        if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Unload && !_currentBarcodeMoveArgs.isIDMissmatchSimulation && !_currentBarcodeMoveArgs.isIDReadFailSimulation)
-                            await WaitCarrierIDReported(_currentBarcodeMoveArgs.CSTID);
+                        if (!_isParkFinal)
+                        {
+
+                            await _BackToHome(_currentBarcodeMoveArgs, token);
+                            if (_currentBarcodeMoveArgs.action == ACTION_TYPE.Unload && !_currentBarcodeMoveArgs.isIDMissmatchSimulation && !_currentBarcodeMoveArgs.isIDReadFailSimulation)
+                                await WaitCarrierIDReported(_currentBarcodeMoveArgs.CSTID);
+
+                        }
 
                         async Task<bool> _confirmLeaveWorkStationConfirm()
                         {

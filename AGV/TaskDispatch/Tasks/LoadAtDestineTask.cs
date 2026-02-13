@@ -16,6 +16,7 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
     /// </summary>
     public class LoadAtDestineTask : LoadUnloadTask
     {
+        private bool isChangeToLoadAndParkActionType = false;
 
         public static event EventHandler<(IAGV agv, List<int> alarmCodes)> OnAGVDownBeforeEnteryToWorkstation;
 
@@ -74,6 +75,18 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
                 Agv.ClearAGVTransferingCstState();
 
             return result;
+        }
+        public override void CreateTaskToAGV()
+        {
+            base.CreateTaskToAGV();
+            //
+            var destinePt = TaskDonwloadToAGV.Destination.GetMapPoint();
+
+            bool isdestineParkable =  destinePt.StationType == AGVSystemCommonNet6.MAP.MapPoint.STATION_TYPE.Charge_Buffer;
+            isChangeToLoadAndParkActionType = isdestineParkable && !Agv.taskDispatchModule.TasksByPriority.Any();
+
+            if (isChangeToLoadAndParkActionType)
+                TaskDonwloadToAGV.Action_Type = ACTION_TYPE.LoadAndPark;
         }
         protected virtual async Task CarrierDepositCompleted()
         {
