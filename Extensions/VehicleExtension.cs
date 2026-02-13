@@ -257,12 +257,13 @@ namespace VMSystem.Extensions
 
             if (conflicVehicleCurrentTask.OrderData.Action != ACTION_TYPE.None && conflicVehicleCurrentTask.ActionType == ACTION_TYPE.None)
             {
+                bool _isAgvToSource = conflicVehicleCurrentTask.Stage == VehicleMovementStage.Traveling_To_Source;
                 //非純移動訂單任務過程中的移動 而且已經到達目的地的二次定位點
                 var secondaryPtofSource = conflicVehicleCurrentTask.OrderData.From_Station_Tag.GetMapPoint().TargetNormalPoints().GetTagCollection();
                 var secondaryPtofDest = conflicVehicleCurrentTask.OrderData.To_Station_Tag.GetMapPoint().TargetNormalPoints().GetTagCollection();
 
                 var currentTag = currentConflicToAGV.currentMapPoint.TagNumber;
-                if (secondaryPtofSource.Contains(currentTag) || secondaryPtofDest.Contains(currentTag))
+                if ( (_isAgvToSource && secondaryPtofSource.Contains(currentTag)) || (!_isAgvToSource && secondaryPtofDest.Contains(currentTag)))
                     return true;
 
             }
