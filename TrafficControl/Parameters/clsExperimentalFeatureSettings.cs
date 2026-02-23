@@ -57,6 +57,21 @@ namespace VMSystem.TrafficControl.Parameters
             /// 使用分區管制導航時，若進入下一個區域並不會與其他車輛衝突時是否可直接進入該區
             /// </summary>
             public bool isGoNextRegionDirectlyWhenPathNoConflic { get; set; } = false;
+
+            public LoadActionExtension loadActionExtension { get; set; } = new LoadActionExtension();
+        }
+
+        public class LoadActionExtension
+        {
+            /// <summary>
+            /// 當完成 load 動作時是否要順便停車。
+            /// </summary>
+            public bool isParkWhenLoadActionFinish { get; set; } = false;
+
+            /// <summary>
+            /// 若此參數開啟，於可停車點完成 load 動作後可停車，否則只有 charge_buffer 站點在 load 動作完成後可停車。
+            /// </summary>
+            public bool isParkableStationAllowParkAfterLoadAction { get; set; } = false;
         }
     }
 

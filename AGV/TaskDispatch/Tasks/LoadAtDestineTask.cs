@@ -8,6 +8,9 @@ using AGVSystemCommonNet6.Microservices.AGVS;
 using AGVSystemCommonNet6.Microservices.MCS;
 using AGVSystemCommonNet6.Microservices.ResponseModel;
 using VMSystem.Extensions;
+using VMSystem.TrafficControl;
+using VMSystem.VMS;
+using static AGVSystemCommonNet6.MAP.MapPoint;
 
 namespace VMSystem.AGV.TaskDispatch.Tasks
 {
@@ -80,13 +83,58 @@ namespace VMSystem.AGV.TaskDispatch.Tasks
         {
             base.CreateTaskToAGV();
             //
-            var destinePt = TaskDonwloadToAGV.Destination.GetMapPoint();
+            bool isParkActionAllow = TrafficControlCenter.TrafficControlParameters.Experimental.loadActionExtension.isParkWhenLoadActionFinish;
 
-            bool isdestineParkable =  destinePt.StationType == AGVSystemCommonNet6.MAP.MapPoint.STATION_TYPE.Charge_Buffer;
-            isChangeToLoadAndParkActionType = isdestineParkable && !Agv.taskDispatchModule.TasksByPriority.Any();
+            if (!isParkActionAllow)
+                return;
+
+            bool isParkableStationParkable = TrafficControlCenter.TrafficControlParameters.Experimental.loadActionExtension.isParkableStationAllowParkAfterLoadAction;
+
+            var destinePt = TaskDonwloadToAGV.Destination.GetMapPoint();
+            bool isdestineParkable = destinePt.StationType == STATION_TYPE.Charge_Buffer ||
+                                    (isParkableStationParkable ? destinePt.IsParking : false);
+
+            //可直接停車的條件 : 該車輛柱列任務為空 + 其他車輛的搬運任務起終點皆不為此站點
+
+            isChangeToLoadAndParkActionType = isdestineParkable && !Agv.taskDispatchModule.TasksByPriority.Any() && !_isAnyOrderWillGoThisStation();
 
             if (isChangeToLoadAndParkActionType)
                 TaskDonwloadToAGV.Action_Type = ACTION_TYPE.LoadAndPark;
+
+            bool _isAnyOrderWillGoThisStation()
+            {
+
+                var otherVehicles = VMSManager.AllAGV.FilterOutAGVFromCollection(Agv);
+                List<int> tagsFeatureGo = otherVehicles.SelectMany(agv =>
+                {
+                    return agv.taskDispatchModule.TasksByPriority.SelectMany(order =>
+                    {
+                        return new int[] { order.From_Station_Tag, order.To_Station_Tag };
+                    }).ToList();
+
+                }).ToList();
+
+                List<int> runningOrderTagFeaturGo = otherVehicles.Where(agv => agv.taskDispatchModule.OrderExecuteState == clsAGVTaskDisaptchModule.AGV_ORDERABLE_STATUS.EXECUTING)
+                             .SelectMany(agv =>
+                             {
+                                 List<int> tagsWillGo = new List<int>();
+                                 var order = agv.CurrentRunningTask().OrderData;
+                                 if (!agv.IsAGVHasCargoOrHasCargoID(out _))
+                                 {
+                                     //起點未來會過去
+                                     tagsWillGo.Add(order.From_Station_Tag);
+                                 }
+                                 ;
+                                 tagsWillGo.Add(order.To_Station_Tag);
+                                 return tagsWillGo;
+                             })
+                             .ToList();
+
+                tagsFeatureGo.AddRange(runningOrderTagFeaturGo);
+
+                return tagsFeatureGo.Contains(destinePt.TagNumber);
+            }
+
         }
         protected virtual async Task CarrierDepositCompleted()
         {
