@@ -303,7 +303,7 @@ namespace VMSystem.AGV.TaskDispatch.OrderHandler
         }
         private OrderTransfer CreateOrderTransfer(IAGV agv, clsTaskDto orderData)
         {
-            if (agv.options.IsDedicateVehicle)
+            if (agv.options.IsDedicateVehicle || orderData.isSpeficVehicleAssigned)
                 return null;
             return new TransferOrderToOtherVehicleMonitor(agv, orderData, TrafficControlCenter.TrafficControlParameters.Experimental.OrderTransfer, VMSManager.tasksLock)
             {
